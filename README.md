@@ -1,0 +1,2 @@
+# Ooredoo
+Telecommunication application
