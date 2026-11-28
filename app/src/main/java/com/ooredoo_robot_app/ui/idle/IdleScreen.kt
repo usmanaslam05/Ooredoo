@@ -1,0 +1,467 @@
+package com.ooredoo_robot_app.ui.idle
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.VideoView
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.OoredooApp
+import com.ooredoo_robot_app.R
+import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
+import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
+import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.ui.components.IdleScreenPromotionContent
+import com.ooredoo_robot_app.ui.components.OoredooHeader
+
+private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
+private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
+
+@Composable
+fun IdleScreen(){
+    Ooredoo_Robot_AppTheme(darkTheme = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(OoredooTheme.colors.background)
+        ) {
+            OoredooHeader()
+            IdleScreenContent()
+        }
+    }
+}
+
+@Composable
+private fun IdleScreenContent()
+{
+    val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
+    val preferences = remember(context) {
+        context.getSharedPreferences(IDLE_VIDEO_PREFERENCES, Context.MODE_PRIVATE)
+    }
+
+    var selectedVideoUri by remember(preferences) {
+        mutableStateOf(
+            preferences.getString(SELECTED_VIDEO_URI_KEY, null)?.let(Uri::parse)
+        )
+    }
+
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                preferences.edit()
+                    .putString(SELECTED_VIDEO_URI_KEY, uri.toString())
+                    .apply()
+            } catch (exception: SecurityException) {
+                Toast.makeText(
+                    context,
+                    "Video access could not be saved; it may need to be selected again.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            selectedVideoUri = uri
+        }
+    }
+
+    LaunchedEffect(selectedVideoUri) {
+        if (selectedVideoUri == null && !isPreview) {
+            videoPickerLauncher.launch(arrayOf("video/mp4"))
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+    ){
+        Image(painter = painterResource(R.drawable.background_glow),
+            contentDescription = "",
+            modifier = Modifier.align(Alignment.Center)
+        )
+
+        ConstraintLayout(modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)) {
+            val (videoFrame, headline, subtitle, promotionalLayout,
+                startButton,
+                voiceStartButton,
+                divider,
+                accessbilityConstraint,
+                txtPrivacyConstraint,
+                txtKioskConstraint
+            ) = createRefs()
+            val sideMargin = OoredooTheme.spacing.screenHorizontal
+            val topMargin = OoredooTheme.spacing.screenVertical
+            val headLineMargin = OoredooTheme.spacing.xxl
+
+            AndroidView(
+                factory = { context ->
+                    VideoView(context).apply {
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setOnPreparedListener { player ->
+                            player.isLooping = true
+                            player.start()
+                        }
+                        tag = selectedVideoUri
+                        selectedVideoUri?.let { setVideoURI(it) }
+                    }
+                },
+                modifier = Modifier
+                    .size(
+                        width = 900.dp,
+                        height = 500.dp
+                    )
+                    .constrainAs(videoFrame) {
+                        start.linkTo(parent.start, margin = sideMargin)
+                        end.linkTo(parent.end, margin = sideMargin)
+                        top.linkTo(parent.top, margin = topMargin)
+                        width = Dimension.fillToConstraints
+                    }
+                    .clip(shape = OoredooShapes.extraLarge),
+                update = { view ->
+                    val uri = selectedVideoUri
+                    if (view.tag != uri) {
+                        view.tag = uri
+                        if (uri == null) {
+                            view.stopPlayback()
+                        } else {
+                            view.setVideoURI(uri)
+                        }
+                    }
+                }
+            )
+
+            /* Headline */
+
+            Text(
+                text = buildAnnotatedString {
+                    append("Hello, I’m ")
+
+                    withStyle(
+                        style = SpanStyle(
+                            color = OoredooTheme.colors.accent
+                        )
+                    ) {
+                        append("obot.")
+                    }
+                },
+                style = MaterialTheme.typography.displayLarge,
+                color = OoredooTheme.colors.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.constrainAs(headline) {
+                    top.linkTo(videoFrame.bottom, margin = headLineMargin)
+                    start.linkTo(parent.start, margin = sideMargin)
+                    end.linkTo(parent.end, margin = sideMargin)
+                    width = Dimension.fillToConstraints
+                }
+            )
+            /* Headline */
+
+
+            /* Subtitle */
+
+            Text(
+                text = "Your guide to Web Summit Qatar — booths, talks, plans and more.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = OoredooTheme.colors.onBackgroundMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.constrainAs(subtitle) {
+                    top.linkTo(headline.bottom, margin = 24.dp)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.value(651.dp)
+                }
+            )
+
+            /* Subtitle */
+
+            /* Promotional Layout */
+
+            Box(
+                modifier = Modifier.constrainAs(
+                    promotionalLayout
+                ){
+                    start.linkTo(parent.start, margin = sideMargin)
+                    end.linkTo(parent.end, margin = sideMargin)
+                    top.linkTo(subtitle.bottom, margin = 215.dp)
+                    width = Dimension.fillToConstraints
+                }
+            ){
+                IdleScreenPromotionContent()
+            }
+
+            /* Promotional Layout */
+
+            /* Button/Box to start */
+            Box(
+                modifier = Modifier
+                    .constrainAs(startButton) {
+                        start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
+                        end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                        top.linkTo(promotionalLayout.bottom, margin = OoredooTheme.spacing.xxl)
+                        width = Dimension.fillToConstraints
+                    }
+            ){
+                IdleScreenStartButton(
+                    icon = painterResource(R.drawable.ic_tap),
+                    onClick = {
+//                    onNavigateToHome()
+                    },
+                )
+            }
+
+            /* Button/Box to start */
+
+            /*Voice Start Button*/
+            Box(
+                modifier = Modifier.constrainAs(voiceStartButton) {
+                    start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
+                    end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                    top.linkTo(startButton.bottom, margin = OoredooTheme.spacing.xxl)
+                    width = Dimension.fillToConstraints
+                }
+            ){
+                IdleScreenVoiceStartButton()
+            }
+            /*Voice Start Button*/
+
+            /* Divider */
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth()
+                    .constrainAs(divider){
+                        start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
+                        end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                        top.linkTo(voiceStartButton.bottom, margin = OoredooTheme.spacing.huge)
+                        width = Dimension.fillToConstraints
+                    },
+                thickness = 1.dp, color = OoredooTheme.colors.divider
+            )
+            /* Divider */
+
+            /*Idle Screen Footer*/
+            Box(
+                modifier = Modifier.constrainAs(accessbilityConstraint){
+                    start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
+                    top.linkTo(divider.bottom, margin = OoredooTheme.spacing.lg)
+                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.md)
+                }
+            ){
+                AccessibilityBadge()
+            }
+            /*Idle Screen Footer*/
+            
+            /* Privacy and Data Usage */
+            Text(
+                text = "Privacy & data use",
+                style = MaterialTheme.typography.bodySmall,
+                color = OoredooTheme.colors.onBackgroundMuted,
+                modifier = Modifier.wrapContentSize().
+                constrainAs(txtPrivacyConstraint){
+                    top.linkTo(divider.bottom, margin = OoredooTheme.spacing.lg)
+                    start.linkTo(accessbilityConstraint.end)
+                    end.linkTo(txtKioskConstraint.start)
+                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.lg)
+                }
+            )
+            /* Privacy and Data Usage */
+            /* Kiosk Usage */
+            Text(
+                text = "Kiosk ID #01",
+                style = MaterialTheme.typography.bodySmall,
+                color = OoredooTheme.colors.onBackgroundMuted,
+                modifier = Modifier.wrapContentSize().
+                constrainAs(txtKioskConstraint){
+                    top.linkTo(divider.bottom, margin = OoredooTheme.spacing.lg)
+                    end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.lg)
+                }
+            )
+
+            /* Kiosk Usage */
+        }
+    }
+
+}
+
+
+@Composable
+fun IdleScreenVoiceStartButton() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.md,
+            alignment = Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth()
+
+
+    ) {
+
+        // 1. Icon
+        Icon(
+            painter = painterResource(R.drawable.ic_mic),
+            contentDescription = null,
+            tint = OoredooTheme.colors.onBackgroundMuted,
+            modifier = Modifier.size(
+                width = 23.dp,
+                height = 30.dp
+            )
+        )
+
+        // 2. Secondary Text
+        Text(
+            text = "or just say,",
+            style = MaterialTheme.typography.titleLarge,
+            color = OoredooTheme.colors.onBackgroundMuted
+        )
+
+        // 3. Primary Greeting
+        Text(
+            text = "${"Hi obot"}",
+            style = MaterialTheme.typography.headlineLarge,
+            color = OoredooTheme.colors.onBackground
+        )
+    }
+}
+
+@Composable
+private fun IdleScreenStartButton(
+    icon: Painter,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .clip(PillShape)
+            .background(OoredooTheme.colors.surfaceStrong)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = OoredooTheme.sizes.buttonMedium),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+
+            // Icon
+            Icon(
+                painter = icon,
+                contentDescription = null,
+                tint = OoredooTheme.colors.primary,
+                modifier = Modifier.size(OoredooTheme.sizes.iconLg)
+            )
+
+            // Primary Text
+            Text(
+                text = "Tap anywhere to start",
+                style = MaterialTheme.typography.displaySmall,
+                color = OoredooTheme.colors.onSurfaceStrong
+            )
+
+            // Vertical Divider
+            Box(
+                modifier = Modifier
+                    .height(OoredooTheme.spacing.xxl)
+                    .width(OoredooTheme.sizes.divider)
+                    .background(OoredooTheme.colors.divider)
+            )
+
+            // Secondary Text
+            Text(
+                text = "Start",
+                style = MaterialTheme.typography.titleLarge,
+                color = OoredooTheme.colors.onSurfaceStrong
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccessibilityBadge() {
+    Row(
+        modifier = Modifier
+            .clip(PillShape)
+            .background(OoredooTheme.colors.surface)
+            .padding(
+                horizontal = OoredooTheme.spacing.md,
+                vertical = OoredooTheme.spacing.xs
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.xs)
+    ) {
+
+        // Accessibility Icon
+        Icon(
+            painter = painterResource(R.drawable.ic_accessibility),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.padding(14.5.dp).size(OoredooTheme.sizes.iconSm)
+        )
+
+        // Accessibility Text
+        Text(
+//            modifier = Modifier.padding(14.5.dp).size(OoredooTheme.sizes.iconSm),
+            text = "Accessibility",
+            style = MaterialTheme.typography.labelMedium,
+            color = OoredooTheme.colors.onBackground
+        )
+    }
+}
+
+@Preview(showSystemUi = true,
+    name = "21.5 Inch Tablet (1080x1920 mdpi)",
+    device = "spec:width=1080px,height=1920px,dpi=160"
+)
+@Composable
+fun IdleScreenPreview(){
+    IdleScreen()
+}

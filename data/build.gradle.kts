@@ -1,0 +1,69 @@
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.hilt.android)
+    alias(libs.plugins.ksp)
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+android {
+    namespace = "com.ooredoo_robot_app.data"
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 31
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    flavorDimensions += "environment"
+    productFlavors {
+        create("dev") { // For Development Environment
+            dimension = "environment"
+            //For Build Config Base Url
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"Some URL\"")
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://10.121.32.60:8080\"")
+        }
+        create("uat") { // For Client Environment
+            dimension = "environment"
+            //For Build Config Base Url
+            buildConfigField("String", "OOREDOO_UAT_URL", "\"Some URL\"")
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"Some URL\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    // Hilt
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+
+    implementation(project(":domain"))
+
+    // Network Bundle (Retrofit + Gson + Logging Interceptor)
+    implementation(libs.bundles.network)
+
+    // Room database
+    api(libs.androidx.room.runtime)
+    api(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    // Preferences DataStore
+    api(libs.androidx.datastore.preferences)
+
+    testImplementation(libs.junit)
+}

@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Ooredoo_Robot_App</string>
+
+    <!-- Idle screen -->
+    <string name="idle_greeting_prefix">Hello, I\'m </string>
+    <string name="idle_greeting_name">obot.</string>
+    <string name="idle_subtitle">Your guide to Web Summit Qatar — booths, talks, plans and more.</string>
+    <string name="idle_promo_badge">NEW</string>
+    <string name="idle_promo_title">iPhone 18 Pro Max</string>
+    <string name="idle_promo_description">Zero downpayment with any Shahry plan.</string>
+    <string name="idle_promo_ask">Ask obot about this</string>
+    <string name="idle_promo_price">QAR 249</string>
+    <string name="idle_promo_period">/month</string>
+    <string name="idle_promo_numeral">18</string>
+    <string name="idle_tap_to_start">Tap anywhere to start</string>
+    <string name="idle_tap_to_start_ar">المس للبدء</string>
+    <string name="idle_wake_word_hint">or just say</string>
+    <string name="idle_wake_word">“Hi obot”</string>
+    <string name="idle_accessibility">Accessibility</string>
+    <string name="idle_privacy_note">Privacy &amp; data use</string>
+    <string name="idle_kiosk_id">Kiosk ID #01</string>
+    <string name="idle_hero_description">Doha city view</string>
+</resources>

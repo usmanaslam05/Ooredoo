@@ -1,0 +1,69 @@
+package com.ooredoo_robot_app.data.remote.network
+
+import com.google.gson.Gson
+import com.ooredoo_robot_app.data.BuildConfig
+//import com.ooredoo_robot_app.data.remote.web_socket.repository_impl.AppWebSocketListener
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object RemoteNetworkClient {
+
+    // Commented out: duplicate OkHttpClient binding. The client is now provided by
+    // web_socket_copy/di/WebSocketModule.kt.
+//    @Provides
+//    @Singleton
+//    fun provideOkHttpClient(): OkHttpClient {
+//
+//        return OkHttpClient.Builder()
+//            .connectTimeout(30, TimeUnit.SECONDS)
+//            .readTimeout(0, TimeUnit.MILLISECONDS)
+//            .writeTimeout(30, TimeUnit.SECONDS)
+//            .pingInterval(20, TimeUnit.SECONDS)
+//            .retryOnConnectionFailure(true)
+//            .build()
+//    }
+
+    /* For HTTP/HTTPS */
+
+    @Provides
+    @Singleton
+    fun createApiClient(
+        gson: Gson,
+        okHttpClient: OkHttpClient
+    ): Retrofit{
+        return Retrofit.Builder().baseUrl(BuildConfig.OOREDOO_DEV_URL).addConverterFactory(
+            GsonConverterFactory.create(gson)
+        ).client(okHttpClient).build()
+    }
+
+
+    /* For Web Socket */
+
+//    @Provides
+//    @Singleton
+//    fun provideWebSocketClient(
+//        okHttpClient: OkHttpClient,
+////        listener: AppWebSocketListener
+//    ): WebSocket{
+//        val request = Request.Builder().url(
+//            BuildConfig.OOREDOO_WEB_SOCKET_URL
+//        ).build()
+//
+//        return okHttpClient.newWebSocket(
+//            request,
+////            listener = listener
+//        )
+//    }
+}

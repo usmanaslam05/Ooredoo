@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://android.com">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Csjbot SDK permissions. RECORD_AUDIO, CAMERA and storage are runtime permissions. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".OoredooApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/Theme.Ooredoo_Robot_App"
+        tools:replace="android:theme">
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Ooredoo_Robot_App">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Csjbot SDK sub-process services. Must be declared or binding fails. -->
+<!--        <service-->
+<!--            android:name="com.csjbot.robot.chassis.ChassisSubProcessService"-->
+<!--            android:process=":robot_chassis"-->
+<!--            android:exported="false" />-->
+<!--        <service-->
+<!--            android:name="com.csjbot.robot.slam.SlamSubProcessService"-->
+<!--            android:process=":robot_slam"-->
+<!--            android:exported="false" />-->
+<!--        <service-->
+<!--            android:name="com.csjbot.robot.speech.SpeechSubProcessService"-->
+<!--            android:process=":robot_speech"-->
+<!--            android:exported="false" />-->
+<!--        <service-->
+<!--            android:name="com.csjbot.robot.iot.IoTSubProcessService"-->
+<!--            android:process=":robot_iot"-->
+<!--            android:exported="false" />-->
+<!--        <service-->
+<!--            android:name="com.csjbot.robot.cloud.CloudSubProcessService"-->
+<!--            android:process=":robot_cloud"-->
+<!--            android:exported="false" />-->
+
+        <!-- Boot auto-start receiver -->
+<!--        <receiver-->
+<!--            android:name="com.csjbot.sdk.core.business.BootReceiver"-->
+<!--            android:exported="true">-->
+<!--            <intent-filter>-->
+<!--                <action android:name="android.intent.action.BOOT_COMPLETED" />-->
+<!--            </intent-filter>-->
+<!--        </receiver>-->
+    </application>
+
+</manifest>

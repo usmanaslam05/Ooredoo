@@ -1,0 +1,181 @@
+package com.ooredoo_robot_app.ui
+
+import android.graphics.Color
+import android.os.Bundle
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.rememberNavController
+import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
+import com.ooredoo_robot_app.navigation.AppNavGraph
+import com.ooredoo_robot_app.navigation.Screen
+import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.utils.SpeechToTextUtils
+import dagger.hilt.android.AndroidEntryPoint
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    private var hasRequestedMicrophonePermission = false
+
+    private val permissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            // Handle the result here
+        }
+
+
+    private val microphonePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                Log.i(TAG, "Microphone permission granted.")
+                SpeechToTextUtils.startListening()
+            } else {
+                Log.w(TAG, "Microphone permission was denied; voice navigation is disabled.")
+            }
+        }
+
+    private val voiceCommandViewModel: VoiceCommandViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
+        val commandViewModel = voiceCommandViewModel
+
+        /* New Scene SDK */
+
+
+
+
+
+//        if (Settings.canDrawOverlays(this)) {
+//
+//            // Overlay permission already granted
+//            CsjRobot.authentication(
+//                this,
+//                "d4a61373-b07e-4de9-bc8e-e7d983d6a905",
+//                "5113A3B3F36144D0FFC5AA835F824FCB",
+//                object : OnAuthenticationListener {
+//                    override fun success() {
+//                        val robotInstance =  CsjRobot.getInstance()
+//                        robotInstance?.let {
+//                            Log.d("TAG", "Authorization succeeded!")
+//                        }
+//                    }
+//
+//                    override fun error() {
+//                        Log.d("TAG", "privilege grant failed!")
+//                    }
+//                })
+//
+//        } else {
+//
+//            val intent = Intent(
+//                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+//                "package:$packageName".toUri()
+//            )
+//
+//            permissionLauncher.launch(
+//                intent
+//            )
+////            startActivityForResult(intent, 1000)
+////            finish()
+//        }
+
+
+
+        /* New Scene SDK */
+
+
+
+        setContent {
+            Ooredoo_Robot_AppTheme {
+                Surface(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+                    val navController = rememberNavController()
+                    LaunchedEffect(navController) {
+                        commandViewModel.destinations.collect { destination ->
+                            val route = when (destination) {
+                                VoiceCommandDestination.HOME ->
+                                    Screen.Home.route
+                                VoiceCommandDestination.BOOTHS ->
+                                    Screen.Booths.route
+                                VoiceCommandDestination.SCHEDULE ->
+                                    Screen.Schedule.route
+                                VoiceCommandDestination.WELCOME ->
+                                    Screen.Welcome.route
+                                VoiceCommandDestination.UNKNOWN ->
+                                    null
+                            }
+                            if (route != null && navController.currentDestination?.route != route) {
+                                navController.navigate(route) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                    }
+                    AppNavGraph(navController = navController)
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+//        SpeechToTextUtils.setAppInForeground(true)
+//        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+//            PackageManager.PERMISSION_GRANTED
+//        ) {
+//            Log.i(TAG, "Microphone permission is available.")
+//            SpeechToTextUtils.startListening()
+//        } else if (
+//            SpeechToTextUtils.state.value != SpeechToTextState.ERROR &&
+//            !hasRequestedMicrophonePermission
+//        ) {
+//            hasRequestedMicrophonePermission = true
+//            Log.i(TAG, "Requesting microphone permission for voice navigation.")
+//            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+//        } else if (!hasRequestedMicrophonePermission) {
+//            Log.e(TAG, "Speech recognition initialization failed; microphone permission not requested.")
+//        }
+    }
+
+    override fun onStop() {
+        SpeechToTextUtils.setAppInForeground(false)
+        super.onStop()
+    }
+
+    private companion object {
+        const val TAG = "MainActivity"
+    }
+}
+
+@Composable
+fun Greeting(name: String, modifier: Modifier = Modifier) {
+    Text(
+        text = "Hello $name!",
+        modifier = modifier
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun GreetingPreview() {
+    Ooredoo_Robot_AppTheme {
+        Greeting("Android")
+    }
+}
