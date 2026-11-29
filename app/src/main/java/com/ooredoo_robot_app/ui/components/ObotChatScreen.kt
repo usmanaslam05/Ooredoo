@@ -4,12 +4,24 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +36,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,8 +49,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedBright
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
@@ -42,6 +61,10 @@ import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.OnlineGreen
+import kotlin.math.roundToInt
+
+/** One chat message. [isUser] = true is the dark bubble on the right, false is obot's white bubble. */
+data class ChatMessage(val text: String, val isUser: Boolean)
 
 /**
  * Bottom chat panel (1080 x ~398 in Figma):
@@ -53,13 +76,20 @@ fun ObotChatScreen(
     status: String = "Listening",
     endLabel: String = "End conversation",
     tryLabel: String = "Try:",
+    isObotExpanded: Boolean = false,
     suggestions: List<String> = listOf(
         "Best plan for travel?",
         "Compare Plans",
         "Show me unlimited family plans"
     ),
+    messages: List<ChatMessage> = listOf(
+        ChatMessage("Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.", isUser = false),
+        ChatMessage("Which of these plans has unlimited local data?", isUser = true)
+    ),
+    isBotTyping: Boolean = false,
+    chatHeight: Dp = 560.dp,
     onEndConversation: () -> Unit = {},
-    onSuggestionClick: (String) -> Unit = {}
+    onSuggestionClick: (String) -> Unit = {},
 ) {
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
@@ -71,8 +101,12 @@ fun ObotChatScreen(
             .wrapContentHeight()
             .background(colors.background)
     ) {
-        val (divider, handle, avatar, name, statusRow, endButton, suggestionRow, dock) = createRefs()
+        val (divider, handle, avatar, name, statusRow, endButton, suggestionRow,
+            dock,
+            chatScreenConstraint
+        ) = createRefs()
 
+        
         // Divider line across the full width
         HorizontalDivider(
             modifier = Modifier
@@ -85,6 +119,8 @@ fun ObotChatScreen(
         )
 
         // Drag handle centred on the divider
+        // Store offset in raw pixels (Float) for smooth delta accumulation
+        var offsetY by remember { mutableFloatStateOf(0f) }
         DragHandle(
             modifier = Modifier.constrainAs(handle) {
                 top.linkTo(divider.top)
@@ -166,13 +202,35 @@ fun ObotChatScreen(
             )
         }
 
+        /* Chat Screen Section */
+        if(isObotExpanded){
+            Box(
+                modifier = Modifier
+                    .height(chatHeight)
+                    .constrainAs(chatScreenConstraint){
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        top.linkTo(avatar.bottom, margin = spacing.md)
+                        width = Dimension.fillToConstraints
+                    }
+            ){
+                ChatScreenContent(
+                    messages = messages,
+                    isBotTyping = isBotTyping,
+                    contentPadding = PaddingValues(horizontal = sideMargin)
+                )
+            }
+        }
+        /* Chat Screen Section */
+
         // "Try:" + suggestion chips
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.constrainAs(suggestionRow) {
                 start.linkTo(parent.start, margin = sideMargin)
-                top.linkTo(avatar.bottom, margin = spacing.lg)
+                top.linkTo(if(isObotExpanded) chatScreenConstraint.bottom else avatar.bottom, margin = spacing.md)
+                bottom.linkTo(parent.bottom, margin = spacing.lg)
             }
         ) {
             Text(
@@ -200,6 +258,8 @@ fun ObotChatScreen(
             }
         }
 
+
+
 //        // Voice dock (928 x 156)
 //        OoredooFooter(
 //            modifier = Modifier.constrainAs(dock) {
@@ -209,6 +269,82 @@ fun ObotChatScreen(
 //        )
     }
 }
+
+/** Scrolling list of chat bubbles. Newest message (or the typing bubble) is always scrolled into view. */
+@Composable
+private fun ChatScreenContent(
+    messages: List<ChatMessage>,
+    isBotTyping: Boolean,
+    contentPadding: PaddingValues
+) {
+    val listState = rememberLazyListState()
+    val itemCount = messages.size + if (isBotTyping) 1 else 0
+
+    // live chat: follow the latest message
+    LaunchedEffect(itemCount) {
+        if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.md, Alignment.Bottom)
+    ) {
+        items(messages) { message ->
+            ChatBubble(message)
+        }
+        if (isBotTyping) {
+            item { TypingBubble() }
+        }
+    }
+}
+
+private val BotBubbleShape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp, bottomEnd = 36.dp, bottomStart = 8.dp)
+private val UserBubbleShape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp, bottomEnd = 8.dp, bottomStart = 36.dp)
+
+/** Bot = white bubble on the left, user = dark bubble on the right. */
+@Composable
+private fun ChatBubble(message: ChatMessage) {
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = if (message.isUser) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Text(
+            text = message.text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (message.isUser) Color.White else Ink,
+            modifier = Modifier
+                .widthIn(max = 980.dp)
+                .clip(if (message.isUser) UserBubbleShape else BotBubbleShape)
+                .background(if (message.isUser) Ink else Color.White)
+                .padding(horizontal = 36.dp, vertical = 32.dp)
+        )
+    }
+}
+
+/** White bubble with three red dots that fade out (obot is typing). */
+@Composable
+private fun TypingBubble() {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(BotBubbleShape)
+            .background(Color.White)
+            .padding(horizontal = 36.dp, vertical = 42.dp)
+    ) {
+        listOf(1f, 0.6f, 0.3f).forEach { alpha ->
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(BrandRed.copy(alpha = alpha))
+            )
+        }
+    }
+}
+
 
 /** Small white pill with up chevron, grip lines and down chevron (138 x 52). */
 @Composable
@@ -263,30 +399,20 @@ private fun ObotAvatar(modifier: Modifier = Modifier) {
             .background(Ink),
         contentAlignment = Alignment.Center
     ) {
-//        Canvas(modifier = Modifier.size(60.dp)) {
-//            val eyeW = 8.dp.toPx()
-//            val eyeH = 12.dp.toPx()
-//            val eyeY = size.height * 0.30f
-//            drawOval(Color.White, Offset(size.width * 0.28f - eyeW / 2, eyeY), Size(eyeW, eyeH))
-//            drawOval(Color.White, Offset(size.width * 0.72f - eyeW / 2, eyeY), Size(eyeW, eyeH))
-//            drawArc(
-//                color = Color.White,
-//                startAngle = 20f,
-//                sweepAngle = 140f,
-//                useCenter = false,
-//                topLeft = Offset(size.width * 0.30f, size.height * 0.50f),
-//                size = Size(size.width * 0.40f, size.height * 0.25f),
-//                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-//            )
-//        }
         ObotIcon()
     }
 }
 
-@Preview(showBackground = true, widthDp = 1080, heightDp = 420)
+@Preview(showBackground = true, widthDp = 1080, heightDp = 960)
 @Composable
 fun ObotChatScreenPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        ObotChatScreen()
+        ObotChatScreen(
+            messages = listOf(
+                ChatMessage("Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.", isUser = false),
+                ChatMessage("Which of these plans has unlimited local data?", isUser = true)
+            ),
+            isBotTyping = true
+        )
     }
 }

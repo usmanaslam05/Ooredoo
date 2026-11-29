@@ -2,11 +2,15 @@ package com.ooredoo_robot_app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,43 +33,84 @@ fun PlanCardGrid(
     plans: List<PlanItem>,
     modifier: Modifier = Modifier,
     columns: Int = 3,
+    horizontalOrientation: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     onViewPlanClick: (PlanItem) -> Unit = {},
     onQrClick: (PlanItem) -> Unit = {}
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        modifier = modifier,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        items(plans) { plan ->
-            // same ratio as Figma card (242 x 390) so premium and normal cards have equal size
-            val cardModifier = Modifier.aspectRatio(242f / 390f)
+    if(!horizontalOrientation){
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = modifier,
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ){
+            items(plans) { plan ->
+                // same ratio as Figma card (242 x 390) so premium and normal cards have equal size
+                val cardModifier = Modifier.aspectRatio(242f / 390f)
 
-            if (plan.isPremium) {
-                PremiumPlanCard(
-                    category = plan.category,
-                    name = plan.name,
-                    price = plan.price,
-                    modifier = cardModifier,
-                    features = plan.features,
-                    onViewPlanClick = { onViewPlanClick(plan) },
-                    onQrClick = { onQrClick(plan) }
-                )
-            } else {
-                PlanCard(
-                    category = plan.category,
-                    name = plan.name,
-                    price = plan.price,
-                    features = plan.features,
-                    modifier = cardModifier,
-                    onViewPlanClick = { onViewPlanClick(plan) },
-                    onQrClick = { onQrClick(plan) }
-                )
+                if (plan.isPremium) {
+                    PremiumPlanCard(
+                        category = plan.category,
+                        name = plan.name,
+                        price = plan.price,
+                        modifier = cardModifier,
+                        features = plan.features,
+                        onViewPlanClick = { onViewPlanClick(plan) },
+                        onQrClick = { onQrClick(plan) }
+                    )
+                } else {
+                    PlanCard(
+                        category = plan.category,
+                        name = plan.name,
+                        price = plan.price,
+                        features = plan.features,
+                        modifier = cardModifier,
+                        onViewPlanClick = { onViewPlanClick(plan) },
+                        onQrClick = { onQrClick(plan) }
+                    )
+                }
             }
         }
+    } else {
+        /* Horizontal Orientation */
+        LazyRow(
+            modifier = modifier,
+            contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            items(plans) { plan ->
+                // Width is constrained (242.dp), so aspectRatio calculates height (390.dp)
+                val cardModifier = Modifier
+                    .width(320.dp)
+                    .aspectRatio(242f / 390f)
+
+                if (plan.isPremium) {
+                    PremiumPlanCard(
+                        category = plan.category,
+                        name = plan.name,
+                        price = plan.price,
+                        modifier = cardModifier,
+                        features = plan.features,
+                        onViewPlanClick = { onViewPlanClick(plan) },
+                        onQrClick = { onQrClick(plan) }
+                    )
+                } else {
+                    PlanCard(
+                        category = plan.category,
+                        name = plan.name,
+                        price = plan.price,
+                        features = plan.features,
+                        modifier = cardModifier,
+                        onViewPlanClick = { onViewPlanClick(plan) },
+                        onQrClick = { onQrClick(plan) }
+                    )
+                }
+            }
+        }
+
+        /* Horizontal Orientation */
     }
 }
 

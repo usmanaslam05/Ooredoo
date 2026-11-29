@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +41,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
+import com.ooredoo_robot_app.ui.components.CompareButton
 import com.ooredoo_robot_app.ui.components.EndSessionContent
 import com.ooredoo_robot_app.ui.components.ObotChatScreen
 import com.ooredoo_robot_app.ui.components.OoredooDialog
@@ -61,6 +62,7 @@ fun PlansScreen(){
 
     /* QR code sheet state: the plan to buy on the phone */
     var showQrCode by remember { mutableStateOf(false) }
+    var isObotExpanded by remember { mutableStateOf(true) }
     var qrPlan by remember { mutableStateOf<PlanItem?>(null) }
     val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // skipPartiallyExpanded = false -> sheet opens half way first
@@ -68,7 +70,7 @@ fun PlansScreen(){
     val scope = rememberCoroutineScope()
 
     /* Compare sheet state */
-    var showCompare by remember { mutableStateOf(false) }
+    var showCompare by remember { mutableStateOf(true) }
     var showCompareDetails by remember { mutableStateOf(false) }
     var showEndSessionDialog by remember { mutableStateOf(false) }
     var showSessionRatingDialog by remember { mutableStateOf(false) }
@@ -99,6 +101,7 @@ fun PlansScreen(){
                 planTabsConstraint,
                 planCardsConstraint,
                 obotChatConstraint,
+                compareButtonConstraint,
                 ooredooFooter
             ) = createRefs()
 
@@ -125,15 +128,25 @@ fun PlansScreen(){
 
             Box(
                 modifier = Modifier.fillMaxWidth()
+                    .then(
+                        // horizontal: the row decides its own height (from card width), so give it
+                        // unbounded height; vertical: it fills the space down to the chat
+                        if (isObotExpanded) Modifier.wrapContentHeight(unbounded = true) else Modifier
+                    )
                     .constrainAs(planCardsConstraint){
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
-                        top.linkTo(planTabsConstraint.bottom)
-                        bottom.linkTo(obotChatConstraint.top)
-                        height = Dimension.fillToConstraints
+                        top.linkTo(planTabsConstraint.bottom, margin = OoredooTheme.spacing.md)
+                        if (!isObotExpanded) {
+                            // the chat is anchored above the footer here, so no cycle
+                            bottom.linkTo(obotChatConstraint.top)
+                            height = Dimension.fillToConstraints
+                        }
+                        // horizontal: no bottom link, the chat is placed below the cards instead
                     }
             ){
                 PlanCardGrid(
+                    horizontalOrientation = isObotExpanded,
                     onViewPlanClick = {
                         selectedSheetTab = 0
                         selectedPlan = it
@@ -168,15 +181,51 @@ fun PlansScreen(){
             }
             /* Plan Cards */
 
+            /* Compare Button */
+            if(showCompare && isObotExpanded){
+                Box(
+                    modifier = Modifier.constrainAs(compareButtonConstraint){
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        // only linked to the cards; the chat is linked below the button (no bottom link here, otherwise cyclic)
+                        top.linkTo(planCardsConstraint.bottom, margin = OoredooTheme.spacing.xl)
+                    }
+                ){
+                    CompareButton()
+                }
+            }
+            /* Compare Button */
+
             /* Obot Chat */
             Box(
                 modifier = Modifier.constrainAs(obotChatConstraint){
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
+                    if(!isObotExpanded){
+                        bottom.linkTo(
+                            ooredooFooter.top,
+                            margin = OoredooTheme.spacing.xl
+                        )
+                        height = Dimension.fillToConstraints
+                    } else if(showCompare && isObotExpanded){
+                        top.linkTo(
+                            compareButtonConstraint.bottom,
+                            margin = OoredooTheme.spacing.xl
+                        )
+                        height = Dimension.fillToConstraints
+                    } else {
+                        top.linkTo(
+                            planCardsConstraint.bottom,
+                            margin = OoredooTheme.spacing.xl
+                        )
+                        height = Dimension.fillToConstraints
+                    }
+
                 }
             ){
-                ObotChatScreen()
+                ObotChatScreen(
+                    isObotExpanded = isObotExpanded
+                )
             }
             /* Obot Chat */
 
@@ -251,7 +300,7 @@ fun PlansScreen(){
 
 
     /* Compare Plans Bottom Sheet */
-    if (showCompare) {
+    if (showCompare && !isObotExpanded) {
         ModalBottomSheet(
             onDismissRequest = { showCompare = false },
             sheetState = compareSheetState,
