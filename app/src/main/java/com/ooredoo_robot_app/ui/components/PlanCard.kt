@@ -20,17 +20,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
+import com.ooredoo_robot_app.core.design_system.theme.BrandRedBright
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
+import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
+import com.ooredoo_robot_app.data.R
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /**
@@ -46,16 +50,31 @@ fun PlanCard(
     modifier: Modifier = Modifier,
     period: String = "/month",
     onViewPlanClick: () -> Unit = {},
-    onQrClick: () -> Unit = {}
+    onQrClick: () -> Unit = {},
+    isHighlighted: Boolean = true//FIXME by removing default value.
 ) {
     ConstraintLayout(
         modifier = modifier
             .clip(MaterialTheme.shapes.extraLarge)
             .background(Color.White)
-            .border(1.dp, LineLight, MaterialTheme.shapes.extraLarge)
+            .border(2.dp, if(isHighlighted) BrandRedBright else LineLight, MaterialTheme.shapes.extraLarge)
             .padding(28.dp)
     ) {
-        val (categoryRef, nameRef, priceRef, periodRef, featuresRef, viewPlanRef, qrRef) = createRefs()
+        val (categoryRef, nameRef, priceRef, periodRef, featuresRef, viewPlanRef, qrRef, tickIconConstraint) = createRefs()
+
+        if(isHighlighted){
+            Icon(
+                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+                    .constrainAs(tickIconConstraint){
+                        end.linkTo(parent.end)
+                        top.linkTo(parent.top)
+                    },
+                painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_selected_check),
+                contentDescription = "",
+                tint = Color.Unspecified
+            )
+        }
+
 
         Text(
             text = category.uppercase(),

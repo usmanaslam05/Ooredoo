@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.ooredoo_robot_app.ui.components.CompareColumn
+import com.ooredoo_robot_app.ui.components.QRCodeScanner
 import com.ooredoo_robot_app.ui.components.ComparePlanOption
 import com.ooredoo_robot_app.ui.components.ComparePlansDetailsContent
 import com.ooredoo_robot_app.ui.components.CompareRow
@@ -57,6 +58,11 @@ fun PlansScreen(){
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
     var selectedPlan by remember { mutableStateOf<PlanItem?>(null) }
     var selectedSheetTab by remember { mutableIntStateOf(0) }
+
+    /* QR code sheet state: the plan to buy on the phone */
+    var showQrCode by remember { mutableStateOf(false) }
+    var qrPlan by remember { mutableStateOf<PlanItem?>(null) }
+    val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // skipPartiallyExpanded = false -> sheet opens half way first
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val scope = rememberCoroutineScope()
@@ -65,7 +71,7 @@ fun PlansScreen(){
     var showCompare by remember { mutableStateOf(false) }
     var showCompareDetails by remember { mutableStateOf(false) }
     var showEndSessionDialog by remember { mutableStateOf(false) }
-    var showSessionRatingDialog by remember { mutableStateOf(true) }
+    var showSessionRatingDialog by remember { mutableStateOf(false) }
     val compareDetailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var compareTab by remember { mutableIntStateOf(0) }
     val compareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -132,25 +138,31 @@ fun PlansScreen(){
                         selectedSheetTab = 0
                         selectedPlan = it
                     },
+                    onQrClick = {
+                        qrPlan = it
+                        showQrCode = true
+                    },
                     plans = listOf(
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130",
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = true,
                             listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130",
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = true,
                             listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130",
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = true,
                             listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130",
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
                             listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Shahid", "QR 145",
+                        PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = true,
                             listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
-                        PlanItem("Most popular", "Shahry+ Super", "QR 160",
+                        PlanItem("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
                             listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Unlimited social", "Shahry+ Social", "QR 210",
+                        PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = true,
                             listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
-                        PlanItem("Build your plan", "Shahry+ Select", "QR 100",
+                        PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = true,
                             listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
-                        PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280",
-                            listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))
+                        PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
+                            listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data")),
+                        PlanItem("Al Nokhba · VIP", "Qatarna+ Al Nokhba", "QR 1,200", isPremium = true,
+                            listOf("Unlimited data in 33 countries", "Unlimited mins & SMS", "200 GB roaming data"))
                     )
                 )
             }
@@ -224,6 +236,11 @@ fun PlansScreen(){
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                     onTabClick = { selectedSheetTab = it },
+                    showQrButton = true,
+                    onQrClick = {
+                        qrPlan = plan
+                        showQrCode = true
+                    },
                     onCompareClick = { showCompare = true },
                     onCloseClick = {
                         scope.launch { sheetState.hide() }.invokeOnCompletion { selectedPlan = null }
@@ -343,6 +360,28 @@ fun PlansScreen(){
         }
     }
     /* Session Rating Dialogue */
+
+    /* QR Code Scanning  */
+    if (showQrCode) {
+        ModalBottomSheet(
+            onDismissRequest = { showQrCode = false },
+            sheetState = qrSheetState,
+            sheetMaxWidth = Dp.Unspecified,
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            containerColor = Color.White
+        ) {
+            // FIXME: pass the real QR code image for the plan (qrCode = { ... })
+            QRCodeScanner(
+                category = "${qrPlan?.category ?: ""} plans",
+                title = "Buy ${qrPlan?.name ?: ""}",
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                onCloseClick = {
+                    scope.launch { qrSheetState.hide() }.invokeOnCompletion { showQrCode = false }
+                }
+            )
+        }
+    }
+    /* QR Code Scanning  */
 }
 
 data class TabsData(

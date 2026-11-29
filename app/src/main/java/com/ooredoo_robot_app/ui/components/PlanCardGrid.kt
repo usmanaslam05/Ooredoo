@@ -19,6 +19,7 @@ data class PlanItem(
     val category: String,
     val name: String,
     val price: String,
+    val isPremium: Boolean,
     val features: List<String>
 )
 
@@ -40,16 +41,30 @@ fun PlanCardGrid(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         items(plans) { plan ->
-            PlanCard(
-                category = plan.category,
-                name = plan.name,
-                price = plan.price,
-                features = plan.features,
-                // same ratio as Figma card (242 x 390) so every card has equal height
-                modifier = Modifier.aspectRatio(242f / 390f),
-                onViewPlanClick = { onViewPlanClick(plan) },
-                onQrClick = { onQrClick(plan) }
-            )
+            // same ratio as Figma card (242 x 390) so premium and normal cards have equal size
+            val cardModifier = Modifier.aspectRatio(242f / 390f)
+
+            if (plan.isPremium) {
+                PremiumPlanCard(
+                    category = plan.category,
+                    name = plan.name,
+                    price = plan.price,
+                    modifier = cardModifier,
+                    features = plan.features,
+                    onViewPlanClick = { onViewPlanClick(plan) },
+                    onQrClick = { onQrClick(plan) }
+                )
+            } else {
+                PlanCard(
+                    category = plan.category,
+                    name = plan.name,
+                    price = plan.price,
+                    features = plan.features,
+                    modifier = cardModifier,
+                    onViewPlanClick = { onViewPlanClick(plan) },
+                    onQrClick = { onQrClick(plan) }
+                )
+            }
         }
     }
 }
@@ -65,17 +80,17 @@ fun PlanCardGridPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         PlanCardGrid(
             plans = listOf(
-                PlanItem("Shahry+", "Shahry+ Go", "QR 130",
+                PlanItem("Shahry+", "Shahry+ Go", "QR 130",isPremium = true,
                     listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                PlanItem("Shahry+", "Shahry+ Shahid", "QR 145",
+                PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = true,
                     listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
-                PlanItem("Most popular", "Shahry+ Super", "QR 160",
+                PlanItem("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
                     listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
-                PlanItem("Unlimited social", "Shahry+ Social", "QR 210",
+                PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = false,
                     listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
-                PlanItem("Build your plan", "Shahry+ Select", "QR 100",
+                PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = true,
                     listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
-                PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280",
+                PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
                     listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))
             ),
             modifier = Modifier.fillMaxSize(),

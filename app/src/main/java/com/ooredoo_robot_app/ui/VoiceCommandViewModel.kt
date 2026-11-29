@@ -9,6 +9,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.csjbot.coshandler.core.CsjRobot
 import com.csjbot.coshandler.listener.OnAuthenticationListener
+//import com.csjbot.coshandler.core.CsjRobot
+//import com.csjbot.coshandler.listener.OnAuthenticationListener
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
 import com.ooredoo_robot_app.domain.remote.http.usecase.GetVoiceCommandDestinationUseCase
@@ -164,7 +166,7 @@ class VoiceCommandViewModel @Inject constructor(
                         val robotInstance =  CsjRobot.getInstance()
                         robotInstance?.let {
                             Log.d("TAG", "Authorization succeeded!")
-//                            robotInstance.registerSpeechListener()
+//                            robotInstance.
                         }
                     }
 
