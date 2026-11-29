@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.ooredoo_robot_app.ui.components.CategoryTile
 import com.ooredoo_robot_app.ui.components.CategoryTileStyle
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
@@ -36,10 +37,12 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 
 @Composable
 fun AllServicesScreen(){
-    ProductServicesEnquiries {
+    ProductServicesEnquiries(
+        title = "All Services",
+        subtitle = "Plans, devices and more"
+    ) {
         ConstraintLayout(
-            modifier = Modifier.fillMaxWidth()
-                .fillMaxHeight()
+            modifier = Modifier.fillMaxSize()
 
         ) {
             val(

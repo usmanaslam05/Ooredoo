@@ -1,0 +1,186 @@
+package com.ooredoo_robot_app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.core.design_system.theme.BrandRed
+import com.ooredoo_robot_app.core.design_system.theme.Ink
+import com.ooredoo_robot_app.core.design_system.theme.InkMuted
+import com.ooredoo_robot_app.core.design_system.theme.LineLight
+import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.RoundShape
+import com.ooredoo_robot_app.utils.PreviewDimen
+
+/**
+ * Plan card: category, plan name, price, features, "View plan" button and a QR button.
+ * [features] are shown one per line.
+ */
+@Composable
+fun PlanCard(
+    category: String,
+    name: String,
+    price: String,
+    features: List<String>,
+    modifier: Modifier = Modifier,
+    period: String = "/month",
+    onViewPlanClick: () -> Unit = {},
+    onQrClick: () -> Unit = {}
+) {
+    ConstraintLayout(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(Color.White)
+            .border(1.dp, LineLight, MaterialTheme.shapes.extraLarge)
+            .padding(28.dp)
+    ) {
+        val (categoryRef, nameRef, priceRef, periodRef, featuresRef, viewPlanRef, qrRef) = createRefs()
+
+        Text(
+            text = category.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = BrandRed,
+            modifier = Modifier.constrainAs(categoryRef) {
+                top.linkTo(parent.top)
+                start.linkTo(parent.start)
+            }
+        )
+
+        Text(
+            text = name,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Ink,
+            modifier = Modifier.constrainAs(nameRef) {
+                top.linkTo(categoryRef.bottom, margin = 8.dp)
+                start.linkTo(parent.start)
+            }
+        )
+
+        Text(
+            text = price,
+            style = MaterialTheme.typography.headlineLarge,
+            color = BrandRed,
+            modifier = Modifier.constrainAs(priceRef) {
+                top.linkTo(nameRef.bottom, margin = 8.dp)
+                start.linkTo(parent.start)
+            }
+        )
+
+        Text(
+            text = period,
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkMuted,
+            modifier = Modifier.constrainAs(periodRef) {
+                start.linkTo(priceRef.end, margin = 8.dp)
+                baseline.linkTo(priceRef.baseline)
+            }
+        )
+
+        Text(
+            text = features.joinToString("\n"),
+            style = MaterialTheme.typography.bodyLarge,
+            color = InkMuted,
+            modifier = Modifier.constrainAs(featuresRef) {
+                top.linkTo(priceRef.bottom, margin = 20.dp)
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
+                width = Dimension.fillToConstraints
+            }
+        )
+
+        // View plan button (red pill with soft red glow)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .height(72.dp)
+                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
+                .clip(PillShape)
+                .background(BrandRed)
+                .clickable(onClick = onViewPlanClick)
+                .padding(horizontal = 32.dp)
+                .constrainAs(viewPlanRef) {
+                    top.linkTo(featuresRef.bottom, margin = 24.dp)
+                    start.linkTo(parent.start)
+                    bottom.linkTo(parent.bottom)
+                    // keep the buttons at the bottom when the card is taller than its content
+                    verticalBias = 1f
+                }
+        ) {
+            Text(
+                text = "View plan",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
+            )
+        }
+
+        // QR button (white circle with border)
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(72.dp)
+                .clip(RoundShape)
+                .background(Color.White)
+                .border(1.dp, LineLight, RoundShape)
+                .clickable(onClick = onQrClick)
+                .constrainAs(qrRef) {
+                    start.linkTo(viewPlanRef.end, margin = 12.dp)
+                    top.linkTo(viewPlanRef.top)
+                    bottom.linkTo(viewPlanRef.bottom)
+                }
+        ) {
+            // FIXME: replace Home placeholder with the QR code icon from Figma
+            Icon(
+                imageVector = Icons.Default.Home,
+                contentDescription = "Show QR code",
+                tint = Ink,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFF6F4F3,
+    name = PreviewDimen.name,
+    device = PreviewDimen.device
+)
+@Composable
+fun PlanCardPreview() {
+    Ooredoo_Robot_AppTheme(darkTheme = false) {
+        PlanCard(
+            category = "Shahry+",
+            name = "Shahry+ Go",
+            price = "QR 130",
+            features = listOf(
+                "15 GB local data",
+                "500 local mins & SMS",
+                "Up to 300 intl mins"
+            ),
+            modifier = Modifier
+                .padding(24.dp)
+                .width(340.dp)
+        )
+    }
+}

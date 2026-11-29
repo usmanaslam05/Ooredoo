@@ -1,0 +1,85 @@
+package com.ooredoo_robot_app.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.utils.PreviewDimen
+
+/** Data for one [PlanCard]. */
+data class PlanItem(
+    val category: String,
+    val name: String,
+    val price: String,
+    val features: List<String>
+)
+
+/** Vertically scrollable grid of [PlanCard]s (3 per row). */
+@Composable
+fun PlanCardGrid(
+    plans: List<PlanItem>,
+    modifier: Modifier = Modifier,
+    columns: Int = 3,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    onViewPlanClick: (PlanItem) -> Unit = {},
+    onQrClick: (PlanItem) -> Unit = {}
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        modifier = modifier,
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(plans) { plan ->
+            PlanCard(
+                category = plan.category,
+                name = plan.name,
+                price = plan.price,
+                features = plan.features,
+                // same ratio as Figma card (242 x 390) so every card has equal height
+                modifier = Modifier.aspectRatio(242f / 390f),
+                onViewPlanClick = { onViewPlanClick(plan) },
+                onQrClick = { onQrClick(plan) }
+            )
+        }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    backgroundColor = 0xFFF6F4F3,
+    name = PreviewDimen.name,
+    device = PreviewDimen.device
+)
+@Composable
+fun PlanCardGridPreview() {
+    Ooredoo_Robot_AppTheme(darkTheme = false) {
+        PlanCardGrid(
+            plans = listOf(
+                PlanItem("Shahry+", "Shahry+ Go", "QR 130",
+                    listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
+                PlanItem("Shahry+", "Shahry+ Shahid", "QR 145",
+                    listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
+                PlanItem("Most popular", "Shahry+ Super", "QR 160",
+                    listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
+                PlanItem("Unlimited social", "Shahry+ Social", "QR 210",
+                    listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
+                PlanItem("Build your plan", "Shahry+ Select", "QR 100",
+                    listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
+                PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280",
+                    listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))
+            ),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(24.dp)
+        )
+    }
+}

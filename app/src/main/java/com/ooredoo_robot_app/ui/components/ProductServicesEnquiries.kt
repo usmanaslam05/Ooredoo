@@ -34,6 +34,8 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 
 @Composable
 fun ProductServicesEnquiries(
+    title: String,
+    subtitle: String,
     content: @Composable () -> Unit = {}
 ){
     Box(
@@ -48,6 +50,8 @@ fun ProductServicesEnquiries(
         Column(modifier = Modifier.fillMaxSize()){
             OoredooHeader()
             ProductServicesEnquiriesContent(
+                title = title,
+                subtitle = subtitle,
                 modifier = Modifier.weight(1f),
                 content = content
             )
@@ -148,6 +152,9 @@ fun ProductServicesEnquiriesContent(
 @Composable
 fun ProductServicesEnquiriesPreview(){
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        ProductServicesEnquiries()
+        ProductServicesEnquiries(
+            title = "All Plans & Services",
+            subtitle = "Plans, devices and more — for you or your business."
+        )
     }
 }

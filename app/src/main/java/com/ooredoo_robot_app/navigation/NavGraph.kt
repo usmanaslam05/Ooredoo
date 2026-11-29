@@ -8,6 +8,7 @@ import com.ooredoo_robot_app.ui.all_services.AllServicesScreen
 import com.ooredoo_robot_app.ui.booths.BoothsScreen
 import com.ooredoo_robot_app.ui.home.HomeScreen
 import com.ooredoo_robot_app.ui.idle.IdleScreen
+import com.ooredoo_robot_app.ui.plans.PlansScreen
 import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
 import com.ooredoo_robot_app.ui.welcome.GoBotWelcomeScreen
 
@@ -22,7 +23,8 @@ fun AppNavGraph(
 //                onStart = { navController.navigate(Screen.Home.route) }
 //            )
 //            IdleScreen()
-            AllServicesScreen()
+//            AllServicesScreen()
+            PlansScreen()
         }
         composable(Screen.Home.route) {
             HomeScreen(

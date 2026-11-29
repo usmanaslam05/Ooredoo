@@ -9,15 +9,16 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.ooredoo_robot_app.R
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 
 @Composable
-fun ObotIcon(){
+fun ObotIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = OoredooTheme.spacing.screenHorizontal
+){
     Icon(
-        modifier = Modifier.size(
-            width = OoredooTheme.spacing.screenHorizontal,
-            height = OoredooTheme.spacing.screenHorizontal
-        ),
+        modifier = modifier.size(size),
         painter = painterResource(R.drawable.ic_obot),
         contentDescription = "",
         tint = Color.Unspecified
