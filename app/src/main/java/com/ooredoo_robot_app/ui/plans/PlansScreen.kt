@@ -62,7 +62,8 @@ fun PlansScreen(){
 
     /* QR code sheet state: the plan to buy on the phone */
     var showQrCode by remember { mutableStateOf(false) }
-    var isObotExpanded by remember { mutableStateOf(true) }
+    // mirrors the chat drag state (set by ProductServicesEnquiries)
+    var isObotExpanded by remember { mutableStateOf(false) }
     var qrPlan by remember { mutableStateOf<PlanItem?>(null) }
     val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // skipPartiallyExpanded = false -> sheet opens half way first
@@ -70,7 +71,7 @@ fun PlansScreen(){
     val scope = rememberCoroutineScope()
 
     /* Compare sheet state */
-    var showCompare by remember { mutableStateOf(true) }
+    var showCompare by remember { mutableStateOf(false) }
     var showCompareDetails by remember { mutableStateOf(false) }
     var showEndSessionDialog by remember { mutableStateOf(false) }
     var showSessionRatingDialog by remember { mutableStateOf(false) }
@@ -90,19 +91,21 @@ fun PlansScreen(){
         )
     }
 
+
     ProductServicesEnquiries(
         title = "Post Paid Plans",
-        subtitle = "Choose a plan family, then tap a plan to see its details."
-    ) {
+        subtitle = "Choose a plan family, then tap a plan to see its details.",
+        onObotExpandedChange = { isObotExpanded = it }
+    )
+    { isObotExpanded ->
+        // same structure as AllServicesScreen: tabs on top, content under them with an xl gap
         ConstraintLayout(
             modifier = Modifier.fillMaxSize()
         ) {
             val (
                 planTabsConstraint,
                 planCardsConstraint,
-                obotChatConstraint,
-                compareButtonConstraint,
-                ooredooFooter
+                compareButtonConstraint
             ) = createRefs()
 
             /* Plan Tabs */
@@ -136,13 +139,13 @@ fun PlansScreen(){
                     .constrainAs(planCardsConstraint){
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
-                        top.linkTo(planTabsConstraint.bottom, margin = OoredooTheme.spacing.md)
+                        top.linkTo(planTabsConstraint.bottom, margin = OoredooTheme.spacing.xl)
                         if (!isObotExpanded) {
-                            // the chat is anchored above the footer here, so no cycle
-                            bottom.linkTo(obotChatConstraint.top)
+                            // grid: fills the rest of the body (the chat is outside, below the body)
+                            bottom.linkTo(parent.bottom)
                             height = Dimension.fillToConstraints
                         }
-                        // horizontal: no bottom link, the chat is placed below the cards instead
+                        // row: no bottom link, the cards decide their own height
                     }
             ){
                 PlanCardGrid(
@@ -181,50 +184,24 @@ fun PlansScreen(){
             }
             /* Plan Cards */
 
-            /* Compare Button: centred in the gap between the cards and the chat */
-            if(showCompare && isObotExpanded){
-                Box(
-                    modifier = Modifier.constrainAs(compareButtonConstraint){
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                        top.linkTo(planCardsConstraint.bottom, margin = OoredooTheme.spacing.md)
-                        bottom.linkTo(obotChatConstraint.top, margin = OoredooTheme.spacing.md)
-                    }
-                ){
-                    CompareButton()
-                }
-            }
+            /* Compare Button: below the cards row */
+//            if(showCompare && isObotExpanded){
+//                Box(
+//                    modifier = Modifier.constrainAs(compareButtonConstraint){
+//                        start.linkTo(parent.start)
+//                        end.linkTo(parent.end)
+//                        top.linkTo(planCardsConstraint.bottom, margin = OoredooTheme.spacing.md)
+//                    }
+//                ){
+//                    CompareButton()
+//                }
+//            }
             /* Compare Button */
 
-            /* Obot Chat: always sits above the footer, it grows upwards when dragged */
-            Box(
-                modifier = Modifier.constrainAs(obotChatConstraint){
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
-                }
-            ){
-                ObotChatScreen(
-                    isObotExpanded = isObotExpanded,
-                    onExpandedChange = { isObotExpanded = it }
-                )
-            }
-            /* Obot Chat */
-
-            /* Ooredoo Foooter */
-            Box(
-                modifier = Modifier.constrainAs(ooredooFooter){
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.xl)
-                }
-            ){
-                OoredooFooter()
-            }
-            /* Ooredoo Foooter */
 
         }
     }
+    /* Uncomment out above code.*/
 
     /* Plan details bottom sheet: opens half way, drag up to expand.
        Keep it outside ConstraintLayout: it lives in its own window, so constrainAs does not apply. */

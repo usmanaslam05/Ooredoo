@@ -72,29 +72,29 @@ fun AllServicesScreen(){
             }
             /* All services */
 
-            /* Obot chat screen */
-            Box(
-                modifier = Modifier.constrainAs(obotChatConstraint){
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
-                }
-            ){
-                ObotChatScreen()
-            }
-            /* Obot chat screen */
-
-            /* Ooredoo Foooter */
-            Box(
-                modifier = Modifier.constrainAs(ooredooFooter){
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.xl)
-                }
-            ){
-                OoredooFooter()
-            }
-            /* Ooredoo Foooter */
+//            /* Obot chat screen */
+//            Box(
+//                modifier = Modifier.constrainAs(obotChatConstraint){
+//                    start.linkTo(parent.start)
+//                    end.linkTo(parent.end)
+//                    bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
+//                }
+//            ){
+//                ObotChatScreen()
+//            }
+//            /* Obot chat screen */
+//
+//            /* Ooredoo Foooter */
+//            Box(
+//                modifier = Modifier.constrainAs(ooredooFooter){
+//                    start.linkTo(parent.start)
+//                    end.linkTo(parent.end)
+//                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.xl)
+//                }
+//            ){
+//                OoredooFooter()
+//            }
+//            /* Ooredoo Foooter */
         }
     }
 }

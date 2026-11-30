@@ -12,7 +12,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import androidx.compose.foundation.layout.Column
@@ -22,21 +21,40 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import com.ooredoo_robot_app.core.design_system.theme.BrandRed
+import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.RoundShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
+import com.ooredoo_robot_app.core.design_system.theme.labelColor
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 @Composable
 fun ProductServicesEnquiries(
     title: String,
     subtitle: String,
-    content: @Composable () -> Unit = {}
+    onObotExpandedChange: (Boolean) -> Unit = {},
+    // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
+    content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ){
     Box(
         modifier = Modifier.fillMaxSize()
@@ -53,6 +71,7 @@ fun ProductServicesEnquiries(
                 title = title,
                 subtitle = subtitle,
                 modifier = Modifier.weight(1f),
+                onObotExpandedChange = onObotExpandedChange,
                 content = content
             )
         }
@@ -66,9 +85,13 @@ fun ProductServicesEnquiriesContent(
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     onBack: () -> Unit = {},
+    watchOnPhone: Boolean = false,
+    onObotExpandedChange: (Boolean) -> Unit = {},
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
-    content: @Composable () -> Unit = {}
+    // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
+    content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ) {
+    var isObotExpanded by remember { mutableStateOf(false) }
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
 
@@ -77,7 +100,88 @@ fun ProductServicesEnquiriesContent(
             .fillMaxWidth()
             .padding(horizontal = spacing.screenHorizontal, vertical = spacing.lg)
     ) {
-        val (backLink, titleText, subtitleText, body) = createRefs()
+        val (backLink, titleText, subtitleText, body,
+            obotChatConstraint, swipeTextConstraint, watchOnPhoneConstraint,
+            ooredooFooter) = createRefs()
+
+
+        if(watchOnPhone){
+            /* Red pill: white circle with the icon + "Watch on your phone" */
+            ConstraintLayout(
+                modifier = Modifier
+                    .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
+                    .clip(PillShape)
+                    .background(BrandRed)
+                    .clickable(onClick = {})
+                    .padding(spacing.sm)
+                    .constrainAs(watchOnPhoneConstraint) {
+                        end.linkTo(parent.end)
+                        top.linkTo(backLink.top)
+                        bottom.linkTo(titleText.top)
+                    }
+            ) {
+                val (iconCircle, label) = createRefs()
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(OoredooTheme.sizes.iconButton)
+                        .clip(RoundShape)
+                        .background(Color.White)
+                        .constrainAs(iconCircle) {
+                            start.linkTo(parent.start)
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                        }
+                ) {
+                    // FIXME: replace ic_mic with the QR code icon from Figma
+                    Icon(
+                        painter = painterResource(R.drawable.ic_mic),
+                        contentDescription = null,
+                        tint = BrandRed,
+                        modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+                    )
+                }
+
+                Text(
+                    text = "Watch on your phone",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    modifier = Modifier.constrainAs(label) {
+                        start.linkTo(iconCircle.end, margin = spacing.md)
+                        end.linkTo(parent.end, margin = spacing.lg)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                    }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .constrainAs(swipeTextConstraint) {
+                    end.linkTo(parent.end)
+                    top.linkTo(titleText.top)
+                    bottom.linkTo(titleText.bottom)
+                }
+                .clickable(onClick = {})
+                .padding(vertical = spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            Text(
+                text = "Swipe For More",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onBackgroundMuted
+            )
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,//FIXME
+                contentDescription = null,
+                tint = colors.onBackgroundMuted,
+                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+            )
+        }
 
         // Back link
         Row(
@@ -133,14 +237,45 @@ fun ProductServicesEnquiriesContent(
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     top.linkTo(subtitleText.bottom, margin = spacing.lg)
-                    bottom.linkTo(parent.bottom)
+                    bottom.linkTo(obotChatConstraint.top)
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
                 }
                 .clipToBounds()
         ) {
-            content()
+            content(isObotExpanded)
         }
+
+        /* Obot Chat Screen */
+        Box(
+            modifier = Modifier.constrainAs(obotChatConstraint){
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
+                bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
+            }
+        ){
+            ObotChatScreen(
+                isObotExpanded = isObotExpanded,
+                onExpandedChange = {
+                    isObotExpanded = it
+                    onObotExpandedChange(it)
+                }
+            )
+        }
+        /* Obot Chat Screen */
+
+
+        /* Ooredoo Foooter */
+        Box(
+            modifier = Modifier.constrainAs(ooredooFooter){
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
+                bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.xl)
+            }
+        ){
+            OoredooFooter()
+        }
+        /* Ooredoo Foooter */
     }
 }
 

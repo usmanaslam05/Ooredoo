@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,23 +52,41 @@ fun PlanCard(
     period: String = "/month",
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {},
+    isRecommended: Boolean = true,
     isHighlighted: Boolean = true//FIXME by removing default value.
 ) {
     ConstraintLayout(
         modifier = modifier
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(Color.White)
+            // no clip(): the recommended tag overlaps the top border, outside the card bounds
+            .background(Color.White, MaterialTheme.shapes.extraLarge)
             .border(2.dp, if(isHighlighted) BrandRedBright else LineLight, MaterialTheme.shapes.extraLarge)
-            .padding(28.dp)
+//            .padding(28.dp)
     ) {
-        val (categoryRef, nameRef, priceRef, periodRef, featuresRef, viewPlanRef, qrRef, tickIconConstraint) = createRefs()
+        val (categoryRef, nameRef, recommendedTagConstraint,priceRef, periodRef, featuresRef, viewPlanRef, qrRef, tickIconConstraint) = createRefs()
+
+        /* Recommended tag: centred on the top border, aligned to the right content edge */
+        if (isRecommended) {
+            RecommendedTag(
+                modifier = Modifier
+                    // the card padding (28.dp) pushes the content down, so lift the tag back onto the border,
+                    // plus 12.dp so it sits a little above the border instead of centred on it
+//                    .offset(y = (-28).dp)
+                    // elevation: soft shadow so the tag floats above the card border
+                    .shadow(8.dp, PillShape)
+                    .constrainAs(recommendedTagConstraint) {
+                        end.linkTo(parent.end, margin = 20.dp)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.top)
+                    }
+            )
+        }
 
         if(isHighlighted){
             Icon(
                 modifier = Modifier.size(OoredooTheme.sizes.iconSm)
                     .constrainAs(tickIconConstraint){
-                        end.linkTo(parent.end)
-                        top.linkTo(parent.top)
+                        end.linkTo(parent.end, margin = 28.dp)
+                        top.linkTo(parent.top, margin = 28.dp)
                     },
                 painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_selected_check),
                 contentDescription = "",
@@ -81,8 +100,8 @@ fun PlanCard(
             style = MaterialTheme.typography.labelMedium,
             color = BrandRed,
             modifier = Modifier.constrainAs(categoryRef) {
-                top.linkTo(parent.top)
-                start.linkTo(parent.start)
+                top.linkTo(parent.top, margin = 28.dp)
+                start.linkTo(parent.start, margin = 28.dp)
             }
         )
 
@@ -92,7 +111,7 @@ fun PlanCard(
             color = Ink,
             modifier = Modifier.constrainAs(nameRef) {
                 top.linkTo(categoryRef.bottom, margin = 8.dp)
-                start.linkTo(parent.start)
+                start.linkTo(parent.start, margin = 28.dp)
             }
         )
 
@@ -102,7 +121,7 @@ fun PlanCard(
             color = BrandRed,
             modifier = Modifier.constrainAs(priceRef) {
                 top.linkTo(nameRef.bottom, margin = 8.dp)
-                start.linkTo(parent.start)
+                start.linkTo(parent.start, margin = 28.dp)
             }
         )
 
@@ -122,8 +141,8 @@ fun PlanCard(
             color = InkMuted,
             modifier = Modifier.constrainAs(featuresRef) {
                 top.linkTo(priceRef.bottom, margin = 20.dp)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
+                start.linkTo(parent.start, margin = 28.dp)
+                end.linkTo(parent.end, margin = 28.dp)
                 width = Dimension.fillToConstraints
             }
         )
@@ -140,8 +159,8 @@ fun PlanCard(
                 .padding(horizontal = 32.dp)
                 .constrainAs(viewPlanRef) {
                     top.linkTo(featuresRef.bottom, margin = 24.dp)
-                    start.linkTo(parent.start)
-                    bottom.linkTo(parent.bottom)
+                    start.linkTo(parent.start, margin = 28.dp)
+                    bottom.linkTo(parent.bottom, margin = 28.dp)
                     // keep the buttons at the bottom when the card is taller than its content
                     verticalBias = 1f
                 }

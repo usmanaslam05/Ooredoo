@@ -76,6 +76,8 @@ fun PlanDetailsContent(
     oldPrice: String? = null,           // struck-through price before the current one
     showQrButton: Boolean = true,      // QR button next to the close button
     showSelectPlanButton: Boolean = true, // red "Select plan" button in the price bar
+    showSpeakFooter: Boolean = true,   // dark "Tap to speak" pill under the price bar
+    onSpeakClick: () -> Unit = {},
     onTabClick: (Int) -> Unit = {},
     onCloseClick: () -> Unit = {},
     onCompareClick: () -> Unit = {},
@@ -89,8 +91,8 @@ fun PlanDetailsContent(
             .background(Color.White)
     ) {
         val (categoryRef, titleRef, closeRef, tabsRef, featuresRef, dividerRef) = createRefs()
-        val (termsTitleRef, termsRef, bottomBarRef, priceRef, periodRef, compareRef) = createRefs()
-        val (qrRef, oldPriceRef, selectPlanRef) = createRefs()
+        val (termsTitleRef, termsRef, bottomBarRef) = createRefs()
+        val (qrRef, footerRef) = createRefs()
 
         /* Header */
         Text(
@@ -253,8 +255,8 @@ fun PlanDetailsContent(
             }
         }
 
-        /* Bottom price bar */
-        Box(
+        /* Bottom price bar: old price, price, period, compare and select plan buttons */
+        ConstraintLayout(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(124.dp)
@@ -263,94 +265,145 @@ fun PlanDetailsContent(
                     top.linkTo(termsRef.bottom, margin = 32.dp)
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    bottom.linkTo(parent.bottom)
+                    if (showSpeakFooter) bottom.linkTo(footerRef.top) else bottom.linkTo(parent.bottom)
                 }
         )
+        {
+            val (oldPriceRef, priceRef, periodRef, compareRef, selectPlanRef) = createRefs()
 
-        if (oldPrice != null) {
+            if (oldPrice != null) {
+                Text(
+                    text = oldPrice,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkMuted,
+                    textDecoration = TextDecoration.LineThrough,
+                    modifier = Modifier.constrainAs(oldPriceRef) {
+                        start.linkTo(parent.start, margin = 52.dp)
+                        baseline.linkTo(priceRef.baseline)
+                    }
+                )
+            }
+
             Text(
-                text = oldPrice,
-                style = MaterialTheme.typography.titleLarge,
+                text = price,
+                style = MaterialTheme.typography.displayMedium,
+                color = BrandRed,
+                modifier = Modifier.constrainAs(priceRef) {
+                    if (oldPrice != null) {
+                        start.linkTo(oldPriceRef.end, margin = 12.dp)
+                    } else {
+                        start.linkTo(parent.start, margin = 52.dp)
+                    }
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                }
+            )
+
+            Text(
+                text = period,
+                style = MaterialTheme.typography.bodyLarge,
                 color = InkMuted,
-                textDecoration = TextDecoration.LineThrough,
-                modifier = Modifier.constrainAs(oldPriceRef) {
-                    start.linkTo(categoryRef.start)
+                modifier = Modifier.constrainAs(periodRef) {
+                    start.linkTo(priceRef.end, margin = 12.dp)
                     baseline.linkTo(priceRef.baseline)
                 }
             )
-        }
 
-        Text(
-            text = price,
-            style = MaterialTheme.typography.displayMedium,
-            color = BrandRed,
-            modifier = Modifier.constrainAs(priceRef) {
-                if (oldPrice != null) {
-                    start.linkTo(oldPriceRef.end, margin = 12.dp)
-                } else {
-                    start.linkTo(categoryRef.start)
-                }
-                top.linkTo(bottomBarRef.top)
-                bottom.linkTo(bottomBarRef.bottom)
-            }
-        )
-
-        Text(
-            text = period,
-            style = MaterialTheme.typography.bodyLarge,
-            color = InkMuted,
-            modifier = Modifier.constrainAs(periodRef) {
-                start.linkTo(priceRef.end, margin = 12.dp)
-                baseline.linkTo(priceRef.baseline)
-            }
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .height(76.dp)
-                .clip(PillShape)
-                .background(Color.White)
-                .border(1.dp, LineLight, PillShape)
-                .clickable(onClick = onCompareClick)
-                .padding(horizontal = 32.dp)
-                .constrainAs(compareRef) {
-                    if (showSelectPlanButton) {
-                        end.linkTo(selectPlanRef.start, margin = 16.dp)
-                    } else {
-                        end.linkTo(parent.end, margin = 24.dp)
-                    }
-                    top.linkTo(bottomBarRef.top)
-                    bottom.linkTo(bottomBarRef.bottom)
-                }
-        ) {
-            // FIXME: replace Home placeholder with the compare (scales) icon from Figma
-            Icon(Icons.Default.Home, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
-            Text("Compare", style = MaterialTheme.typography.titleMedium, color = Ink)
-        }
-
-        /* Select plan button (optional) */
-        if (showSelectPlanButton) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .height(76.dp)
-                    .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
                     .clip(PillShape)
-                    .background(BrandRed)
-                    .clickable(onClick = onSelectPlanClick)
-                    .padding(horizontal = 40.dp)
-                    .constrainAs(selectPlanRef) {
-                        end.linkTo(parent.end, margin = 24.dp)
-                        top.linkTo(bottomBarRef.top)
-                        bottom.linkTo(bottomBarRef.bottom)
+                    .background(Color.White)
+                    .border(1.dp, LineLight, PillShape)
+                    .clickable(onClick = onCompareClick)
+                    .padding(horizontal = 32.dp)
+                    .constrainAs(compareRef) {
+                        if (showSelectPlanButton) {
+                            end.linkTo(selectPlanRef.start, margin = 16.dp)
+                        } else {
+                            end.linkTo(parent.end, margin = 24.dp)
+                        }
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
                     }
             ) {
-                Text("Select plan", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                // FIXME: replace Home placeholder with the compare (scales) icon from Figma
+                Icon(Icons.Default.Home, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+                Text("Compare", style = MaterialTheme.typography.titleMedium, color = Ink)
             }
+
+            /* Select plan button (optional) */
+            if (showSelectPlanButton) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .height(76.dp)
+                        .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
+                        .clip(PillShape)
+                        .background(BrandRed)
+                        .clickable(onClick = onSelectPlanClick)
+                        .padding(horizontal = 40.dp)
+                        .constrainAs(selectPlanRef) {
+                            end.linkTo(parent.end, margin = 24.dp)
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                        }
+                ) {
+                    Text("Select plan", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+            }
+        }
+
+        /* Ooredoo Sheet Footer */
+
+        /* Ooredoo Sheet Footer */
+
+        /* Ooredoo Sheet Footer */
+        if (showSpeakFooter) {
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .background(Paper)
+                    .fillMaxWidth()
+                    .border(
+                        2.dp, color = Paper
+                    )
+                    .padding(vertical = 24.dp)
+                    .constrainAs(footerRef) {
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(bottomBarRef.bottom)
+                }
+            ) {
+                OoredooSheetFooter(
+                    modifier = Modifier.fillMaxWidth(0.5f),
+                    onClick = onSpeakClick
+                )
+            }
+
+//            Column(
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .background(Paper)
+//                    .constrainAs(footerRef) {
+//                        start.linkTo(parent.start)
+//                        end.linkTo(parent.end)
+//                        top.linkTo(bottomBarRef.bottom)
+//                    }
+//            ) {
+//                Box(
+//                    modifier = Modifier
+//                        .fillMaxWidth()
+//                        .height(1.dp)
+//                        .background(LineLight)
+//                )
+//
+//            }
         }
     }
 }

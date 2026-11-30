@@ -52,6 +52,7 @@ val PromotionalBgColor = Color(0x12FFFFFF)
 val PromotionalBorderColor = Color(0x1AFFFFFF)
 
 val HomeBackgroundColor = Color(0xFFF6F4F3)
+val labelColor = Color(0xFF6F6664)
 
 /*
  * Legacy names used by OoredooHeader.kt. NOTE: these four values were overwritten while the

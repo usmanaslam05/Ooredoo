@@ -69,6 +69,13 @@ import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.OnlineGreen
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import kotlin.math.roundToInt
 
 private const val FlingVelocity = 800f
@@ -107,9 +114,12 @@ fun ObotChatScreen(
 
     /* Drag state: extraPx = how much taller the panel is than its collapsed size (the chat area height).
        It is only read in the layout phase, so dragging remeasures but never recomposes. */
-    val maxPanelHeightPx = with(LocalDensity.current) { (LocalConfiguration.current.screenHeightDp / 2).dp.toPx() }
+    // 50% of the real screen height in px (the configuration is in dp of the system density, not the scaled one)
+    val configuration = LocalConfiguration.current
+    val maxPanelHeightPx = configuration.screenHeightDp * (configuration.densityDpi / 160f) / 2f
     var extraPx by remember { mutableFloatStateOf(0f) }
     val appliedExtraPx = remember { intArrayOf(0) }
+    val previewShrinkPx = remember { intArrayOf(0) } // how much the "last message" row has shrunk
     var collapsedHeightPx by remember { mutableIntStateOf(0) }
     val maxExtraPx = (maxPanelHeightPx - collapsedHeightPx).coerceAtLeast(0f)
     val scope = rememberCoroutineScope()
@@ -134,14 +144,26 @@ fun ObotChatScreen(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
+            .drawBehind {
+                val glowHeight = 48.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.9f)),
+                        startY = -glowHeight,
+                        endY = 0f
+                    ),
+                    topLeft = Offset(0f, -glowHeight),
+                    size = Size(size.width, glowHeight)
+                )
+            }
             .background(colors.background)
             .onSizeChanged { size ->
-                val collapsed = size.height - appliedExtraPx[0]
+                val collapsed = size.height - appliedExtraPx[0] + previewShrinkPx[0]
                 if (collapsed != collapsedHeightPx) collapsedHeightPx = collapsed
             }
     ) {
         val (divider, handle, avatar, name, statusRow, endButton, suggestionRow,
-            dock,
+            dock, lastMessageRow,
             chatScreenConstraint
         ) = createRefs()
 
@@ -259,6 +281,32 @@ fun ObotChatScreen(
             )
         }
 
+        /* Last user message + "View chat": shrinks and fades out while the panel is dragged up */
+        Box(
+            modifier = Modifier
+                .clipToBounds()
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    val fraction = if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f
+                    val height = (placeable.height * (1f - fraction)).roundToInt()
+                    previewShrinkPx[0] = placeable.height - height
+                    layout(placeable.width, height) { placeable.place(0, 0) }
+                }
+                .graphicsLayer { alpha = 1f - (if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f) }
+                .constrainAs(lastMessageRow) {
+                    start.linkTo(parent.start, margin = sideMargin)
+                    end.linkTo(parent.end, margin = sideMargin)
+                    top.linkTo(avatar.bottom)
+                    width = Dimension.fillToConstraints
+                }
+        ) {
+            LastMessageRow(
+                text = "You: ${messages.lastOrNull { it.isUser }?.text.orEmpty()}",
+                onViewChat = { onExpandedChange(true) },
+                modifier = Modifier.padding(top = spacing.md)
+            )
+        }
+
         /* Chat Screen Section: height follows the drag, so it is hidden (0) when collapsed */
         Box(
             modifier = Modifier
@@ -273,7 +321,7 @@ fun ObotChatScreen(
                 .constrainAs(chatScreenConstraint){
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    top.linkTo(avatar.bottom)
+                    top.linkTo(lastMessageRow.bottom)
                     width = Dimension.fillToConstraints
                 }
         ){
@@ -329,6 +377,75 @@ fun ObotChatScreen(
 //                top.linkTo(suggestionRow.bottom, margin = spacing.lg)
 //            }
 //        )
+    }
+}
+
+/** White pill shown when the chat is collapsed: "You: <last question>" and a red "View chat ^" button. */
+@Composable
+private fun LastMessageRow(text: String, onViewChat: () -> Unit, modifier: Modifier = Modifier) {
+    val spacing = OoredooTheme.spacing
+
+    ConstraintLayout(modifier = modifier.fillMaxWidth()) {
+        val (pill, textRef, viewChat, arrow) = createRefs()
+
+        Box(
+            modifier = Modifier
+                .clip(PillShape)
+                .background(Color.White.copy(alpha = 0.7f))
+                .border(1.dp, OoredooTheme.colors.divider, PillShape)
+                .constrainAs(pill) {
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                    width = Dimension.fillToConstraints
+                    height = Dimension.fillToConstraints
+                }
+        )
+
+        // FIXME: replace the Material chevron with the chevron icon from Figma
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowUp,
+            contentDescription = null,
+            tint = BrandRed,
+            modifier = Modifier
+                .size(OoredooTheme.sizes.iconSm)
+                .constrainAs(arrow) {
+                    end.linkTo(parent.end, margin = spacing.lg)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                }
+        )
+
+        Text(
+            text = "View chat",
+            style = MaterialTheme.typography.labelMedium,
+            color = BrandRed,
+            modifier = Modifier
+                .clickable(onClick = onViewChat)
+                .constrainAs(viewChat) {
+                    end.linkTo(arrow.start, margin = spacing.xs)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                }
+        )
+
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = OoredooTheme.colors.onBackgroundMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(vertical = spacing.md)
+                .constrainAs(textRef) {
+                    start.linkTo(parent.start, margin = spacing.lg)
+                    end.linkTo(viewChat.start, margin = spacing.md)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                    width = Dimension.fillToConstraints
+                }
+        )
     }
 }
 

@@ -72,8 +72,10 @@ fun Ooredoo_Robot_AppTheme(
         MaterialTheme(
             colorScheme = materialColors,
             typography = OoredooTypography,
-            shapes = OoredooShapes,
-            content = content
-        )
+            shapes = OoredooShapes
+        ) {
+            // every dp / sp below scales with the real screen size
+            ResponsiveScale(content)
+        }
     }
 }
