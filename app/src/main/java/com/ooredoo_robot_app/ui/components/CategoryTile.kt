@@ -27,12 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
+import com.ooredoo_robot_app.core.design_system.theme.CategoryTileColor
+import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.PaperGray
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 
 
@@ -100,7 +103,7 @@ fun CategoryTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(c.background)
+            .background(CategoryTileColor)
             .border(1.dp, c.border, shape)
             .clickable(onClick = onClick)
             .padding(spacing.lg),

@@ -52,6 +52,7 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 fun ProductServicesEnquiries(
     title: String,
     subtitle: String,
+    footerSubtitle: String = "Ask in English or Arabic", // small text under "Tap to speak"
     onObotExpandedChange: (Boolean) -> Unit = {},
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
@@ -65,15 +66,49 @@ fun ProductServicesEnquiries(
             modifier = Modifier.offset(x = 420.dp, y = (-340).dp)
         )
 
-        Column(modifier = Modifier.fillMaxSize()){
-            OoredooHeader()
+        ConstraintLayout(modifier = Modifier.fillMaxSize()) {
+            val (headerRef, contentRef, footerRef) = createRefs()
+
+            OoredooHeader(
+                selectedLanguage = AppLanguages.English,
+                showAccessibility = true,
+                modifier = Modifier.constrainAs(headerRef) {
+                    top.linkTo(parent.top, margin = 50.dp)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
+                }
+            )
+
+            // Fills the space between the header and the footer
             ProductServicesEnquiriesContent(
                 title = title,
                 subtitle = subtitle,
-                modifier = Modifier.weight(1f),
                 onObotExpandedChange = onObotExpandedChange,
-                content = content
+                content = content,
+                modifier = Modifier.constrainAs(contentRef) {
+                    top.linkTo(headerRef.bottom)
+                    bottom.linkTo(footerRef.top)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
+                    height = Dimension.fillToConstraints
+                }
             )
+
+            /* Ooredoo Foooter */
+            OoredooFooter(
+                speakSubtitle = footerSubtitle,
+                modifier = Modifier
+                    .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
+                    .constrainAs(footerRef) {
+                        bottom.linkTo(parent.bottom, margin = 50.dp)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
+                    }
+            )
+            /* Ooredoo Foooter */
         }
     }
 }
@@ -98,11 +133,10 @@ fun ProductServicesEnquiriesContent(
     ConstraintLayout(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = spacing.screenHorizontal, vertical = spacing.lg)
+//            .padding(horizontal = spacing.screenHorizontal, vertical = spacing.lg)
     ) {
         val (backLink, titleText, subtitleText, body,
-            obotChatConstraint, swipeTextConstraint, watchOnPhoneConstraint,
-            ooredooFooter) = createRefs()
+            obotChatConstraint, swipeTextConstraint, watchOnPhoneConstraint) = createRefs()
 
 
         if(watchOnPhone){
@@ -165,7 +199,7 @@ fun ProductServicesEnquiriesContent(
                     bottom.linkTo(titleText.bottom)
                 }
                 .clickable(onClick = {})
-                .padding(vertical = spacing.xs),
+                .padding(vertical = spacing.xs, horizontal = OoredooTheme.spacing.huge),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
@@ -191,7 +225,7 @@ fun ProductServicesEnquiriesContent(
                     top.linkTo(parent.top)
                 }
                 .clickable(onClick = onBack)
-                .padding(vertical = spacing.xs),
+                .padding(vertical = spacing.xs, horizontal = OoredooTheme.spacing.screenHorizontal),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
@@ -216,7 +250,7 @@ fun ProductServicesEnquiriesContent(
             modifier = Modifier.constrainAs(titleText) {
                 start.linkTo(parent.start)
                 top.linkTo(backLink.bottom, margin = spacing.xs)
-            }
+            }.padding(horizontal = OoredooTheme.spacing.screenHorizontal)
         )
 
         // Subtitle
@@ -227,7 +261,7 @@ fun ProductServicesEnquiriesContent(
             modifier = Modifier.constrainAs(subtitleText) {
                 start.linkTo(parent.start)
                 top.linkTo(titleText.bottom, margin = spacing.xs)
-            }
+            }.padding(horizontal = OoredooTheme.spacing.screenHorizontal)
         )
 
         // Dynamic body: takes all the remaining height, clipped (no scrolling)
@@ -242,16 +276,19 @@ fun ProductServicesEnquiriesContent(
                     height = Dimension.fillToConstraints
                 }
                 .clipToBounds()
+                .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
         ) {
             content(isObotExpanded)
         }
 
         /* Obot Chat Screen */
         Box(
-            modifier = Modifier.constrainAs(obotChatConstraint){
+            modifier = Modifier.fillMaxWidth().constrainAs(obotChatConstraint){
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
-                bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
+                width = Dimension.fillToConstraints
+                // the footer is outside this layout (see ProductServicesEnquiries), so anchor to the parent bottom
+                bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.xl)
             }
         ){
             ObotChatScreen(
@@ -264,18 +301,6 @@ fun ProductServicesEnquiriesContent(
         }
         /* Obot Chat Screen */
 
-
-        /* Ooredoo Foooter */
-        Box(
-            modifier = Modifier.constrainAs(ooredooFooter){
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.xl)
-            }
-        ){
-            OoredooFooter()
-        }
-        /* Ooredoo Foooter */
     }
 }
 

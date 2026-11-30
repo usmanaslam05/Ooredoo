@@ -147,7 +147,7 @@ fun IdleScreenPromotionContent()
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "new",
+                    text = "NEW",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -291,7 +291,7 @@ fun HomeScreenPromotionContent()
     // Dark card: 928 x 360 in Figma
     Box(
         modifier = Modifier
-            .width(928.dp)
+            .fillMaxWidth()
             .height(360.dp)
             .clip(cardShape)
             .background(Night)

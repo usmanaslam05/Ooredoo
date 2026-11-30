@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,9 +26,11 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +73,7 @@ fun IdleScreen(){
             modifier = Modifier
                 .fillMaxSize()
                 .background(OoredooTheme.colors.background)
+                .padding(top = OoredooTheme.spacing.lg)
         ) {
             OoredooHeader()
             IdleScreenContent()
@@ -281,7 +285,11 @@ private fun IdleScreenContent()
                     .constrainAs(divider){
                         start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
                         end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                        // floats in the free space between the buttons and the footer (bias 0.5),
+                        // so the footer stays at the bottom on taller / shorter screens
                         top.linkTo(voiceStartButton.bottom, margin = OoredooTheme.spacing.huge)
+                        bottom.linkTo(accessbilityConstraint.top, margin = OoredooTheme.spacing.lg)
+                        verticalBias = 0.5f
                         width = Dimension.fillToConstraints
                     },
                 thickness = 1.dp, color = OoredooTheme.colors.divider
@@ -292,7 +300,6 @@ private fun IdleScreenContent()
             Box(
                 modifier = Modifier.constrainAs(accessbilityConstraint){
                     start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
-                    top.linkTo(divider.bottom, margin = OoredooTheme.spacing.lg)
                     bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.md)
                 }
             ){
@@ -307,10 +314,10 @@ private fun IdleScreenContent()
                 color = OoredooTheme.colors.onBackgroundMuted,
                 modifier = Modifier.wrapContentSize().
                 constrainAs(txtPrivacyConstraint){
-                    top.linkTo(divider.bottom, margin = OoredooTheme.spacing.lg)
+                    top.linkTo(accessbilityConstraint.top)
                     start.linkTo(accessbilityConstraint.end)
                     end.linkTo(txtKioskConstraint.start)
-                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.lg)
+                    bottom.linkTo(accessbilityConstraint.bottom)
                 }
             )
             /* Privacy and Data Usage */
@@ -321,9 +328,9 @@ private fun IdleScreenContent()
                 color = OoredooTheme.colors.onBackgroundMuted,
                 modifier = Modifier.wrapContentSize().
                 constrainAs(txtKioskConstraint){
-                    top.linkTo(divider.bottom, margin = OoredooTheme.spacing.lg)
+                    top.linkTo(accessbilityConstraint.top)
                     end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
-                    bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.lg)
+                    bottom.linkTo(accessbilityConstraint.bottom)
                 }
             )
 
@@ -358,14 +365,14 @@ fun IdleScreenVoiceStartButton() {
 
         // 2. Secondary Text
         Text(
-            text = "or just say,",
+            text = "or just say",
             style = MaterialTheme.typography.titleLarge,
             color = OoredooTheme.colors.onBackgroundMuted
         )
 
         // 3. Primary Greeting
         Text(
-            text = "${"Hi obot"}",
+            text = "“Hi obot”",
             style = MaterialTheme.typography.headlineLarge,
             color = OoredooTheme.colors.onBackground
         )
@@ -389,7 +396,7 @@ private fun IdleScreenStartButton(
         Row(
             modifier = Modifier.padding(vertical = OoredooTheme.sizes.buttonMedium),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.md, Alignment.CenterHorizontally)
         ) {
 
             // Icon
@@ -408,16 +415,16 @@ private fun IdleScreenStartButton(
             )
 
             // Vertical Divider
-            Box(
-                modifier = Modifier
-                    .height(OoredooTheme.spacing.xxl)
-                    .width(OoredooTheme.sizes.divider)
-                    .background(OoredooTheme.colors.divider)
+
+            VerticalDivider(
+                modifier = Modifier.height(OoredooTheme.spacing.xxl),
+                thickness = OoredooTheme.sizes.divider,
+                color = OoredooTheme.colors.background
             )
 
             // Secondary Text
             Text(
-                text = "Start",
+                text = "المس للبدء",
                 style = MaterialTheme.typography.titleLarge,
                 color = OoredooTheme.colors.onSurfaceStrong
             )

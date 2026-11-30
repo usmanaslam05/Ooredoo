@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,7 +49,7 @@ fun OoredooTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(98.dp)
+            .aspectRatio(928f / 98f) // 928 x 98 in Figma: height follows the width
             .clip(PillShape)
             .background(colors.surface)
             .border(1.dp, colors.divider, PillShape)

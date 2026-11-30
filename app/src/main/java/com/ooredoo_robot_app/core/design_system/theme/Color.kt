@@ -25,6 +25,9 @@ val InkMuted = Color(0xFF6B6568)             // (est.) secondary text on light s
 val Paper = Color(0xFFF6F4F3)               // (sampled) light screen background
 val White = Color(0xFFFFFFFF)
 val LineLight = Color(0xFFE7E3E2)            // (est.) dividers / borders on light screens
+val LineGrey = Color(0xFF6B6868)
+val PaperGray = Color(0xFFF6F4F3)
+
 
 // Dark (Idle / attract) screens
 val Night = Color(0xFF12090B)                // (sampled) dark screen background
@@ -51,7 +54,8 @@ val Scrim = Color(0x80000000)                // (est.) dim behind sheets and dia
 val PromotionalBgColor = Color(0x12FFFFFF)
 val PromotionalBorderColor = Color(0x1AFFFFFF)
 
-val HomeBackgroundColor = Color(0xFFF6F4F3)
+val HomeBackgroundColor = Color(0xFF6F4F3)
+val CategoryTileColor = Color(0xFFFFFFFF)
 val labelColor = Color(0xFF6F6664)
 
 /*
@@ -101,7 +105,7 @@ val LightOoredooColors = OoredooColors(
     onPrimary = White,
     primaryTint = BrandRedTint,
     accent = BrandRed,
-    divider = LineLight,
+    divider = LineGrey,
     online = OnlineGreen,
     scrim = Scrim
 )

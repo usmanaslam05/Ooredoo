@@ -49,7 +49,7 @@ fun SummitLayout(
     subtitle: String,
     icon: ImageVector,
     image: Painter,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.width(454.dp), // pass a weight / fillMaxWidth to make it flexible
     onClick: () -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
@@ -57,7 +57,6 @@ fun SummitLayout(
 
     Column(
         modifier = modifier
-            .width(454.dp)
             .height(224.dp)
             .clip(shape)
             .background(Color.White)

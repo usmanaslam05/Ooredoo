@@ -38,14 +38,14 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 fun MobilePlans(
     title: String = "Postpaid\nPlans",
     subtitle: String = "Shahry, prepaid, 5G",
+    modifier: Modifier = Modifier.width(309.dp), // pass a weight / fillMaxWidth to make it flexible
     onClick: () -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
     val shape = RoundedCornerShape(OoredooTheme.radius.lg)
 
     Box(
-        modifier = Modifier
-            .width(309.dp)
+        modifier = modifier
             .height(360.dp)
             .clip(shape)
 //            .background(

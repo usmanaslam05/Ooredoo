@@ -17,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.compose.rememberNavController
 import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
 import com.ooredoo_robot_app.navigation.AppNavGraph
@@ -55,6 +58,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        hideSystemBars()
         val commandViewModel = voiceCommandViewModel
 
         /* New Scene SDK */
@@ -132,6 +136,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Kiosk mode: hide the status bar (time, battery...) and the navigation bar. A swipe from the edge shows them briefly. */
+    private fun hideSystemBars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    // bars come back after dialogs / keyboard / permission screens, so hide them again
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
     }
 
     override fun onStart() {

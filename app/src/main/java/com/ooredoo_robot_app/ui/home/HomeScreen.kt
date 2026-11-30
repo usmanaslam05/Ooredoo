@@ -33,6 +33,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
+import com.ooredoo_robot_app.core.design_system.theme.designSize
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import androidx.compose.material3.SegmentedButtonDefaults.Icon
 import androidx.compose.material3.Text
@@ -42,10 +43,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
+import androidx.compose.foundation.layout.height
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.ui.components.HomeScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.ObotIcon
+import com.ooredoo_robot_app.ui.components.AppLanguages
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.RadialGradientDecoration
 import com.ooredoo_robot_app.ui.components.ScreenActionButton
@@ -64,30 +69,57 @@ fun HomeScreen(){
             modifier = Modifier.offset(x = 420.dp, y = (-340).dp)
         )
 
-        Column(modifier = Modifier.fillMaxSize()){
-            OoredooHeader()
-            HomeScreenContent()
+        ConstraintLayout(modifier = Modifier.fillMaxSize()) {
+            val (headerRef, contentRef, footerRef) = createRefs()
 
-            // Pushes the voice dock to the bottom of the screen
-            Spacer(modifier = Modifier.weight(1f))
+            OoredooHeader(
+                showVenue = false,
+                showHomeButton = true,
+                selectedLanguage = AppLanguages.English,
+                modifier = Modifier.constrainAs(headerRef) {
+                    top.linkTo(parent.top, margin = 50.dp)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
+                }
+            )
+
+            // Fills the space between the header and the footer
+            HomeScreenContent(
+                modifier = Modifier.constrainAs(contentRef) {
+                    top.linkTo(headerRef.bottom, margin = OoredooTheme.spacing.xxl)
+                    bottom.linkTo(footerRef.top)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
+                    height = Dimension.fillToConstraints
+                }
+            )
 
             OoredooFooter(
                 modifier = Modifier
                     .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
-    //                .padding(bottom = 52.dp)
+                    .constrainAs(footerRef) {
+                        bottom.linkTo(parent.bottom, margin = 50.dp)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
+                    }
             )
         }
     }
 }
 
+// category tiles fill the width of their column
+private val TileModifier = Modifier.fillMaxWidth().height(170.dp)
+
 @Composable
-private fun HomeScreenContent(){
+private fun HomeScreenContent(modifier: Modifier = Modifier){
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
 
     ConstraintLayout(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .padding(horizontal = spacing.screenHorizontal)
     ){
         val (
@@ -110,7 +142,7 @@ private fun HomeScreenContent(){
             color = colors.primary,
             modifier = Modifier.constrainAs(greeting) {
                 start.linkTo(parent.start)
-                top.linkTo(parent.top, margin = spacing.lg)
+                top.linkTo(parent.top, margin = spacing.huge)
             }
         )
 
@@ -130,16 +162,17 @@ private fun HomeScreenContent(){
             }
         )
 
-        // obot avatar (150 x 150)
+        // obot avatar: 150 x 150 on the 21.5" tablet (1080 px wide), scaled by screen width (see designSize)
         Box(
             modifier = Modifier
-                .size(150.dp)
+                .size(designSize(200f))
                 .constrainAs(icon) {
                     end.linkTo(parent.end)
-                    top.linkTo(parent.top, margin = spacing.lg)
+                    top.linkTo(subtitle.top, margin = spacing.lg)
+                    bottom.linkTo(subtitle.bottom, margin = spacing.lg)
                 }
         ){
-            ObotIcon()
+            ObotIcon(modifier = Modifier.fillMaxSize())
         }
 
         /* Promotional Content */
@@ -150,6 +183,7 @@ private fun HomeScreenContent(){
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 top.linkTo(subtitle.bottom, margin = spacing.xl)
+                width = Dimension.fillToConstraints
             }
         ){
             HomeScreenPromotionContent()
@@ -163,40 +197,54 @@ private fun HomeScreenContent(){
             color = colors.onBackground,
             modifier = Modifier.constrainAs(categoryTitle) {
                 start.linkTo(parent.start)
-                top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.xl)
+                bottom.linkTo(categoryGrid.top, margin = spacing.xl)
             }
         )
 
+        // Widths are weights (design widths 309 / 289 / 289), so the row fills the screen width
         Row(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.constrainAs(categoryGrid) {
                 start.linkTo(parent.start)
-                top.linkTo(categoryTitle.bottom, margin = spacing.md)
+                end.linkTo(parent.end)
+                top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.md)
+                bottom.linkTo(summitCards.top, margin = spacing.md)
+                width = Dimension.fillToConstraints
             }
         ) {
-            MobilePlans()
+            MobilePlans(modifier = Modifier.weight(309f))
 
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.weight(289f)
+            ) {
                 CategoryTile(
                     title = "Home internet",
+                    modifier = TileModifier,
                     icon = Icons.Filled.Home,
                     style = CategoryTileStyle.Dark
                 )
                 CategoryTile(
                     title = "Prepaid Plans",
+                    modifier = TileModifier,
                     icon = Icons.Filled.Call,
                     style = CategoryTileStyle.Light
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                modifier = Modifier.weight(289f)
+            ) {
                 CategoryTile(
                     title = "Business",
+                    modifier = TileModifier,
                     icon = Icons.Filled.AccountBox,
                     style = CategoryTileStyle.Tinted
                 )
                 CategoryTile(
                     title = "View all services",
+                    modifier = TileModifier,
                     icon = Icons.Filled.Menu,
                     style = CategoryTileStyle.Light
                 )
@@ -212,7 +260,8 @@ private fun HomeScreenContent(){
             color = colors.onBackground,
             modifier = Modifier.constrainAs(summitTitle) {
                 start.linkTo(parent.start)
-                top.linkTo(categoryGrid.bottom, margin = spacing.xl)
+                // sits right above the cards, which are pinned to the bottom of the content area
+                bottom.linkTo(summitCards.top, margin = spacing.md)
             }
         )
 
@@ -220,28 +269,29 @@ private fun HomeScreenContent(){
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier.constrainAs(summitCards) {
                 start.linkTo(parent.start)
-                top.linkTo(summitTitle.bottom, margin = spacing.md)
+                end.linkTo(parent.end)
+                width = Dimension.fillToConstraints
+                // pinned to the bottom of the content area, so they never go under the footer
+                bottom.linkTo(parent.bottom, margin = spacing.huge)
             }
         ) {
             // TODO: replace the placeholder images with the exported Figma previews
             SummitLayout(
                 title = "Find a booth",
                 subtitle = "Booths, stages & talks",
+                modifier = Modifier.weight(1f),
                 icon = Icons.Filled.LocationOn,
                 image = painterResource(R.drawable.promotional_bg)
             )
             SummitLayout(
                 title = "Selfie with obot",
                 subtitle = "Snap, then scan to download",
+                modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Face,
                 image = painterResource(R.drawable.mobile_plans_bg)
             )
         }
         /* At the summit */
-
-        /* Ooredoo Footer */
-        
-        /* Ooredoo Footer */
     }
 }
 

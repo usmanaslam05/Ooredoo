@@ -28,6 +28,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.ui.components.ObotChatScreen
 import com.ooredoo_robot_app.ui.components.OoredooFooter
@@ -38,13 +46,14 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun AllServicesScreen(){
     ProductServicesEnquiries(
-        title = "All Services",
-        subtitle = "Plans, devices and more"
-    ) {
+        title = "All Plans & Services",
+        subtitle = "Plans, devices and more — for you or your business.",
+        footerSubtitle = "Ask about Postpaid plans"
+    ) { isObotExpanded ->
         ConstraintLayout(
             modifier = Modifier.fillMaxSize()
 
-        ) {
+        ){
             val(
                 tabConstraint,
                 allServiceConstraint,
@@ -54,7 +63,9 @@ fun AllServicesScreen(){
             Box(
                 modifier = Modifier.constrainAs(tabConstraint){
                     start.linkTo(parent.start)
+                    end.linkTo(parent.end)
                     top.linkTo(parent.top)
+                    width = Dimension.fillToConstraints
                 }
             ){
                 OoredooTabs()
@@ -66,9 +77,12 @@ fun AllServicesScreen(){
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     top.linkTo(tabConstraint.bottom, margin = OoredooTheme.spacing.xl)
+                    bottom.linkTo(parent.bottom)
+                    width = Dimension.fillToConstraints
+                    height = Dimension.fillToConstraints   // grid uses the space that is left
                 }
             ){
-                AllServicesGrid()
+                AllServicesGrid(horizontal = isObotExpanded)
             }
             /* All services */
 
@@ -99,6 +113,9 @@ fun AllServicesScreen(){
     }
 }
 
+// tile proportions from Figma (464 x 200): height always follows the width
+private const val TileAspectRatio = 464f / 200f
+
 /** One tile in the grid. */
 private data class ServiceItem(
     val title: String,
@@ -118,28 +135,55 @@ private val personalServices = listOf(
     ServiceItem("Roaming", "Passes for when you travel", Icons.Filled.Place)
 )
 
-/** 2-column grid: the list is cut into rows of 2 and every row is a Row of tiles. */
+/**
+ * Collapsed chat: 2-column grid that scrolls vertically.
+ * Expanded chat ([horizontal] = true): one row of tiles that scrolls sideways.
+ */
 @Composable
-private fun AllServicesGrid(items: List<ServiceItem> = personalServices) {
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        items.chunked(2).forEach { rowItems ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(19.dp)
-            ) {
-                rowItems.forEach { item ->
-                    CategoryTile(
-                        title = item.title,
-                        icon = item.icon,
-                        style = CategoryTileStyle.Light,
-                        showSubtitle = true,
-                        subtitle = item.subtitle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(200.dp)
-                    )
-                }
+private fun AllServicesGrid(
+    items: List<ServiceItem> = personalServices,
+    horizontal: Boolean = false
+) {
+    if (horizontal) {
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(19.dp)
+        ) {
+            items(items) { item ->
+                CategoryTile(
+                    title = item.title,
+                    icon = item.icon,
+                    style = CategoryTileStyle.Light,
+                    showSubtitle = true,
+                    subtitle = item.subtitle,
+                    // ~2 tiles per screen width, same proportions as the grid tiles
+                    modifier = Modifier
+                        .fillParentMaxWidth(0.46f)
+                        .aspectRatio(TileAspectRatio)
+                )
             }
+        }
+        return
+    }
+
+    // 2 columns, scrolls vertically when the tiles do not fit
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(19.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        items(items) { item ->
+            CategoryTile(
+                title = item.title,
+                icon = item.icon,
+                style = CategoryTileStyle.Light,
+                showSubtitle = true,
+                subtitle = item.subtitle,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(TileAspectRatio)
+            )
         }
     }
 }

@@ -75,7 +75,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.designSize
 import kotlin.math.roundToInt
 
 private const val FlingVelocity = 800f
@@ -120,8 +122,11 @@ fun ObotChatScreen(
     var extraPx by remember { mutableFloatStateOf(0f) }
     val appliedExtraPx = remember { intArrayOf(0) }
     val previewShrinkPx = remember { intArrayOf(0) } // how much the "last message" row has shrunk
+    val previewFullPx = remember { intArrayOf(0) } // full height of the "last message" row
     var collapsedHeightPx by remember { mutableIntStateOf(0) }
-    val maxExtraPx = (maxPanelHeightPx - collapsedHeightPx).coerceAtLeast(0f)
+    var previewHeightPx by remember { mutableIntStateOf(0) }
+    // the panel is 50% of the screen when fully dragged up: collapsed height + chat area - the row that has faded out
+    val maxExtraPx = (maxPanelHeightPx - collapsedHeightPx + previewHeightPx).coerceAtLeast(0f)
     val scope = rememberCoroutineScope()
     var isDragging by remember { mutableStateOf(false) }
 
@@ -156,10 +161,11 @@ fun ObotChatScreen(
                     size = Size(size.width, glowHeight)
                 )
             }
-            .background(colors.background)
+            .background(HomeBackgroundColor)
             .onSizeChanged { size ->
                 val collapsed = size.height - appliedExtraPx[0] + previewShrinkPx[0]
                 if (collapsed != collapsedHeightPx) collapsedHeightPx = collapsed
+                if (previewFullPx[0] != previewHeightPx) previewHeightPx = previewFullPx[0]
             }
     ) {
         val (divider, handle, avatar, name, statusRow, endButton, suggestionRow,
@@ -211,7 +217,7 @@ fun ObotChatScreen(
 
 
         Box(
-            modifier = Modifier.wrapContentSize().constrainAs(avatar) {
+            modifier = Modifier.size(designSize(76f)).constrainAs(avatar) {
                 start.linkTo(parent.start, margin = sideMargin)
                 top.linkTo(parent.top, OoredooTheme.spacing.lg)
             }
@@ -290,6 +296,7 @@ fun ObotChatScreen(
                     val fraction = if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f
                     val height = (placeable.height * (1f - fraction)).roundToInt()
                     previewShrinkPx[0] = placeable.height - height
+                    previewFullPx[0] = placeable.height
                     layout(placeable.width, height) { placeable.place(0, 0) }
                 }
                 .graphicsLayer { alpha = 1f - (if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f) }

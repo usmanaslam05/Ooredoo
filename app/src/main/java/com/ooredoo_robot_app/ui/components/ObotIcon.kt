@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
@@ -18,7 +19,7 @@ fun ObotIcon(
     size: Dp = OoredooTheme.spacing.screenHorizontal
 ){
     Icon(
-        modifier = modifier.size(size),
+        modifier = modifier.fillMaxSize(),
         painter = painterResource(R.drawable.ic_obot),
         contentDescription = "",
         tint = Color.Unspecified

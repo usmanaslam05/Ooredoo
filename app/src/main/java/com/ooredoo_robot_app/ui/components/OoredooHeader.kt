@@ -1,6 +1,8 @@
 package com.ooredoo_robot_app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,11 +31,18 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 
 @Composable
-fun OoredooHeader(){
+fun OoredooHeader(
+    modifier: Modifier = Modifier,
+    showVenue: Boolean = true,          // "Web Summit Qatar · Doha" chip (Idle screen)
+    showHomeButton: Boolean = false,
+    showAccessibility: Boolean = false, // round accessibility button at the end (Plans & Services screens)    // white "Home" pill at the end (Home screen)
+    selectedLanguage: AppLanguages = AppLanguages.Arabic,
+    onHomeClick: () -> Unit = {}
+){
     val sideMargin = OoredooTheme.spacing.screenHorizontal
 
     Box(
-        modifier = Modifier.wrapContentSize()
+        modifier = modifier.wrapContentSize()
             .background(Color.Transparent)
     ) {
         ConstraintLayout(
@@ -63,11 +72,34 @@ fun OoredooHeader(){
                 },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SummitChip()
-                Spacer(modifier = Modifier.width(20.dp))
+                if (showVenue) {
+                    SummitChip()
+                    Spacer(modifier = Modifier.width(20.dp))
+                }
                 ClockPill()
                 Spacer(modifier = Modifier.width(20.dp))
-                LanguageToggle()
+                LanguageToggle(selected = selectedLanguage)
+                if (showAccessibility) {
+                    Spacer(modifier = Modifier.width(20.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(66.dp)
+                            .clip(CircleShape)
+                            .background(OoredooTheme.colors.surface)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_accessibility),
+                            contentDescription = "Accessibility",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+                        )
+                    }
+                }
+                if (showHomeButton) {
+                    Spacer(modifier = Modifier.width(20.dp))
+                    HomePill(onClick = onHomeClick)
+                }
             }
         }
     }
@@ -122,9 +154,8 @@ enum class AppLanguages(val label: String) { English("EN"), Arabic("ع") }
 
 @Composable
 private fun LanguageToggle(
-
+    selected: AppLanguages
 ) {
-    val selected = AppLanguages.Arabic
     Row(
         modifier = Modifier
             .wrapContentSize()
@@ -167,5 +198,35 @@ private fun LanguageToggle(
 fun OoredooHeaderPreview(){
     Ooredoo_Robot_AppTheme(darkTheme = true) {
         OoredooHeader()
+    }
+}
+
+
+/** White "Home" pill with a home icon. */
+@Composable
+private fun HomePill(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .wrapContentSize()
+            .clip(PillShape)
+            .background(Color.White)
+            .clickable(onClick = onClick)
+            .padding(vertical = 15.dp, horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // FIXME: replace the Material home icon with the home icon from Figma
+        Icon(
+            imageVector = Icons.Default.Home,
+            contentDescription = null,
+            tint = OoredooTheme.colors.onBackground,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = "Home",
+            color = OoredooTheme.colors.onBackground,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1
+        )
     }
 }
