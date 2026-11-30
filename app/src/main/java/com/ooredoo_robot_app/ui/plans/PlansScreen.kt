@@ -181,14 +181,14 @@ fun PlansScreen(){
             }
             /* Plan Cards */
 
-            /* Compare Button */
+            /* Compare Button: centred in the gap between the cards and the chat */
             if(showCompare && isObotExpanded){
                 Box(
                     modifier = Modifier.constrainAs(compareButtonConstraint){
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
-                        // only linked to the cards; the chat is linked below the button (no bottom link here, otherwise cyclic)
-                        top.linkTo(planCardsConstraint.bottom, margin = OoredooTheme.spacing.xl)
+                        top.linkTo(planCardsConstraint.bottom, margin = OoredooTheme.spacing.md)
+                        bottom.linkTo(obotChatConstraint.top, margin = OoredooTheme.spacing.md)
                     }
                 ){
                     CompareButton()
@@ -196,35 +196,17 @@ fun PlansScreen(){
             }
             /* Compare Button */
 
-            /* Obot Chat */
+            /* Obot Chat: always sits above the footer, it grows upwards when dragged */
             Box(
                 modifier = Modifier.constrainAs(obotChatConstraint){
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    if(!isObotExpanded){
-                        bottom.linkTo(
-                            ooredooFooter.top,
-                            margin = OoredooTheme.spacing.xl
-                        )
-                        height = Dimension.fillToConstraints
-                    } else if(showCompare && isObotExpanded){
-                        top.linkTo(
-                            compareButtonConstraint.bottom,
-                            margin = OoredooTheme.spacing.xl
-                        )
-                        height = Dimension.fillToConstraints
-                    } else {
-                        top.linkTo(
-                            planCardsConstraint.bottom,
-                            margin = OoredooTheme.spacing.xl
-                        )
-                        height = Dimension.fillToConstraints
-                    }
-
+                    bottom.linkTo(ooredooFooter.top, margin = OoredooTheme.spacing.xl)
                 }
             ){
                 ObotChatScreen(
-                    isObotExpanded = isObotExpanded
+                    isObotExpanded = isObotExpanded,
+                    onExpandedChange = { isObotExpanded = it }
                 )
             }
             /* Obot Chat */

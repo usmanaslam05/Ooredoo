@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +38,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +71,8 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.OnlineGreen
 import kotlin.math.roundToInt
 
+private const val FlingVelocity = 800f
+
 /** One chat message. [isUser] = true is the dark bubble on the right, false is obot's white bubble. */
 data class ChatMessage(val text: String, val isUser: Boolean)
 
@@ -87,7 +97,7 @@ fun ObotChatScreen(
         ChatMessage("Which of these plans has unlimited local data?", isUser = true)
     ),
     isBotTyping: Boolean = false,
-    chatHeight: Dp = 560.dp,
+    onExpandedChange: (Boolean) -> Unit = {},
     onEndConversation: () -> Unit = {},
     onSuggestionClick: (String) -> Unit = {},
 ) {
@@ -95,11 +105,40 @@ fun ObotChatScreen(
     val colors = OoredooTheme.colors
     val sideMargin = spacing.screenHorizontal
 
+    /* Drag state: extraPx = how much taller the panel is than its collapsed size (the chat area height).
+       It is only read in the layout phase, so dragging remeasures but never recomposes. */
+    val maxPanelHeightPx = with(LocalDensity.current) { (LocalConfiguration.current.screenHeightDp / 2).dp.toPx() }
+    var extraPx by remember { mutableFloatStateOf(0f) }
+    val appliedExtraPx = remember { intArrayOf(0) }
+    var collapsedHeightPx by remember { mutableIntStateOf(0) }
+    val maxExtraPx = (maxPanelHeightPx - collapsedHeightPx).coerceAtLeast(0f)
+    val scope = rememberCoroutineScope()
+    var isDragging by remember { mutableStateOf(false) }
+
+    // Animate the panel to its collapsed / expanded size.
+    suspend fun settleTo(expanded: Boolean) {
+        animate(extraPx, if (expanded) maxExtraPx else 0f) { value, _ -> extraPx = value }
+    }
+
+    // follow isObotExpanded when it is changed from outside (and once the size is known)
+    LaunchedEffect(isObotExpanded, maxExtraPx) {
+        if (!isDragging && maxExtraPx > 0f) settleTo(isObotExpanded)
+    }
+
+    val dragState = rememberDraggableState { delta ->
+        // dragging up gives a negative delta -> panel grows
+        extraPx = (extraPx - delta).coerceIn(0f, maxExtraPx)
+    }
+
     ConstraintLayout(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
             .background(colors.background)
+            .onSizeChanged { size ->
+                val collapsed = size.height - appliedExtraPx[0]
+                if (collapsed != collapsedHeightPx) collapsedHeightPx = collapsed
+            }
     ) {
         val (divider, handle, avatar, name, statusRow, endButton, suggestionRow,
             dock,
@@ -119,10 +158,28 @@ fun ObotChatScreen(
         )
 
         // Drag handle centred on the divider
-        // Store offset in raw pixels (Float) for smooth delta accumulation
-        var offsetY by remember { mutableFloatStateOf(0f) }
         DragHandle(
-            modifier = Modifier.constrainAs(handle) {
+            modifier = Modifier
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Vertical,
+                    onDragStarted = { isDragging = true },
+                    onDragStopped = { velocity ->
+                        // snap to the nearest end, a fast fling decides the direction
+                        val expanded = when {
+                            velocity < -FlingVelocity -> true
+                            velocity > FlingVelocity -> false
+                            else -> extraPx > maxExtraPx / 2
+                        }
+                        try {
+                            settleTo(expanded)
+                        } finally {
+                            isDragging = false
+                        }
+                        onExpandedChange(expanded)
+                    }
+                )
+                .constrainAs(handle) {
                 top.linkTo(divider.top)
                 bottom.linkTo(divider.bottom)
                 start.linkTo(parent.start)
@@ -202,24 +259,29 @@ fun ObotChatScreen(
             )
         }
 
-        /* Chat Screen Section */
-        if(isObotExpanded){
-            Box(
-                modifier = Modifier
-                    .height(chatHeight)
-                    .constrainAs(chatScreenConstraint){
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                        top.linkTo(avatar.bottom, margin = spacing.md)
-                        width = Dimension.fillToConstraints
-                    }
-            ){
-                ChatScreenContent(
-                    messages = messages,
-                    isBotTyping = isBotTyping,
-                    contentPadding = PaddingValues(horizontal = sideMargin)
-                )
-            }
+        /* Chat Screen Section: height follows the drag, so it is hidden (0) when collapsed */
+        Box(
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val height = extraPx.roundToInt()
+                    appliedExtraPx[0] = height
+                    val placeable = measurable.measure(
+                        constraints.copy(minHeight = height, maxHeight = height)
+                    )
+                    layout(placeable.width, height) { placeable.place(0, 0) }
+                }
+                .constrainAs(chatScreenConstraint){
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(avatar.bottom)
+                    width = Dimension.fillToConstraints
+                }
+        ){
+            ChatScreenContent(
+                messages = messages,
+                isBotTyping = isBotTyping,
+                contentPadding = PaddingValues(horizontal = sideMargin, vertical = spacing.md)
+            )
         }
         /* Chat Screen Section */
 
@@ -229,7 +291,7 @@ fun ObotChatScreen(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.constrainAs(suggestionRow) {
                 start.linkTo(parent.start, margin = sideMargin)
-                top.linkTo(if(isObotExpanded) chatScreenConstraint.bottom else avatar.bottom, margin = spacing.md)
+                top.linkTo(chatScreenConstraint.bottom, margin = spacing.md)
                 bottom.linkTo(parent.bottom, margin = spacing.lg)
             }
         ) {
