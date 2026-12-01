@@ -393,10 +393,10 @@ private fun ValueText(value: CompareValue, modifier: Modifier = Modifier) {
 fun ComparePlansDetailsContentPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         ComparePlansDetailsContent(
-            title = "Qatarana+ Pro vs Platinum",
-            insight = "Qatarna+ Platinum gives you more data and unlimited social apps for for " +
+            title = "Qatarna+ Pro vs Platinum",
+            insight = "Qatarna+ Platinum gives you more data and unlimited social apps for " +
                 "international locations other than Qatar but it is almost 4x more expensive.",
-            firstPlan = CompareColumn("Current", "Qatarana+ Pro", "QR 165", "QR 365"),
+            firstPlan = CompareColumn("Current", "Qatarna+ Pro", "QR 165", "QR 365"),
             secondPlan = CompareColumn("Qatarna+", "Qatarna+ Platinum", "QR 750", "QR 890"),
             rows = listOf(
                 CompareRow("Local data", CompareValue("Unlimited"), CompareValue("Unlimited")),

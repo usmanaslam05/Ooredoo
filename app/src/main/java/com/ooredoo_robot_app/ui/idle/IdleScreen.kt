@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,22 +68,24 @@ private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
 private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
 
 @Composable
-fun IdleScreen(){
+fun IdleScreen(onStart: () -> Unit = {}){
     Ooredoo_Robot_AppTheme(darkTheme = true) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(OoredooTheme.colors.background)
+                // "Tap anywhere to start": a tap on any part of the screen starts the session
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onStart)
                 .padding(top = OoredooTheme.spacing.lg)
         ) {
             OoredooHeader()
-            IdleScreenContent()
+            IdleScreenContent(onStart = onStart)
         }
     }
 }
 
 @Composable
-private fun IdleScreenContent()
+private fun IdleScreenContent(onStart: () -> Unit = {})
 {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
@@ -154,6 +157,7 @@ private fun IdleScreenContent()
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setOnPreparedListener { player ->
                             player.isLooping = true
+                            player.setVolume(0f,0f)
                             player.start()
                         }
                         tag = selectedVideoUri
@@ -258,9 +262,7 @@ private fun IdleScreenContent()
             ){
                 IdleScreenStartButton(
                     icon = painterResource(R.drawable.ic_tap),
-                    onClick = {
-//                    onNavigateToHome()
-                    },
+                    onClick = onStart,
                 )
             }
 

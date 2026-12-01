@@ -313,7 +313,7 @@ fun ComparePlansContentPreview() {
             tabs = listOf("Suggested", "Shahry+", "Qatarna+", "Family", "Data SIM"),
             selectedTabIndex = 0,
             plans = listOf(
-                ComparePlanOption("Qatarana+ Pro", "Unlimited GB · Unlimited local mins", "QR 280", isCurrent = true),
+                ComparePlanOption("Qatarna+ Pro", "Unlimited GB · Unlimited local mins", "QR 280", isCurrent = true),
                 ComparePlanOption("Qatarna+ Premium", "Unlimited GB in Qatar & GCC · Unlimited mins & SMS", "QR 405"),
                 ComparePlanOption("Qatarna+ Platinum", "Unlimited data in 33 countries · Unlimited mins & SMS", "QR 750", isSelected = true),
                 ComparePlanOption("Data SIM+ Platinum", "Unlimited data in Qatar & GCC", "QR 550"),

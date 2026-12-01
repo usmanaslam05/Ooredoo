@@ -52,8 +52,8 @@ fun PlanCard(
     period: String = "/month",
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {},
-    isRecommended: Boolean = true,
-    isHighlighted: Boolean = true//FIXME by removing default value.
+    isRecommended: Boolean = false,   // red "Recommended" tag on the top border
+    isHighlighted: Boolean = false    // red border + check mark (selected)
 ) {
     ConstraintLayout(
         modifier = modifier

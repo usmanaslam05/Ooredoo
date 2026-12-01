@@ -44,11 +44,17 @@ import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 @Composable
-fun AllServicesScreen(){
+fun AllServicesScreen(
+    onBack: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
+    onEndConversation: () -> Unit = {}
+){
     ProductServicesEnquiries(
         title = "All Plans & Services",
         subtitle = "Plans, devices and more — for you or your business.",
-        footerSubtitle = "Ask about Postpaid plans"
+        footerSubtitle = "Ask about Postpaid plans",
+        onBack = onBack,
+        onEndConversation = onEndConversation
     ) { isObotExpanded ->
         ConstraintLayout(
             modifier = Modifier.fillMaxSize()
@@ -82,7 +88,7 @@ fun AllServicesScreen(){
                     height = Dimension.fillToConstraints   // grid uses the space that is left
                 }
             ){
-                AllServicesGrid(horizontal = isObotExpanded)
+                AllServicesGrid(horizontal = isObotExpanded, onItemClick = onOpenPlans)
             }
             /* All services */
 
@@ -142,7 +148,8 @@ private val personalServices = listOf(
 @Composable
 private fun AllServicesGrid(
     items: List<ServiceItem> = personalServices,
-    horizontal: Boolean = false
+    horizontal: Boolean = false,
+    onItemClick: () -> Unit = {}
 ) {
     if (horizontal) {
         LazyRow(
@@ -156,6 +163,7 @@ private fun AllServicesGrid(
                     style = CategoryTileStyle.Light,
                     showSubtitle = true,
                     subtitle = item.subtitle,
+                    onClick = onItemClick,
                     // ~2 tiles per screen width, same proportions as the grid tiles
                     modifier = Modifier
                         .fillParentMaxWidth(0.46f)
@@ -180,6 +188,7 @@ private fun AllServicesGrid(
                 style = CategoryTileStyle.Light,
                 showSubtitle = true,
                 subtitle = item.subtitle,
+                onClick = onItemClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(TileAspectRatio)

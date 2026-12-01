@@ -282,7 +282,7 @@ fun IdleScreenPromotionContent()
 }
 
 @Composable
-fun HomeScreenPromotionContent()
+fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
 {
 
     val spacing = OoredooTheme.spacing
@@ -378,7 +378,7 @@ fun HomeScreenPromotionContent()
                         .height(OoredooTheme.sizes.button)
                         .clip(PillShape)
                         .background(Color.White)
-                        .clickable { }
+                        .clickable(onClick = onViewOfferClick)
                         .padding(horizontal = spacing.xl),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)

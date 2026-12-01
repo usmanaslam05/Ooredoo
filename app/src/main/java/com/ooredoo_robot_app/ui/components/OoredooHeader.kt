@@ -36,7 +36,7 @@ fun OoredooHeader(
     showVenue: Boolean = true,          // "Web Summit Qatar · Doha" chip (Idle screen)
     showHomeButton: Boolean = false,
     showAccessibility: Boolean = false, // round accessibility button at the end (Plans & Services screens)    // white "Home" pill at the end (Home screen)
-    selectedLanguage: AppLanguages = AppLanguages.Arabic,
+    selectedLanguage: AppLanguages = AppLanguages.English,
     onHomeClick: () -> Unit = {}
 ){
     val sideMargin = OoredooTheme.spacing.screenHorizontal

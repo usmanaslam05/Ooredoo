@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,7 +25,8 @@ data class PlanItem(
     val name: String,
     val price: String,
     val isPremium: Boolean,
-    val features: List<String>
+    val features: List<String>,
+    val isRecommended: Boolean = false
 )
 
 /** Vertically scrollable grid of [PlanCard]s (3 per row). */
@@ -67,6 +69,7 @@ fun PlanCardGrid(
                         price = plan.price,
                         features = plan.features,
                         modifier = cardModifier,
+                        isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
                     )
@@ -83,7 +86,8 @@ fun PlanCardGrid(
             items(plans) { plan ->
                 // Width is constrained (242.dp), so aspectRatio calculates height (390.dp)
                 val cardModifier = Modifier
-                    .width(320.dp)
+                    // height = the height of the row, width follows the Figma ratio: always fully visible
+                    .fillMaxHeight()
                     .aspectRatio(242f / 390f)
 
                 if (plan.isPremium) {
@@ -103,6 +107,7 @@ fun PlanCardGrid(
                         price = plan.price,
                         features = plan.features,
                         modifier = cardModifier,
+                        isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
                     )
@@ -125,15 +130,15 @@ fun PlanCardGridPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         PlanCardGrid(
             plans = listOf(
-                PlanItem("Shahry+", "Shahry+ Go", "QR 130",isPremium = true,
+                PlanItem("Shahry+", "Shahry+ Go", "QR 130",isPremium = false,
                     listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = true,
+                PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = false,
                     listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
                 PlanItem("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
                     listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
                 PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = false,
                     listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
-                PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = true,
+                PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = false,
                     listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
                 PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
                     listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))

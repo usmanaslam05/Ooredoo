@@ -52,6 +52,9 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 fun ProductServicesEnquiries(
     title: String,
     subtitle: String,
+    backLabel: String = "Home",
+    onBack: () -> Unit = {},
+    onEndConversation: () -> Unit = {},
     footerSubtitle: String = "Ask in English or Arabic", // small text under "Tap to speak"
     onObotExpandedChange: (Boolean) -> Unit = {},
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
@@ -84,6 +87,9 @@ fun ProductServicesEnquiries(
             ProductServicesEnquiriesContent(
                 title = title,
                 subtitle = subtitle,
+                backLabel = backLabel,
+                onBack = onBack,
+                onEndConversation = onEndConversation,
                 onObotExpandedChange = onObotExpandedChange,
                 content = content,
                 modifier = Modifier.constrainAs(contentRef) {
@@ -120,6 +126,7 @@ fun ProductServicesEnquiriesContent(
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     onBack: () -> Unit = {},
+    onEndConversation: () -> Unit = {},
     watchOnPhone: Boolean = false,
     onObotExpandedChange: (Boolean) -> Unit = {},
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
@@ -245,7 +252,8 @@ fun ProductServicesEnquiriesContent(
         // Title
         Text(
             text = title,
-            style = MaterialTheme.typography.displayMedium,
+            // smaller title while the chat is dragged up (more room for the body)
+            style = if (isObotExpanded) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
             color = colors.onBackground,
             modifier = Modifier.constrainAs(titleText) {
                 start.linkTo(parent.start)
@@ -253,8 +261,8 @@ fun ProductServicesEnquiriesContent(
             }.padding(horizontal = OoredooTheme.spacing.screenHorizontal)
         )
 
-        // Subtitle
-        Text(
+        // Subtitle: hidden while the chat is dragged up
+        if (!isObotExpanded) Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onBackgroundMuted,
@@ -270,13 +278,14 @@ fun ProductServicesEnquiriesContent(
                 .constrainAs(body) {
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    top.linkTo(subtitleText.bottom, margin = spacing.lg)
+                    top.linkTo(if (isObotExpanded) titleText.bottom else subtitleText.bottom, margin = spacing.lg)
                     bottom.linkTo(obotChatConstraint.top)
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
                 }
                 .clipToBounds()
-                .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
+                .padding(horizontal = OoredooTheme.spacing.screenHorizontal,
+                    vertical = OoredooTheme.spacing.lg)
         ) {
             content(isObotExpanded)
         }
@@ -293,6 +302,7 @@ fun ProductServicesEnquiriesContent(
         ){
             ObotChatScreen(
                 isObotExpanded = isObotExpanded,
+                onEndConversation = onEndConversation,
                 onExpandedChange = {
                     isObotExpanded = it
                     onObotExpandedChange(it)

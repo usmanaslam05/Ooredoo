@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.designSize
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /**
@@ -49,6 +51,9 @@ fun OoredooDialogContent(
     obotIconSize: Dp = 180.dp,
     content: @Composable () -> Unit = {}
 ) {
+    // icon size: 220 px on the 1080 px wide design, scaled with the screen width
+    val iconSize = designSize(220f)
+
     ConstraintLayout(
         modifier = modifier
             .fillMaxWidth()
@@ -61,11 +66,12 @@ fun OoredooDialogContent(
             modifier = Modifier
                 .clip(RoundedCornerShape(48.dp))
                 .background(Color.White)
-                .padding(top = obotIconSize / 2)
+                .padding(top = iconSize / 2)
                 .constrainAs(cardConstraint) {
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    top.linkTo(parent.top, margin = obotIconSize / 2)
+                    // the card starts at the vertical centre of the icon
+                    top.linkTo(obotIconConstraint.top, margin = iconSize / 2)
                     bottom.linkTo(parent.bottom)
                     width = Dimension.fillToConstraints
                 }
@@ -74,14 +80,13 @@ fun OoredooDialogContent(
         }
 
         /* Obot icon centred on the top edge of the card */
-        ObotIcon(
-            size = obotIconSize,
-            modifier = Modifier.constrainAs(obotIconConstraint) {
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                top.linkTo(parent.top)
-            }
-        )
+        Box(modifier = Modifier.size(iconSize).constrainAs(obotIconConstraint) {
+            start.linkTo(parent.start)
+            end.linkTo(parent.end)
+            top.linkTo(parent.top)
+        }){
+            ObotIcon(size = iconSize)
+        }
     }
 }
 

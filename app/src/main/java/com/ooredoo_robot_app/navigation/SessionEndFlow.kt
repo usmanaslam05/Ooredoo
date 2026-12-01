@@ -1,0 +1,84 @@
+package com.ooredoo_robot_app.navigation
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.ooredoo_robot_app.ui.components.EndSessionContent
+import com.ooredoo_robot_app.ui.components.OoredooDialog
+import com.ooredoo_robot_app.ui.components.SessionRatingContent
+import com.ooredoo_robot_app.ui.components.ThanksForVisiting
+import kotlin.math.ceil
+
+/** Steps of "End conversation": confirm -> rating -> thanks (then the app goes back to the idle screen). */
+enum class SessionEndStep { None, Confirm, Rating, Thanks }
+
+private const val ThanksSeconds = 3
+
+/**
+ * Shows the end-of-session dialogs on top of the current screen.
+ * [step] is controlled by the caller: set it to [SessionEndStep.Confirm] from any "End conversation" button.
+ * [onFinished] is called when the thanks screen has counted down, so the caller can return to the idle screen.
+ */
+@Composable
+fun SessionEndFlow(
+    step: SessionEndStep,
+    onStepChange: (SessionEndStep) -> Unit,
+    onFinished: () -> Unit
+) {
+    when (step) {
+        SessionEndStep.None -> Unit
+
+        SessionEndStep.Confirm -> OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
+            EndSessionContent(
+                onKeepChattingClick = { onStepChange(SessionEndStep.None) },
+                onEndSessionClick = { onStepChange(SessionEndStep.Rating) }
+            )
+        }
+
+        SessionEndStep.Rating -> {
+            var rating by remember { mutableStateOf<Int?>(null) }
+            var comment by remember { mutableStateOf("") }
+            OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.Thanks) }) {
+                SessionRatingContent(
+                    selectedRating = rating,
+                    comment = comment,
+                    onRatingSelected = { rating = it },
+                    onCommentChange = { comment = it },
+                    // FIXME: send rating + comment to the API on submit
+                    onSkipClick = { onStepChange(SessionEndStep.Thanks) },
+                    onSubmitClick = { onStepChange(SessionEndStep.Thanks) }
+                )
+            }
+        }
+
+        SessionEndStep.Thanks -> {
+            val progress = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                progress.animateTo(1f, tween(ThanksSeconds * 1000, easing = LinearEasing))
+                onFinished()
+            }
+            // full screen, swallows touches so nothing behind it can be tapped
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            ) {
+                ThanksForVisiting(
+                    progress = progress.value,
+                    secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
+                )
+            }
+        }
+    }
+}

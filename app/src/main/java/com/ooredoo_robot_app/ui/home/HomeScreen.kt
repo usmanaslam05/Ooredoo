@@ -59,7 +59,12 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 
 
 @Composable
-fun HomeScreen(){
+fun HomeScreen(
+    onOpenPlans: () -> Unit = {},
+    onOpenAllServices: () -> Unit = {},
+    onOpenBooths: () -> Unit = {},
+    onHomeClick: () -> Unit = {}
+){
     Box(
         modifier = Modifier.fillMaxSize()
             .background(HomeBackgroundColor)
@@ -75,6 +80,7 @@ fun HomeScreen(){
             OoredooHeader(
                 showVenue = false,
                 showHomeButton = true,
+                onHomeClick = onHomeClick,
                 selectedLanguage = AppLanguages.English,
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)
@@ -86,6 +92,9 @@ fun HomeScreen(){
 
             // Fills the space between the header and the footer
             HomeScreenContent(
+                onOpenPlans = onOpenPlans,
+                onOpenAllServices = onOpenAllServices,
+                onOpenBooths = onOpenBooths,
                 modifier = Modifier.constrainAs(contentRef) {
                     top.linkTo(headerRef.bottom, margin = OoredooTheme.spacing.xxl)
                     bottom.linkTo(footerRef.top)
@@ -114,7 +123,12 @@ fun HomeScreen(){
 private val TileModifier = Modifier.fillMaxWidth().height(170.dp)
 
 @Composable
-private fun HomeScreenContent(modifier: Modifier = Modifier){
+private fun HomeScreenContent(
+    onOpenPlans: () -> Unit,
+    onOpenAllServices: () -> Unit,
+    onOpenBooths: () -> Unit,
+    modifier: Modifier = Modifier
+){
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
 
@@ -186,7 +200,7 @@ private fun HomeScreenContent(modifier: Modifier = Modifier){
                 width = Dimension.fillToConstraints
             }
         ){
-            HomeScreenPromotionContent()
+            HomeScreenPromotionContent(onViewOfferClick = onOpenPlans)
         }
         /* Promotional Content */
 
@@ -212,7 +226,7 @@ private fun HomeScreenContent(modifier: Modifier = Modifier){
                 width = Dimension.fillToConstraints
             }
         ) {
-            MobilePlans(modifier = Modifier.weight(309f))
+            MobilePlans(modifier = Modifier.weight(309f), onClick = onOpenPlans)
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -220,12 +234,14 @@ private fun HomeScreenContent(modifier: Modifier = Modifier){
             ) {
                 CategoryTile(
                     title = "Home internet",
+                    onClick = onOpenPlans,
                     modifier = TileModifier,
                     icon = Icons.Filled.Home,
                     style = CategoryTileStyle.Dark
                 )
                 CategoryTile(
                     title = "Prepaid Plans",
+                    onClick = onOpenPlans,
                     modifier = TileModifier,
                     icon = Icons.Filled.Call,
                     style = CategoryTileStyle.Light
@@ -238,12 +254,14 @@ private fun HomeScreenContent(modifier: Modifier = Modifier){
             ) {
                 CategoryTile(
                     title = "Business",
+                    onClick = onOpenPlans,
                     modifier = TileModifier,
                     icon = Icons.Filled.AccountBox,
                     style = CategoryTileStyle.Tinted
                 )
                 CategoryTile(
                     title = "View all services",
+                    onClick = onOpenAllServices,
                     modifier = TileModifier,
                     icon = Icons.Filled.Menu,
                     style = CategoryTileStyle.Light
@@ -278,6 +296,7 @@ private fun HomeScreenContent(modifier: Modifier = Modifier){
             // TODO: replace the placeholder images with the exported Figma previews
             SummitLayout(
                 title = "Find a booth",
+                onClick = onOpenBooths,
                 subtitle = "Booths, stages & talks",
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.LocationOn,

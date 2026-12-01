@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,10 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlansScreen(){
+fun PlansScreen(
+    onBack: () -> Unit = {},
+    onEndConversation: () -> Unit = {}
+){
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
     var selectedPlan by remember { mutableStateOf<PlanItem?>(null) }
     var selectedSheetTab by remember { mutableIntStateOf(0) }
@@ -73,8 +77,6 @@ fun PlansScreen(){
     /* Compare sheet state */
     var showCompare by remember { mutableStateOf(false) }
     var showCompareDetails by remember { mutableStateOf(false) }
-    var showEndSessionDialog by remember { mutableStateOf(false) }
-    var showSessionRatingDialog by remember { mutableStateOf(false) }
     val compareDetailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var compareTab by remember { mutableIntStateOf(0) }
     val compareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -93,7 +95,11 @@ fun PlansScreen(){
 
 
     ProductServicesEnquiries(
-        title = "Post Paid Plans",
+        title = "Postpaid plans",
+        backLabel = "All categories",
+        footerSubtitle = "Ask about Postpaid plans",
+        onBack = onBack,
+        onEndConversation = onEndConversation,
         subtitle = "Choose a plan family, then tap a plan to see its details.",
         onObotExpandedChange = { isObotExpanded = it }
     )
@@ -108,8 +114,8 @@ fun PlansScreen(){
                 compareButtonConstraint
             ) = createRefs()
 
-            /* Plan Tabs */
-            Box(
+            /* Plan Tabs: hidden while the chat is dragged up, to leave room for the cards */
+            if (!isObotExpanded) Box(
                 modifier = Modifier.fillMaxWidth()
                     .constrainAs(planTabsConstraint){
                         start.linkTo(parent.start)
@@ -118,7 +124,8 @@ fun PlansScreen(){
                     }
             ){
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ){
                     tabs.forEach {
                         PlanTab(it.text, isSelected = it.isSelected)
@@ -131,21 +138,18 @@ fun PlansScreen(){
 
             Box(
                 modifier = Modifier.fillMaxWidth()
-                    .then(
-                        // horizontal: the row decides its own height (from card width), so give it
-                        // unbounded height; vertical: it fills the space down to the chat
-                        if (isObotExpanded) Modifier.wrapContentHeight(unbounded = true) else Modifier
-                    )
                     .constrainAs(planCardsConstraint){
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
-                        top.linkTo(planTabsConstraint.bottom, margin = OoredooTheme.spacing.xl)
-                        if (!isObotExpanded) {
-                            // grid: fills the rest of the body (the chat is outside, below the body)
-                            bottom.linkTo(parent.bottom)
-                            height = Dimension.fillToConstraints
+                        if (isObotExpanded) {
+                            top.linkTo(parent.top)
+                        } else {
+                            top.linkTo(planTabsConstraint.bottom, margin = OoredooTheme.spacing.xl)
                         }
-                        // row: no bottom link, the cards decide their own height
+                        // both layouts fill the rest of the body; the cards in the row are sized from
+                        // this height, so they are always fully visible (the chat is below the body)
+                        bottom.linkTo(parent.bottom)
+                        height = Dimension.fillToConstraints
                     }
             ){
                 PlanCardGrid(
@@ -159,25 +163,25 @@ fun PlansScreen(){
                         showQrCode = true
                     },
                     plans = listOf(
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = true,
-                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = true,
-                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = true,
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
                             listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
                         PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
                             listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = true,
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
+                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
+                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
+                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
+                        PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = false,
                             listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
                         PlanItem("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
                             listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = true,
+                        PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = false,
                             listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
-                        PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = true,
+                        PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = false,
                             listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
                         PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
                             listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data")),
-                        PlanItem("Al Nokhba · VIP", "Qatarna+ Al Nokhba", "QR 1,200", isPremium = true,
+                        PlanItem("Al Nokhba · VIP", "Qatarna+ Al Nokhba", "QR 1,200", isPremium = false,
                             listOf("Unlimited data in 33 countries", "Unlimited mins & SMS", "200 GB roaming data"))
                     )
                 )
@@ -353,21 +357,7 @@ fun PlansScreen(){
     }
     /* Compare Plans Details Content Bottom Sheet */
 
-    /* End Session Dialogue */
-    if(showEndSessionDialog){
-        OoredooDialog {
-            EndSessionContent()
-        }
-    }
-    /* End Session Dialogue */
-
-    /* Session Rating Dialogue */
-    if(showSessionRatingDialog){
-        OoredooDialog {
-            SessionRatingContent()
-        }
-    }
-    /* Session Rating Dialogue */
+    // End session -> rating -> thanks is handled for all screens by SessionEndFlow (see AppNavGraph)
 
     /* QR Code Scanning  */
     if (showQrCode) {
@@ -400,11 +390,11 @@ data class TabsData(
 
 private val tabs = listOf(
     TabsData(text = "All", isSelected = true),
-    TabsData(text = "Shahri+", isSelected = false),
+    TabsData(text = "Shahry+", isSelected = false),
     TabsData(text = "Qatarna+", isSelected = false),
     TabsData(text = "Family", isSelected = false),
     TabsData(text = "Kids", isSelected = false),
-    TabsData(text = "Data Sim", isSelected = false),
+    TabsData(text = "Data SIM", isSelected = false),
 )
 
 @Preview(showSystemUi = true,

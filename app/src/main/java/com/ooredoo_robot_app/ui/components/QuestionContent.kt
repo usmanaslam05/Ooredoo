@@ -340,7 +340,7 @@ fun QuestionContentRangePreview() {
         QuestionContent(
             modifier = Modifier.height(900.dp),
             questionLabel = "Question 3 of 3",
-            title = "What is your monthly budget?",
+            title = "Your monthly budget & data",
             progress = 1f,
             hint = "Drag to set a range",
             showHintIcon = true
