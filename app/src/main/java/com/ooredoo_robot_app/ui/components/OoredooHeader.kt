@@ -1,13 +1,20 @@
 package com.ooredoo_robot_app.ui.components
 
+import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,11 +24,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -29,14 +41,16 @@ import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.utils.DateTimeManager
+import com.ooredoo_robot_app.utils.LanguageManager
 
 @Composable
 fun OoredooHeader(
+    context: Context = LocalContext.current,//FIXME remove default value.
     modifier: Modifier = Modifier,
     showVenue: Boolean = true,          // "Web Summit Qatar · Doha" chip (Idle screen)
     showHomeButton: Boolean = false,
     showAccessibility: Boolean = false, // round accessibility button at the end (Plans & Services screens)    // white "Home" pill at the end (Home screen)
-    selectedLanguage: AppLanguages = AppLanguages.English,
     onHomeClick: () -> Unit = {}
 ){
     val sideMargin = OoredooTheme.spacing.screenHorizontal
@@ -53,7 +67,7 @@ fun OoredooHeader(
 
             Icon(
                 painter = painterResource(R.drawable.ooredoo_logo),
-                contentDescription = "Ooredoo Logo",
+                contentDescription = stringResource(R.string.header_ooredoo_logo_description),
                 modifier = Modifier
                     .wrapContentSize()
                     .constrainAs(ooredooLogo) {
@@ -78,7 +92,7 @@ fun OoredooHeader(
                 }
                 ClockPill()
                 Spacer(modifier = Modifier.width(20.dp))
-                LanguageToggle(selected = selectedLanguage)
+                LanguageToggle(context = context)
                 if (showAccessibility) {
                     Spacer(modifier = Modifier.width(20.dp))
                     Box(
@@ -90,7 +104,7 @@ fun OoredooHeader(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_accessibility),
-                            contentDescription = "Accessibility",
+                            contentDescription = stringResource(R.string.header_accessibility_description),
                             tint = Color.Unspecified,
                             modifier = Modifier.size(OoredooTheme.sizes.iconSm)
                         )
@@ -123,7 +137,7 @@ private fun SummitChip(){
         )
         Spacer(modifier = Modifier.width(7.dp))
         Text(
-            text = "Web Summit Qatar · Doha",
+            text = stringResource(R.string.header_summit_location),
             color = OoredooTheme.colors.onBackground,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1
@@ -142,7 +156,7 @@ private fun ClockPill() {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "10:30",
+            text = DateTimeManager.getCurrentTime(),
             color = OoredooTheme.colors.onSurfaceStrong,
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1
@@ -150,40 +164,79 @@ private fun ClockPill() {
     }
 }
 
-enum class AppLanguages(val label: String) { English("EN"), Arabic("ع") }
+enum class AppLanguages(val languageTag: String, val labelRes: Int) {
+    English("en", R.string.header_language_en),
+    Arabic("ar", R.string.header_language_ar)
+}
 
 @Composable
 private fun LanguageToggle(
-    selected: AppLanguages
+    context: Context
 ) {
-    Row(
+    val appLanguage = LocalConfiguration.current.locales[0]?.language
+    val selectedLanguage =
+        AppLanguages.entries.firstOrNull { it.languageTag == appLanguage }
+            ?: AppLanguages.English
+    val selectedIndex = AppLanguages.entries.indexOf(selectedLanguage)
+    val optionWidth = 61.dp
+    val optionHeight = 48.dp
+    val horizontalInset = 6.dp
+    val verticalInset = 5.dp
+    val thumbOffset by animateDpAsState(
+        targetValue = optionWidth * selectedIndex,
+        animationSpec = tween(durationMillis = 220),
+        label = "languageSliderPosition"
+    )
+
+    Box(
         modifier = Modifier
-            .wrapContentSize()
+            .size(
+                width = optionWidth * AppLanguages.entries.size + horizontalInset * 2,
+                height = optionHeight + verticalInset * 2
+            )
             .clip(PillShape)
             .background(OoredooTheme.colors.surface)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        AppLanguages.entries.forEach { language ->
-            val isSelected = language == selected
-            Box(
-                modifier = Modifier
-                    .size(
-                        width = 61.dp,
-                        height = 48.dp
-                    )
-                    .clip(PillShape)
-                    .background(
-                        if (isSelected) OoredooTheme.colors.surfaceStrong else Color.Transparent
-                    )
-                    .clickable {  },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = language.label,
-                    color = if (isSelected) OoredooTheme.colors.onSurfaceStrong else OoredooTheme.colors.onBackground,
-                    style = MaterialTheme.typography.labelMedium
+        Box(
+            modifier = Modifier
+                .offset(
+                    x = horizontalInset + thumbOffset,
+                    y = verticalInset
                 )
+                .size(width = optionWidth, height = optionHeight)
+                .clip(PillShape)
+                .background(OoredooTheme.colors.surfaceStrong)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = horizontalInset, vertical = verticalInset)
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppLanguages.entries.forEach { language ->
+                val isSelected = language == selectedLanguage
+                Box(
+                    modifier = Modifier
+                        .size(width = optionWidth, height = optionHeight)
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = {
+                                if (!isSelected) {
+                                    LanguageManager.changeLanguage(context, language.languageTag)
+                                }
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(language.labelRes),
+                        color = if (isSelected) OoredooTheme.colors.onSurfaceStrong else OoredooTheme.colors.onBackground,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
     }
@@ -196,8 +249,9 @@ private fun LanguageToggle(
 )
 @Composable
 fun OoredooHeaderPreview(){
+    val context = LocalContext.current
     Ooredoo_Robot_AppTheme(darkTheme = true) {
-        OoredooHeader()
+        OoredooHeader(context)
     }
 }
 
@@ -223,7 +277,7 @@ private fun HomePill(onClick: () -> Unit) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "Home",
+            text = stringResource(R.string.header_home),
             color = OoredooTheme.colors.onBackground,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1

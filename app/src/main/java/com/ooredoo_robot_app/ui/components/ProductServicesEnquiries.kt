@@ -73,7 +73,6 @@ fun ProductServicesEnquiries(
             val (headerRef, contentRef, footerRef) = createRefs()
 
             OoredooHeader(
-                selectedLanguage = AppLanguages.English,
                 showAccessibility = true,
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)

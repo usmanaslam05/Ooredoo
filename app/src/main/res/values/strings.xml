@@ -20,4 +20,17 @@
     <string name="idle_privacy_note">Privacy &amp; data use</string>
     <string name="idle_kiosk_id">Kiosk ID #01</string>
     <string name="idle_hero_description">Doha city view</string>
+    <string name="idle_video_access_error">Video access could not be saved; it may need to be selected again.</string>
+    <string name="idle_background_description">Idle screen background</string>
+    <string name="idle_promo_image_description">iPhone 18 Pro Max promotion</string>
+    <string name="idle_promo_arrow_description">Open iPhone 18 Pro Max offer</string>
+    <string name="idle_promo_view_offer">View offer</string>
+
+    <!-- Header -->
+    <string name="header_ooredoo_logo_description">Ooredoo logo</string>
+    <string name="header_accessibility_description">Accessibility</string>
+    <string name="header_summit_location">Web Summit Qatar · Doha</string>
+    <string name="header_language_en">EN</string>
+    <string name="header_language_ar">ع</string>
+    <string name="header_home">Home</string>
 </resources>

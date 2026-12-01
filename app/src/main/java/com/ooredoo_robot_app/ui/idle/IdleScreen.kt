@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +70,7 @@ private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
 
 @Composable
 fun IdleScreen(onStart: () -> Unit = {}){
+    val context = LocalContext.current
     Ooredoo_Robot_AppTheme(darkTheme = true) {
         Column(
             modifier = Modifier
@@ -78,16 +80,16 @@ fun IdleScreen(onStart: () -> Unit = {}){
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onStart)
                 .padding(top = OoredooTheme.spacing.lg)
         ) {
-            OoredooHeader()
-            IdleScreenContent(onStart = onStart)
+            OoredooHeader(context)
+            IdleScreenContent(context,onStart = onStart)
         }
     }
 }
 
 @Composable
-private fun IdleScreenContent(onStart: () -> Unit = {})
+private fun IdleScreenContent(context: Context,onStart: () -> Unit = {})
 {
-    val context = LocalContext.current
+
     val isPreview = LocalInspectionMode.current
     val preferences = remember(context) {
         context.getSharedPreferences(IDLE_VIDEO_PREFERENCES, Context.MODE_PRIVATE)
@@ -114,7 +116,7 @@ private fun IdleScreenContent(onStart: () -> Unit = {})
             } catch (exception: SecurityException) {
                 Toast.makeText(
                     context,
-                    "Video access could not be saved; it may need to be selected again.",
+                    context.getString(R.string.idle_video_access_error),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -132,7 +134,7 @@ private fun IdleScreenContent(onStart: () -> Unit = {})
         modifier = Modifier.fillMaxSize(),
     ){
         Image(painter = painterResource(R.drawable.background_glow),
-            contentDescription = "",
+            contentDescription = stringResource(R.string.idle_background_description),
             modifier = Modifier.align(Alignment.Center)
         )
 
@@ -193,14 +195,14 @@ private fun IdleScreenContent(onStart: () -> Unit = {})
 
             Text(
                 text = buildAnnotatedString {
-                    append("Hello, I’m ")
+                    append(stringResource(R.string.idle_greeting_prefix))
 
                     withStyle(
                         style = SpanStyle(
                             color = OoredooTheme.colors.accent
                         )
                     ) {
-                        append("obot.")
+                        append(stringResource(R.string.idle_greeting_name))
                     }
                 },
                 style = MaterialTheme.typography.displayLarge,
@@ -219,7 +221,7 @@ private fun IdleScreenContent(onStart: () -> Unit = {})
             /* Subtitle */
 
             Text(
-                text = "Your guide to Web Summit Qatar — booths, talks, plans and more.",
+                text = stringResource(R.string.idle_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = OoredooTheme.colors.onBackgroundMuted,
                 textAlign = TextAlign.Center,
@@ -311,7 +313,7 @@ private fun IdleScreenContent(onStart: () -> Unit = {})
             
             /* Privacy and Data Usage */
             Text(
-                text = "Privacy & data use",
+                text = stringResource(R.string.idle_privacy_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = OoredooTheme.colors.onBackgroundMuted,
                 modifier = Modifier.wrapContentSize().
@@ -325,7 +327,7 @@ private fun IdleScreenContent(onStart: () -> Unit = {})
             /* Privacy and Data Usage */
             /* Kiosk Usage */
             Text(
-                text = "Kiosk ID #01",
+                text = stringResource(R.string.idle_kiosk_id),
                 style = MaterialTheme.typography.bodySmall,
                 color = OoredooTheme.colors.onBackgroundMuted,
                 modifier = Modifier.wrapContentSize().
@@ -367,14 +369,14 @@ fun IdleScreenVoiceStartButton() {
 
         // 2. Secondary Text
         Text(
-            text = "or just say",
+            text = stringResource(R.string.idle_wake_word_hint),
             style = MaterialTheme.typography.titleLarge,
             color = OoredooTheme.colors.onBackgroundMuted
         )
 
         // 3. Primary Greeting
         Text(
-            text = "“Hi obot”",
+            text = stringResource(R.string.idle_wake_word),
             style = MaterialTheme.typography.headlineLarge,
             color = OoredooTheme.colors.onBackground
         )
@@ -411,7 +413,7 @@ private fun IdleScreenStartButton(
 
             // Primary Text
             Text(
-                text = "Tap anywhere to start",
+                text = stringResource(R.string.idle_tap_to_start),
                 style = MaterialTheme.typography.displaySmall,
                 color = OoredooTheme.colors.onSurfaceStrong
             )
@@ -426,7 +428,7 @@ private fun IdleScreenStartButton(
 
             // Secondary Text
             Text(
-                text = "المس للبدء",
+                text = stringResource(R.string.idle_tap_to_start_ar),
                 style = MaterialTheme.typography.titleLarge,
                 color = OoredooTheme.colors.onSurfaceStrong
             )
@@ -459,7 +461,7 @@ private fun AccessibilityBadge() {
         // Accessibility Text
         Text(
 //            modifier = Modifier.padding(14.5.dp).size(OoredooTheme.sizes.iconSm),
-            text = "Accessibility",
+            text = stringResource(R.string.idle_accessibility),
             style = MaterialTheme.typography.labelMedium,
             color = OoredooTheme.colors.onBackground
         )

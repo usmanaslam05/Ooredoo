@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -110,12 +111,12 @@ fun IdleScreenPromotionContent()
 
             ){
                 Image(painter = painterResource(R.drawable.promotional_bg),
-                    contentDescription = "",
+                    contentDescription = stringResource(R.string.idle_promo_image_description),
                     modifier = Modifier.align(Alignment.Center)
                 )
 
                 Text(
-                    text = "18",
+                    text = stringResource(R.string.idle_promo_numeral),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         drawStyle = Stroke(width = 4f) // Adjust thickness (in pixels) as needed
                     ),
@@ -138,16 +139,17 @@ fun IdleScreenPromotionContent()
             Box(
                 modifier = Modifier
                     .wrapContentSize()
-                    .clip(PillShape)
+                    .clip(OoredooShapes.small)
                     .background(Color(0xFFFF2B2B))
                     .constrainAs(conditionConstraint) {
                         top.linkTo(parent.top, margin = 30.dp)
                         start.linkTo(productImage.end, margin = 32.dp)
-                    },
+                    }
+                    .padding(vertical = 7.5.dp, horizontal = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "NEW",
+                    text = stringResource(R.string.idle_promo_badge),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -162,7 +164,7 @@ fun IdleScreenPromotionContent()
 //        val productText = createRef()
 
             Text(
-                text = "iPhone 18 Pro Max",
+                text = stringResource(R.string.idle_promo_title),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Medium,
@@ -181,7 +183,7 @@ fun IdleScreenPromotionContent()
 //        val productDescriptionConstraint = createRef()
 
             Text(
-                text = "Zero downpayment with any Shahry plan.",
+                text = stringResource(R.string.idle_promo_description),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Normal,
@@ -200,7 +202,7 @@ fun IdleScreenPromotionContent()
 //        val askAboutThisConstraint = createRef()
 
             Text(
-                text = "Ask obot about this",
+                text = stringResource(R.string.idle_promo_ask),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
@@ -220,7 +222,7 @@ fun IdleScreenPromotionContent()
 
             Icon(
                 painter = painterResource(R.drawable.ic_right_arrow,),
-                contentDescription = "",
+                contentDescription = stringResource(R.string.idle_promo_arrow_description),
 //            text = "\uf061",
 //            style = MaterialTheme.typography.bodyMedium.copy(
 //                fontSize = 18.sp,
@@ -241,7 +243,7 @@ fun IdleScreenPromotionContent()
 //        val txtPriceConstraint = createRef()
 
             Text(
-                text = "QAR 249",
+                text = stringResource(R.string.idle_promo_price),
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Bold,
@@ -260,7 +262,7 @@ fun IdleScreenPromotionContent()
 //        val perTimeConstraint = createRef()
 
             Text(
-                text = "/month",
+                text = stringResource(R.string.idle_promo_period),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Normal,
@@ -321,7 +323,7 @@ fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
 
         // Outlined "18" numeral, cut off by the card edge
         Text(
-            text = "18",
+            text = stringResource(R.string.idle_promo_numeral),
             style = MaterialTheme.typography.displayLarge.copy(
                 fontSize = 320.sp,
                 lineHeight = 320.sp,
@@ -347,7 +349,7 @@ fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
                     .padding(horizontal = spacing.md, vertical = spacing.xxs + 2.dp)
             ) {
                 Text(
-                    text = "NEW",
+                    text = stringResource(R.string.idle_promo_badge),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White
                 )
@@ -356,7 +358,7 @@ fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
             Spacer(Modifier.height(spacing.md))
 
             Text(
-                text = "iPhone 18 Pro Max",
+                text = stringResource(R.string.idle_promo_title),
                 style = MaterialTheme.typography.displayMedium,
                 color = Color.White
             )
@@ -364,7 +366,7 @@ fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
             Spacer(Modifier.height(spacing.xs))
 
             Text(
-                text = "Zero downpayment with any Shahry plan.",
+                text = stringResource(R.string.idle_promo_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.6f)
             )
@@ -384,7 +386,7 @@ fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "View offer",
+                        text = stringResource(R.string.idle_promo_view_offer),
                         style = MaterialTheme.typography.labelMedium,
                         color = Ink
                     )
@@ -400,12 +402,12 @@ fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
                 // Price
                 Column {
                     Text(
-                        text = "QAR 249",
+                        text = stringResource(R.string.idle_promo_price),
                         style = MaterialTheme.typography.displaySmall,
                         color = Color.White
                     )
                     Text(
-                        text = "/month",
+                        text = stringResource(R.string.idle_promo_period),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.55f)
                     )

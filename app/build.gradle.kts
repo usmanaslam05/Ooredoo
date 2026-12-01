@@ -12,10 +12,11 @@ android {
 
     defaultConfig {
         applicationId = "com.ooredoo_robot_app"
-        minSdk = 31
+        minSdk = 33
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        resourceConfigurations += listOf("en", "ar")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -94,6 +95,8 @@ android {
 }
 
 dependencies {
+
+    implementation("androidx.appcompat:appcompat:1.8.0") //FIXME by writing inside libs folder.
 
     // Modules
     implementation(project(":domain"))

@@ -2,22 +2,35 @@
     <string name="app_name">Ooredoo_Robot_App</string>
 
     <!-- Idle screen -->
-    <string name="idle_greeting_prefix">Hello, I\'m </string>
+    <string name="idle_greeting_prefix">مرحباً، أنا </string>
     <string name="idle_greeting_name">obot.</string>
-    <string name="idle_subtitle">Your guide to Web Summit Qatar — booths, talks, plans and more.</string>
-    <string name="idle_promo_badge">NEW</string>
+    <string name="idle_subtitle">دليلك إلى قمة الويب قطر — الأجنحة والمحاضرات والخطط والمزيد.</string>
+    <string name="idle_promo_badge">جديد</string>
     <string name="idle_promo_title">iPhone 18 Pro Max</string>
-    <string name="idle_promo_description">Zero downpayment with any Shahry plan.</string>
-    <string name="idle_promo_ask">Ask obot about this</string>
-    <string name="idle_promo_price">QAR 249</string>
-    <string name="idle_promo_period">/month</string>
+    <string name="idle_promo_description">دفعة مقدمة صفرية مع أي باقة شهري.</string>
+    <string name="idle_promo_ask">اسأل obot عن هذا</string>
+    <string name="idle_promo_price">249 ريالاً قطرياً</string>
+    <string name="idle_promo_period">/شهرياً</string>
     <string name="idle_promo_numeral">18</string>
-    <string name="idle_tap_to_start">Tap anywhere to start</string>
+    <string name="idle_tap_to_start">المس في أي مكان للبدء</string>
     <string name="idle_tap_to_start_ar">المس للبدء</string>
-    <string name="idle_wake_word_hint">or just say</string>
-    <string name="idle_wake_word">“Hi obot”</string>
-    <string name="idle_accessibility">Accessibility</string>
-    <string name="idle_privacy_note">Privacy &amp; data use</string>
-    <string name="idle_kiosk_id">Kiosk ID #01</string>
-    <string name="idle_hero_description">Doha city view</string>
+    <string name="idle_wake_word_hint">أو قل ببساطة</string>
+    <string name="idle_wake_word">“مرحباً obot”</string>
+    <string name="idle_accessibility">إمكانية الوصول</string>
+    <string name="idle_privacy_note">الخصوصية واستخدام البيانات</string>
+    <string name="idle_kiosk_id">رقم الكشك #01</string>
+    <string name="idle_hero_description">إطلالة على مدينة الدوحة</string>
+    <string name="idle_video_access_error">تعذر حفظ الوصول إلى الفيديو؛ قد تحتاج إلى اختيار الفيديو مرة أخرى.</string>
+    <string name="idle_background_description">خلفية شاشة الترحيب</string>
+    <string name="idle_promo_image_description">عرض هاتف iPhone 18 Pro Max</string>
+    <string name="idle_promo_arrow_description">فتح عرض iPhone 18 Pro Max</string>
+    <string name="idle_promo_view_offer">عرض العرض</string>
+
+    <!-- Header -->
+    <string name="header_ooredoo_logo_description">شعار أوريدو</string>
+    <string name="header_accessibility_description">إمكانية الوصول</string>
+    <string name="header_summit_location">قمة الويب قطر · الدوحة</string>
+    <string name="header_language_en">EN</string>
+    <string name="header_language_ar">ع</string>
+    <string name="header_home">الرئيسية</string>
 </resources>

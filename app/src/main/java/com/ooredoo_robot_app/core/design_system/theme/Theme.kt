@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.core.design_system.theme
 
+import android.view.View
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -7,6 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 private val LocalOoredooColors = staticCompositionLocalOf { LightOoredooColors }
 private val LocalSpacing = staticCompositionLocalOf { Spacing() }
@@ -39,6 +43,12 @@ fun Ooredoo_Robot_AppTheme(
     content: @Composable () -> Unit
 ) {
     val colors = if (darkTheme) DarkOoredooColors else LightOoredooColors
+    val layoutDirection =
+        if (LocalConfiguration.current.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+            LayoutDirection.Rtl
+        } else {
+            LayoutDirection.Ltr
+        }
 
     val materialColors = if (darkTheme) {
         darkColorScheme(
@@ -68,7 +78,10 @@ fun Ooredoo_Robot_AppTheme(
         )
     }
 
-    CompositionLocalProvider(LocalOoredooColors provides colors) {
+    CompositionLocalProvider(
+        LocalOoredooColors provides colors,
+        LocalLayoutDirection provides layoutDirection
+    ) {
         MaterialTheme(
             colorScheme = materialColors,
             typography = OoredooTypography,

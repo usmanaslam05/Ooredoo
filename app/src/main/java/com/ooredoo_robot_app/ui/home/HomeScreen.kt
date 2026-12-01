@@ -50,7 +50,6 @@ import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.ui.components.HomeScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.ObotIcon
-import com.ooredoo_robot_app.ui.components.AppLanguages
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.RadialGradientDecoration
 import com.ooredoo_robot_app.ui.components.ScreenActionButton
@@ -81,7 +80,6 @@ fun HomeScreen(
                 showVenue = false,
                 showHomeButton = true,
                 onHomeClick = onHomeClick,
-                selectedLanguage = AppLanguages.English,
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)
                     start.linkTo(parent.start)
