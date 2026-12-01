@@ -25,6 +25,20 @@
     <string name="idle_promo_image_description">iPhone 18 Pro Max promotion</string>
     <string name="idle_promo_arrow_description">Open iPhone 18 Pro Max offer</string>
     <string name="idle_promo_view_offer">View offer</string>
+    <string name="idle_promo_shahry_badge">POPULAR</string>
+    <string name="idle_promo_shahry_title">Shahry+ Super</string>
+    <string name="idle_promo_shahry_description">Explore the Shahry+ Super mobile plan.</string>
+    <string name="idle_promo_shahry_price">QR 160</string>
+    <string name="idle_promo_shahry_numeral">160</string>
+    <string name="idle_promo_shahry_image_description">Shahry+ Super plan promotion</string>
+    <string name="idle_promo_shahry_arrow_description">Ask obot about Shahry+ Super</string>
+    <string name="idle_promo_home_badge">HOME INTERNET</string>
+    <string name="idle_promo_home_title">Home internet plans</string>
+    <string name="idle_promo_home_description">Explore home internet plans starting from QR 304 per month.</string>
+    <string name="idle_promo_home_price">From QR 304</string>
+    <string name="idle_promo_home_numeral">304</string>
+    <string name="idle_promo_home_image_description">Home internet promotion</string>
+    <string name="idle_promo_home_arrow_description">Ask obot about home internet plans</string>
 
     <!-- Header -->
     <string name="header_ooredoo_logo_description">Ooredoo logo</string>

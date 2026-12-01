@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,8 +58,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.OoredooApp
 import com.ooredoo_robot_app.R
+import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
@@ -69,8 +74,18 @@ private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
 private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
 
 @Composable
-fun IdleScreen(onStart: () -> Unit = {}){
+fun IdleScreen(
+    onStart: () -> Unit = {},
+    screenViewModel: IdleScreenViewModel = hiltViewModel()
+) {
     val context = LocalContext.current
+    val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
+    val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        screenViewModel.fetchPromotionData()
+    }
+
     Ooredoo_Robot_AppTheme(darkTheme = true) {
         Column(
             modifier = Modifier
@@ -81,14 +96,23 @@ fun IdleScreen(onStart: () -> Unit = {}){
                 .padding(top = OoredooTheme.spacing.lg)
         ) {
             OoredooHeader(context)
-            IdleScreenContent(context,onStart = onStart)
+            IdleScreenContent(
+                context = context,
+                state = uiState,
+                promotions = promotions,
+                onStart = onStart
+            )
         }
     }
 }
 
 @Composable
-private fun IdleScreenContent(context: Context,onStart: () -> Unit = {})
-{
+private fun IdleScreenContent(
+    context: Context,
+    state: BaseUiState = BaseUiState.Loading,
+    promotions: List<IdlePromotion>,
+    onStart: () -> Unit = {}
+){
 
     val isPreview = LocalInspectionMode.current
     val preferences = remember(context) {
@@ -245,9 +269,25 @@ private fun IdleScreenContent(context: Context,onStart: () -> Unit = {})
                     end.linkTo(parent.end, margin = sideMargin)
                     top.linkTo(subtitle.bottom, margin = 215.dp)
                     width = Dimension.fillToConstraints
-                }
+                },
+                contentAlignment = Alignment.Center
             ){
-                IdleScreenPromotionContent()
+                when(state){
+                    is BaseUiState.Error<*> -> {
+                        //FIXME Add some error UI.
+                        Text(state.msg)
+                    }
+                    BaseUiState.Loading -> {
+                        CircularProgressIndicator(
+                            color = OoredooTheme.colors.primary
+                        )
+                    }
+                    is BaseUiState.Success<*> -> {
+                        IdleScreenPromotionContent(promotions)
+                    }
+                    else -> {}
+                }
+
             }
 
             /* Promotional Layout */
@@ -474,5 +514,5 @@ private fun AccessibilityBadge() {
 )
 @Composable
 fun IdleScreenPreview(){
-    IdleScreen()
+    IdleScreen(screenViewModel = IdleScreenViewModel())
 }

@@ -18,7 +18,9 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 
 @Composable
-fun PaginationBars(){
+fun PaginationBars(pageCount: Int, currentPage: Int) {
+    if (pageCount <= 0) return
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -26,9 +28,8 @@ fun PaginationBars(){
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(5) { index ->
-
-            val isSelected = index == 0
+        repeat(pageCount) { index ->
+            val isSelected = index == currentPage
 
             Box(
                 modifier = Modifier
@@ -50,5 +51,5 @@ fun PaginationBars(){
 @Preview(showSystemUi = true)
 @Composable
 fun PaginationBarsPreview(){
-    PaginationBars()
+    PaginationBars(pageCount = 3, currentPage = 0)
 }

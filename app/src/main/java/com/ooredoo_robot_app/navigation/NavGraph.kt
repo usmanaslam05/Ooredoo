@@ -32,7 +32,7 @@ fun AppNavGraph(
 
     NavHost(navController = navController, startDestination = startDestination) {
         composable(Screen.Welcome.route) {
-            IdleScreen(/*onStart = { navController.navigate(Screen.Home.route) }*/)
+            IdleScreen(onStart = { navController.navigate(Screen.Home.route) })
         }
         composable(Screen.Home.route) {
             HomeScreen(

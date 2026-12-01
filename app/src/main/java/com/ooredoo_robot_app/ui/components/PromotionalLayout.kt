@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,16 +37,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,228 +70,258 @@ import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.PromotionalBgColor
 import com.ooredoo_robot_app.core.design_system.theme.PromotionalBorderColor
 import com.ooredoo_robot_app.utils.PreviewDimen
+import com.ooredoo_robot_app.ui.idle.IdlePromotion
+import com.ooredoo_robot_app.ui.idle.PromotionMockData
 
 @Composable
-fun IdleScreenPromotionContent()
-{
+fun IdleScreenPromotionContent(
+    promotions: List<IdlePromotion> = PromotionMockData.getPromotionMockData()
+) {
+    val items = promotions
+    if (items.isEmpty()) return
+
+    val pagerState = rememberPagerState(pageCount = { items.size })
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
-    ){
-        ConstraintLayout(
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth()
+        ) { page ->
+            IdlePromotionCard(items[page])
+        }
+        PaginationBars(pageCount = items.size, currentPage = pagerState.currentPage)
+    }
+}
+
+
+
+@Composable
+private fun IdlePromotionCard(promotion: IdlePromotion) {
+    val badge = stringResource(promotion.badgeRes)
+    val title = stringResource(promotion.titleRes)
+    val description = stringResource(promotion.descriptionRes)
+    val prompt = stringResource(promotion.promptRes)
+    val price = stringResource(promotion.priceRes)
+    val pricePeriod = stringResource(promotion.pricePeriodRes)
+    val numeral = stringResource(promotion.numeralRes)
+    val imageDescription = stringResource(promotion.imageDescriptionRes)
+    val arrowDescription = stringResource(promotion.arrowDescriptionRes)
+
+    ConstraintLayout(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .clip(OoredooShapes.large)
+            .background(PromotionalBgColor)
+            .border(
+                width = 1.dp,
+                color = PromotionalBorderColor,
+                shape = OoredooShapes.large
+            )
+    ) {
+        val (
+            productImage,
+            conditionConstraint,
+            productText,
+            productDescriptionConstraint,
+            askAboutThisConstraint,
+            promotionalArrow,
+            txtPriceConstraint,
+            perTimeConstraint
+        ) = createRefs()
+
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-                .clip(OoredooShapes.large)
-                .background(PromotionalBgColor)
+                .size(300.dp)
+                .wrapContentSize()
+                .constrainAs(productImage) {
+                    start.linkTo(parent.start)
+                    top.linkTo(parent.top)
+                }
+                .padding(vertical = 16.dp, horizontal = 16.dp)
+                .clip(OoredooShapes.medium)
+                .background(OoredooTheme.colors.background)
                 .border(
                     width = 1.dp,
-                    color = PromotionalBorderColor,
-                    shape = OoredooShapes.large
+                    color = PromotionalBgColor,
+                    shape = OoredooShapes.medium
                 )
-        )
-        {
-//        val productImage = createRef()
-            val (
-                productImage,
-                conditionConstraint,
-                productText,
-                productDescriptionConstraint,
-                askAboutThisConstraint,
-                promotionalArrow,
-                txtPriceConstraint,
-                perTimeConstraint
-            ) = createRefs()
-
-            Box(
-                modifier = Modifier
-                    .size(300.dp)
-                    .wrapContentSize()
-                    .constrainAs(productImage) {
-                        start.linkTo(parent.start)
-                        top.linkTo(parent.top)
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+//                val numeral = "1004"
+                val baseFontSize = 190.sp
+                val baseStyle = MaterialTheme.typography.bodyLarge.copy(
+                    drawStyle = Stroke(width = 4f)
+                )
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val numeralFontSize = remember(maxWidth, baseStyle, density, numeral) {
+                    val naturalWidth = textMeasurer.measure(
+                        text = AnnotatedString(numeral),
+                        style = baseStyle.copy(fontSize = baseFontSize),
+                        softWrap = false,
+                        maxLines = 1
+                    ).size.width
+                    val availableWidth = with(density) { maxWidth.roundToPx() }
+                    val scale = if (naturalWidth == 0) {
+                        1f
+                    } else {
+                        (availableWidth.toFloat() / naturalWidth).coerceAtMost(1f)
                     }
-                    .padding(vertical = 16.dp, horizontal = 16.dp)
-                    .clip(OoredooShapes.medium)
-                    .background(OoredooTheme.colors.background)
-                    .border(
-                        width = 1.dp,
-                        color = PromotionalBgColor,
-                        shape = OoredooShapes.medium
-                    )
+                    baseFontSize * scale
+                }
 
-            ){
-                Image(painter = painterResource(R.drawable.promotional_bg),
-                    contentDescription = stringResource(R.string.idle_promo_image_description),
+                Image(
+                    painter = painterResource(promotion.imageRes),
+                    contentDescription = imageDescription,
                     modifier = Modifier.align(Alignment.Center)
                 )
 
                 Text(
-                    text = stringResource(R.string.idle_promo_numeral),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        drawStyle = Stroke(width = 4f) // Adjust thickness (in pixels) as needed
-                    ),
-                    color = OoredooTheme.colors.onBackgroundMuted, // This colors the outline
+                    text = numeral,
+                    style = baseStyle.copy(fontSize = numeralFontSize),
+                    color = OoredooTheme.colors.onBackgroundMuted,
                     textAlign = TextAlign.Center,
-                    fontSize = 190.sp,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .wrapContentSize()
-//                    .padding(start = 10.dp)
-                        .offset(x = 16.dp, y = (-10).dp)
-                )
-            }
-
-
-
-// 1. Condition Badge
-//        val conditionConstraint = createRef()
-
-            Box(
-                modifier = Modifier
-                    .wrapContentSize()
-                    .clip(OoredooShapes.small)
-                    .background(Color(0xFFFF2B2B))
-                    .constrainAs(conditionConstraint) {
-                        top.linkTo(parent.top, margin = 30.dp)
-                        start.linkTo(productImage.end, margin = 32.dp)
+                    // one line only (no wrapping, wrapping drew the lines on top of each other)
+                    softWrap = false,
+                    maxLines = 1,
+                    overflow = TextOverflow.Visible,
+                    modifier = Modifier.layout { measurable, constraints ->
+                        // Keep the text aligned to the end and let it overflow only at that edge.
+                        val placeable = measurable.measure(
+                            constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
+                        )
+                        val overshoot = 16.dp.roundToPx()
+                        val fits = placeable.width <= constraints.maxWidth
+                        val x = when {
+                            layoutDirection == LayoutDirection.Rtl ->
+                                if (fits) -overshoot else constraints.maxWidth - placeable.width
+                            fits -> constraints.maxWidth - placeable.width + overshoot
+                            else -> 0
+                        }
+                        val y = (
+                            constraints.maxHeight - placeable.height - 10.dp.roundToPx()
+                        ).coerceAtLeast(0)
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            placeable.place(x, y)
+                        }
                     }
-                    .padding(vertical = 7.5.dp, horizontal = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.idle_promo_badge),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.225.sp
-                    ),
-                    color = Color.White
                 )
             }
-
-
-// 2. Product Name
-//        val productText = createRef()
-
-            Text(
-                text = stringResource(R.string.idle_promo_title),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 32.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = Color.White,
-                modifier = Modifier.constrainAs(productText) {
-                    top.linkTo(conditionConstraint.bottom, margin = 10.dp)
-                    start.linkTo(productImage.end, margin = 32.dp)
-                }
-            )
-
-
-// 3. Product Description
-//        val productDescriptionConstraint = createRef()
-
-            Text(
-                text = stringResource(R.string.idle_promo_description),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = Color(0x99FFFFFF),
-                modifier = Modifier.constrainAs(productDescriptionConstraint) {
-                    top.linkTo(productText.bottom, margin = 10.dp)
-                    start.linkTo(productImage.end, margin = 32.dp)
-                }
-            )
-
-
-// 4. Ask About This
-//        val askAboutThisConstraint = createRef()
-
-            Text(
-                text = stringResource(R.string.idle_promo_ask),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 20.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = Color.White,
-                modifier = Modifier.constrainAs(askAboutThisConstraint) {
-                    top.linkTo(productDescriptionConstraint.bottom, margin = 10.dp)
-                    start.linkTo(productImage.end, margin = 32.dp)
-                }
-            )
-
-
-// 5. Promotional Arrow
-//        val promotionalArrow = createRef()
-
-            Icon(
-                painter = painterResource(R.drawable.ic_right_arrow,),
-                contentDescription = stringResource(R.string.idle_promo_arrow_description),
-//            text = "\uf061",
-//            style = MaterialTheme.typography.bodyMedium.copy(
-//                fontSize = 18.sp,
-//                fontWeight = FontWeight.Black,
-//                lineHeight = 18.sp
-//            ),
-//            color = Color(0xFFFF2B2B),
-                modifier = Modifier.constrainAs(promotionalArrow) {
-                    top.linkTo(askAboutThisConstraint.top)
-                    start.linkTo(askAboutThisConstraint.end, margin = 10.dp)
-                    bottom.linkTo(askAboutThisConstraint.bottom)
-                },
-                tint = Color.Unspecified
-            )
-
-
-// 6. Promotional Price
-//        val txtPriceConstraint = createRef()
-
-            Text(
-                text = stringResource(R.string.idle_promo_price),
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 48.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = Color.White,
-                modifier = Modifier.constrainAs(txtPriceConstraint) {
-                    top.linkTo(parent.top, margin = 36.dp)
-                    end.linkTo(parent.end, margin = 36.dp)
-                }
-            )
-
-
-// 7. Price Duration
-//        val perTimeConstraint = createRef()
-
-            Text(
-                text = stringResource(R.string.idle_promo_period),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = Color(0x8CFFFFFF),
-                modifier = Modifier.constrainAs(perTimeConstraint) {
-                    top.linkTo(txtPriceConstraint.bottom, margin = 2.dp)
-                    end.linkTo(parent.end, margin = 36.dp)
-                }
-            )
-
-
         }
 
-        PaginationBars()
+        Box(
+            modifier = Modifier
+                .wrapContentSize()
+                .clip(OoredooShapes.small)
+                .background(Color(0xFFFF2B2B))
+                .constrainAs(conditionConstraint) {
+                    top.linkTo(parent.top, margin = 30.dp)
+                    start.linkTo(productImage.end, margin = 32.dp)
+                }
+                .padding(vertical = 7.5.dp, horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.225.sp
+                ),
+                color = Color.White
+            )
+        }
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 32.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color.White,
+            modifier = Modifier.constrainAs(productText) {
+                top.linkTo(conditionConstraint.bottom, margin = 10.dp)
+                start.linkTo(productImage.end, margin = 32.dp)
+            }
+        )
+
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 20.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color(0x99FFFFFF),
+            modifier = Modifier.constrainAs(productDescriptionConstraint) {
+                top.linkTo(productText.bottom, margin = 10.dp)
+                start.linkTo(productImage.end, margin = 32.dp)
+            }
+        )
+
+        Text(
+            text = prompt,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 20.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color.White,
+            modifier = Modifier.constrainAs(askAboutThisConstraint) {
+                top.linkTo(productDescriptionConstraint.bottom, margin = 10.dp)
+                start.linkTo(productImage.end, margin = 32.dp)
+            }
+        )
+
+        Icon(
+            painter = painterResource(R.drawable.ic_right_arrow),
+            contentDescription = arrowDescription,
+            modifier = Modifier.constrainAs(promotionalArrow) {
+                top.linkTo(askAboutThisConstraint.top)
+                start.linkTo(askAboutThisConstraint.end, margin = 10.dp)
+                bottom.linkTo(askAboutThisConstraint.bottom)
+            },
+            tint = Color.Unspecified
+        )
+
+        Text(
+            text = price,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontSize = 48.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 48.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color.White,
+            modifier = Modifier.constrainAs(txtPriceConstraint) {
+                top.linkTo(parent.top, margin = 36.dp)
+                end.linkTo(parent.end, margin = 36.dp)
+            }
+        )
+
+        Text(
+            text = pricePeriod,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color(0x8CFFFFFF),
+            modifier = Modifier.constrainAs(perTimeConstraint) {
+                top.linkTo(txtPriceConstraint.bottom, margin = 2.dp)
+                end.linkTo(parent.end, margin = 36.dp)
+            }
+        )
     }
 }
 

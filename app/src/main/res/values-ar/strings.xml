@@ -25,6 +25,20 @@
     <string name="idle_promo_image_description">عرض هاتف iPhone 18 Pro Max</string>
     <string name="idle_promo_arrow_description">فتح عرض iPhone 18 Pro Max</string>
     <string name="idle_promo_view_offer">عرض العرض</string>
+    <string name="idle_promo_shahry_badge">الأكثر رواجاً</string>
+    <string name="idle_promo_shahry_title">شهري+ سوبر</string>
+    <string name="idle_promo_shahry_description">اكتشف باقة شهري+ سوبر للهاتف المحمول.</string>
+    <string name="idle_promo_shahry_price">160 ر.ق</string>
+    <string name="idle_promo_shahry_numeral">160</string>
+    <string name="idle_promo_shahry_image_description">عرض باقة شهري+ سوبر</string>
+    <string name="idle_promo_shahry_arrow_description">اسأل obot عن شهري+ سوبر</string>
+    <string name="idle_promo_home_badge">إنترنت منزلي</string>
+    <string name="idle_promo_home_title">باقات الإنترنت المنزلي</string>
+    <string name="idle_promo_home_description">اكتشف باقات الإنترنت المنزلي ابتداءً من 304 ريال قطري شهرياً.</string>
+    <string name="idle_promo_home_price">ابتداءً من 304 ر.ق</string>
+    <string name="idle_promo_home_numeral">304</string>
+    <string name="idle_promo_home_image_description">عرض الإنترنت المنزلي</string>
+    <string name="idle_promo_home_arrow_description">اسأل obot عن باقات الإنترنت المنزلي</string>
 
     <!-- Header -->
     <string name="header_ooredoo_logo_description">شعار أوريدو</string>
