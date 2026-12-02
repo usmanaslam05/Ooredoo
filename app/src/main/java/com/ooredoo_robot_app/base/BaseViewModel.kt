@@ -23,8 +23,6 @@ abstract class BaseViewModel<State>: ViewModel() {
     protected fun launch(
         block: suspend CoroutineScope.() -> Unit
     ) {
-        viewModelScope.launch {
-            block()
-        }
+        viewModelScope.launch(block = block)
     }
 }

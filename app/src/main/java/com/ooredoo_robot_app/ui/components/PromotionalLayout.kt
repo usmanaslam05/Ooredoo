@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.ContentScale
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedBright
+import com.ooredoo_robot_app.core.design_system.theme.DarkOoredooColors
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.Night
 import androidx.compose.foundation.background
@@ -38,7 +39,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +73,8 @@ import com.ooredoo_robot_app.core.design_system.theme.PromotionalBorderColor
 import com.ooredoo_robot_app.utils.PreviewDimen
 import com.ooredoo_robot_app.ui.idle.IdlePromotion
 import com.ooredoo_robot_app.ui.idle.PromotionMockData
+import com.ooredoo_robot_app.ui.home.data.HomeMockData
+import com.ooredoo_robot_app.ui.home.data.HomePromotion
 
 @Composable
 fun IdleScreenPromotionContent(
@@ -326,341 +329,202 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
 }
 
 @Composable
-fun HomeScreenPromotionContent(onViewOfferClick: () -> Unit = {})
-{
+fun HomeScreenPromotionContent(
+    onViewOfferClick: () -> Unit = {},
+    promotions: List<HomePromotion> = HomeMockData.getHomePromotionalContent()
+) {
+    if (promotions.isEmpty()) return
 
-    val spacing = OoredooTheme.spacing
-    val cardShape = RoundedCornerShape(OoredooTheme.radius.xl)
+    val pagerState = rememberPagerState(pageCount = { promotions.size })
 
-    // Dark card: 928 x 360 in Figma
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(360.dp)
-            .clip(cardShape)
             .background(Night)
     ) {
-
         // Background art on the right, faded into the card colour on its left edge
         Image(
             painter = painterResource(R.drawable.promotional_bg),
-            contentDescription = null,
+            contentDescription = "",
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
+//                .align(Alignment.CenterEnd)
+                .fillMaxSize()
                 .width(460.dp)
         )
-        Box(
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            HomePromotionCard(
+                promotion = promotions[page],
+                onViewOfferClick = onViewOfferClick
+            )
+        }
+
+        PaginationBars(
+            pageCount = promotions.size,
+            currentPage = pagerState.currentPage,
             modifier = Modifier
-                .fillMaxSize()
-                .background(
+                .align(Alignment.BottomEnd)
+                .padding(bottom = 10.dp),
+            selectedColor = DarkOoredooColors.onBackground,
+            unselectedColor = DarkOoredooColors.onBackgroundMuted
+        )
+    }
+}
+
+@Composable
+private fun HomePromotionCard(
+    promotion: HomePromotion,
+    onViewOfferClick: () -> Unit
+) {
+    val spacing = OoredooTheme.spacing
+    val cardShape = RoundedCornerShape(OoredooTheme.radius.xl)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+//            .clip(cardShape)
+//            .background(Night)
+//            .padding(10.dp)
+    )
+    {
+
+//        // Background art on the right, faded into the card colour on its left edge
+//        Image(
+//            painter = painterResource(promotion.imageRes),
+//            contentDescription = stringResource(promotion.imageDescriptionRes),
+//            contentScale = ContentScale.Crop,
+//            modifier = Modifier
+//                .align(Alignment.CenterEnd)
+//                .fillMaxHeight()
+//                .width(460.dp)
+//        )
+
+        ConstraintLayout(modifier = Modifier.fillMaxSize()) {
+            val (gradientRef, numeralRef, contentRef) = createRefs()
+
+            Box(
+                modifier = Modifier.constrainAs(gradientRef) {
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
+                    height = Dimension.fillToConstraints
+                }.background(
                     Brush.horizontalGradient(
                         0.0f to Night,
                         0.50f to Night.copy(alpha = 0.85f),
                         1.0f to Color.Transparent
                     )
                 )
-        )
+            )
 
-        // Outlined "18" numeral, cut off by the card edge
-        Text(
-            text = stringResource(R.string.idle_promo_numeral),
-            style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 320.sp,
-                lineHeight = 320.sp,
-                drawStyle = Stroke(width = 3f)
-            ),
-            color = Color.White.copy(alpha = 0.35f),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .offset(x = 40.dp, y = (-10).dp)
-        )
+            // Outlined promotion numeral, cut off by the card edge
+            Text(
+                text = stringResource(promotion.numeralRes),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 320.sp,
+                    lineHeight = 320.sp,
+                    drawStyle = Stroke(width = 3f)
+                ),
+                color = Color.White.copy(alpha = 0.35f),
+                modifier = Modifier.constrainAs(numeralRef) {
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                }.offset(x = 40.dp, y = (-10).dp)
+            )
 
-        // Text + button + price
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = spacing.xxl)
-        ) {
-            // NEW badge
+            // Text + button + price
             Box(
                 modifier = Modifier
-                    .clip(PillShape)
-                    .background(BrandRedBright)
-                    .padding(horizontal = spacing.md, vertical = spacing.xxs + 2.dp)
+                    .constrainAs(contentRef) {
+                        start.linkTo(parent.start, margin = spacing.xxl)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                    }
             ) {
-                Text(
-                    text = stringResource(R.string.idle_promo_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White
-                )
-            }
-
-            Spacer(Modifier.height(spacing.md))
-
-            Text(
-                text = stringResource(R.string.idle_promo_title),
-                style = MaterialTheme.typography.displayMedium,
-                color = Color.White
-            )
-
-            Spacer(Modifier.height(spacing.xs))
-
-            Text(
-                text = stringResource(R.string.idle_promo_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.6f)
-            )
-
-            Spacer(Modifier.height(spacing.lg))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // View offer button (191 x 72)
-                Row(
-                    modifier = Modifier
-                        .height(OoredooTheme.sizes.button)
-                        .clip(PillShape)
-                        .background(Color.White)
-                        .clickable(onClick = onViewOfferClick)
-                        .padding(horizontal = spacing.xl),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
-                    Text(
-                        text = stringResource(R.string.idle_promo_view_offer),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Ink
-                    )
-                    Icon(
-                        painter = painterResource(R.drawable.ic_right_arrow),
-                        contentDescription = null,
-                        tint = Color.Unspecified
-                    )
-                }
-
-                Spacer(Modifier.width(spacing.lg))
-
-                // Price
                 Column {
+                    // Promotion badge
+                    Box(
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .background(BrandRedBright)
+                            .padding(horizontal = spacing.md, vertical = spacing.xxs + 2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(promotion.badgeRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
+                        )
+                    }
+
+                    Spacer(Modifier.height(spacing.md))
+
                     Text(
-                        text = stringResource(R.string.idle_promo_price),
-                        style = MaterialTheme.typography.displaySmall,
+                        text = stringResource(promotion.titleRes),
+                        style = MaterialTheme.typography.displayMedium,
                         color = Color.White
                     )
-                    Text(
-                        text = stringResource(R.string.idle_promo_period),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.55f)
-                    )
-                }
-            }
-        }
 
-        // Pagination (1 selected + 2 idle)
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = spacing.lg, bottom = spacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            repeat(3) { index ->
-                Box(
-                    modifier = Modifier
-                        .width(if (index == 0) 40.dp else 12.dp)
-                        .height(6.dp)
-                        .clip(PillShape)
-                        .background(Color.White.copy(alpha = if (index == 0) 1f else 0.35f))
-                )
+                    Spacer(Modifier.height(spacing.xs))
+
+                    Text(
+                        text = stringResource(promotion.descriptionRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+
+                    Spacer(Modifier.height(spacing.lg))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // View offer button (191 x 72)
+                        Row(
+                            modifier = Modifier
+                                .height(OoredooTheme.sizes.button)
+                                .clip(PillShape)
+                                .background(Color.White)
+                                .clickable(onClick = onViewOfferClick)
+                                .padding(horizontal = spacing.xl),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            Text(
+                                text = stringResource(promotion.promptRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Ink
+                            )
+                            Icon(
+                                painter = painterResource(R.drawable.ic_right_arrow),
+                                contentDescription = stringResource(promotion.arrowDescriptionRes),
+                                tint = Color.Unspecified
+                            )
+                        }
+
+                        Spacer(Modifier.width(spacing.lg))
+
+                        // Price
+                        Column {
+                            Text(
+                                text = stringResource(promotion.priceRes),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = Color.White
+                            )
+                            Text(
+                                text = stringResource(promotion.pricePeriodRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.55f)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
-
-
-
-
-
-
-
-
-
-//    val spacing = OoredooTheme.spacing
-//    val colors = OoredooTheme.colors
-//
-//    val PromotionalCardGradient = Brush.horizontalGradient(
-//        colorStops = arrayOf(
-//            0.0f to Color(0xFF12090B),
-//            0.42f to Color(0xE612090B),
-//            0.80f to Color.Transparent
-//        )
-//    )
-
-
-//    Card(
-//        modifier = Modifier.fillMaxWidth().background(PromotionalCardGradient),
-//        shape = OoredooShapes.medium,
-//        colors = CardDefaults.cardColors(
-//            containerColor = OoredooTheme.colors.onBackground
-//        )
-//    )
-//    {
-//
-//
-//
-//
-////        Box(
-////            modifier = Modifier.fillMaxWidth()
-////                .wrapContentHeight()
-////        )
-////        {
-////
-////            /* Image */
-////            Image(painter = painterResource(R.drawable.promotional_bg),
-////                contentDescription = "",
-////                modifier = Modifier.align(Alignment.End)
-////            )
-////
-////            /* Image */
-////
-////            /* Promotion screen content */
-//////            ConstraintLayout(
-//////                modifier = Modifier
-//////                    .fillMaxWidth()
-//////                    .padding(spacing.md)
-//////            )
-//////            {
-//////
-//////                val (
-//////                    newLabel,
-//////                    productTitle,
-//////                    productDescription,
-//////                    viewOfferButton,
-//////                    price,
-//////                    perMonth,
-//////                    pagination
-//////                ) = createRefs()
-//////
-//////                // NEW Label
-//////                Surface(
-//////                    modifier = Modifier.constrainAs(newLabel) {
-//////                        start.linkTo(parent.start)
-//////                        top.linkTo(parent.top)
-//////                    },
-//////                    shape = PillShape,
-//////                    color = colors.primary
-//////                ) {
-//////                    Text(
-//////                        text = "NEW",
-//////                        modifier = Modifier.padding(
-//////                            horizontal = spacing.sm,
-//////                            vertical = spacing.xs
-//////                        ),
-//////                        style = MaterialTheme.typography.labelMedium,
-//////                        color = colors.onPrimary
-//////                    )
-//////                }
-//////
-//////                // Product Title
-//////                Text(
-//////                    text = "iPhone 18 Pro Max",
-//////                    modifier = Modifier.constrainAs(productTitle) {
-//////                        start.linkTo(parent.start)
-//////                        top.linkTo(newLabel.bottom, margin = spacing.md)
-//////                    },
-//////                    style = MaterialTheme.typography.titleLarge,
-//////                    color = colors.onBackground
-//////                )
-//////
-//////                // Product Description
-//////                Text(
-//////                    text = "Zero downpayment with any Shahry plan",
-//////                    modifier = Modifier.constrainAs(productDescription) {
-//////                        start.linkTo(parent.start)
-//////                        top.linkTo(productTitle.bottom, margin = spacing.xs)
-//////                    },
-//////                    style = MaterialTheme.typography.bodyMedium,
-//////                    color = colors.onBackgroundMuted
-//////                )
-//////
-//////                // View Offer Button
-//////                Button(
-//////                    onClick = {},
-//////                    modifier = Modifier.constrainAs(viewOfferButton) {
-//////                        start.linkTo(parent.start)
-//////                        top.linkTo(
-//////                            productDescription.bottom,
-//////                            margin = spacing.md
-//////                        )
-//////                    },
-//////                    shape = PillShape,
-//////                    colors = ButtonDefaults.buttonColors(
-//////                        containerColor = colors.primary,
-//////                        contentColor = colors.onPrimary
-//////                    )
-//////                ) {
-//////                    Row(
-//////                        verticalAlignment = Alignment.CenterVertically,
-//////                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-//////                    ) {
-//////                        Text(
-//////                            text = "View Offer",
-//////                            style = MaterialTheme.typography.labelLarge
-//////                        )
-//////
-//////                        Icon(
-//////                            painter = painterResource(R.drawable.ic_right_arrow),
-//////                            contentDescription = null
-//////                        )
-//////                    }
-//////                }
-//////
-//////                /* Price  */
-//////
-//////
-//////                Text(
-//////                    text = "QAR 249",
-//////                    modifier = Modifier.constrainAs(price) {
-//////                        start.linkTo(viewOfferButton.end)
-//////                        top.linkTo(viewOfferButton.top)
-//////                    },
-//////                    style = MaterialTheme.typography.titleLarge,
-//////                    color = colors.onBackground
-//////                )
-//////
-//////                /* Per Month */
-//////
-//////                Text(
-//////                    text = "/Month",
-//////                    modifier = Modifier.constrainAs(perMonth) {
-//////                        start.linkTo(price.start)
-//////                        top.linkTo(price.bottom)
-//////                    },
-//////                    style = MaterialTheme.typography.bodyMedium,
-//////                    color = colors.onBackgroundMuted
-//////                )
-//////
-//////                /* Price  */
-//////
-//////                /* Pagination */
-//////                Box(
-//////                    modifier = Modifier.constrainAs(pagination) {
-//////                        end.linkTo(parent.end)
-//////                        bottom.linkTo(parent.bottom)
-//////                    }
-//////                ){
-//////                    PaginationBars(
-//////
-//////                    )
-//////                }
-//////
-//////                /* Pagination */
-//////
-//////            }
-////            /* Promotion screen content */
-////
-////        }
-//    }
 
 
 }

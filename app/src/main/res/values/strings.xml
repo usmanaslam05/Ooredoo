@@ -40,6 +40,26 @@
     <string name="idle_promo_home_image_description">Home internet promotion</string>
     <string name="idle_promo_home_arrow_description">Ask obot about home internet plans</string>
 
+    <!-- Home screen -->
+    <string name="home_greeting_morning">GOOD MORNING</string>
+    <string name="home_greeting_afternoon">GOOD AFTERNOON</string>
+    <string name="home_greeting_evening">GOOD EVENING</string>
+    <string name="home_greeting_night">GOOD Night</string>
+    <string name="home_headline_prefix">What can I help you</string>
+    <string name="home_headline_highlight">discover today?</string>
+    <string name="home_browse_by_category">Browse by category</string>
+    <string name="home_mobile_plans_title">Postpaid\nPlans</string>
+    <string name="home_mobile_plans_subtitle">Shahry, prepaid, 5G</string>
+    <string name="home_category_home_internet">Home internet</string>
+    <string name="home_category_prepaid_plans">Prepaid Plans</string>
+    <string name="home_category_business">Business</string>
+    <string name="home_category_all_services">View all services</string>
+    <string name="home_at_the_summit">At the summit</string>
+    <string name="home_find_a_booth">Find a booth</string>
+    <string name="home_booth_subtitle">Booths, stages &amp; talks</string>
+    <string name="home_selfie_title">Selfie with obot</string>
+    <string name="home_selfie_subtitle">Snap, then scan to download</string>
+
     <!-- Header -->
     <string name="header_ooredoo_logo_description">Ooredoo logo</string>
     <string name="header_accessibility_description">Accessibility</string>

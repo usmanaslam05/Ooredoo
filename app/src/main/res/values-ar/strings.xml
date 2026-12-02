@@ -40,6 +40,26 @@
     <string name="idle_promo_home_image_description">عرض الإنترنت المنزلي</string>
     <string name="idle_promo_home_arrow_description">اسأل obot عن باقات الإنترنت المنزلي</string>
 
+    <!-- Home screen -->
+    <string name="home_greeting_morning">صباح الخير</string>
+    <string name="home_greeting_afternoon">مساء الخير</string>
+    <string name="home_greeting_evening">مساء الخير</string>
+    <string name="home_greeting_night">تصبح على خير</string>
+    <string name="home_headline_prefix">كيف يمكنني مساعدتك</string>
+    <string name="home_headline_highlight">على اكتشاف ما يناسبك اليوم؟</string>
+    <string name="home_browse_by_category">تصفح حسب الفئة</string>
+    <string name="home_mobile_plans_title">باقات الدفع\nالآجل</string>
+    <string name="home_mobile_plans_subtitle">شهري، مسبق الدفع، 5G</string>
+    <string name="home_category_home_internet">الإنترنت المنزلي</string>
+    <string name="home_category_prepaid_plans">باقات مسبقة الدفع</string>
+    <string name="home_category_business">الأعمال</string>
+    <string name="home_category_all_services">عرض جميع الخدمات</string>
+    <string name="home_at_the_summit">في القمة</string>
+    <string name="home_find_a_booth">اعثر على جناح</string>
+    <string name="home_booth_subtitle">الأجنحة والمنصات والمحاضرات</string>
+    <string name="home_selfie_title">صورة سيلفي مع obot</string>
+    <string name="home_selfie_subtitle">التقط صورة، ثم امسح الرمز لتنزيلها</string>
+
     <!-- Header -->
     <string name="header_ooredoo_logo_description">شعار أوريدو</string>
     <string name="header_accessibility_description">إمكانية الوصول</string>

@@ -9,13 +9,11 @@ import com.ooredoo_robot_app.ui.components.OoredooFooter
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.ui.components.SummitLayout
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import com.ooredoo_robot_app.ui.components.CategoryTile
 import com.ooredoo_robot_app.ui.components.CategoryTileStyle
@@ -45,9 +43,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
+import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
+import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.ui.components.HomeScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.ObotIcon
 import com.ooredoo_robot_app.ui.components.OoredooHeader
@@ -55,18 +63,37 @@ import com.ooredoo_robot_app.ui.components.RadialGradientDecoration
 import com.ooredoo_robot_app.ui.components.ScreenActionButton
 import com.ooredoo_robot_app.ui.components.SimpleScreenLayout
 import com.ooredoo_robot_app.utils.PreviewDimen
+import com.ooredoo_robot_app.ui.home.data.HomeCategory
+import com.ooredoo_robot_app.ui.home.data.HomeMockData
+import com.ooredoo_robot_app.ui.home.data.HomePromotion
+import com.ooredoo_robot_app.utils.DateTimeManager
+import dagger.hilt.android.lifecycle.HiltViewModel
 
 
 @Composable
 fun HomeScreen(
+    homeScreenViewModel: HomeScreenViewModel = hiltViewModel(),
     onOpenPlans: () -> Unit = {},
     onOpenAllServices: () -> Unit = {},
     onOpenBooths: () -> Unit = {},
     onHomeClick: () -> Unit = {}
 ){
+    val homePromotions by homeScreenViewModel.homePromotions.collectAsStateWithLifecycle()
+    val homeCategories by homeScreenViewModel.homeCategories.collectAsStateWithLifecycle()
+    val promotionsLoader by homeScreenViewModel.promotionsLoader.collectAsStateWithLifecycle()
+    val categoriesLoader by homeScreenViewModel.categoriesLoader.collectAsStateWithLifecycle()
+    val uiState by homeScreenViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        homeScreenViewModel.getAllHomePromotions()
+        homeScreenViewModel.getAllHomeCategories()
+    }
+
+
+
     Box(
         modifier = Modifier.fillMaxSize()
-            .background(HomeBackgroundColor)
+            .background(Paper)
     ){
         // Glow behind everything: 960 x 960 at (420, -340) in Figma, so it bleeds off the top-right
         RadialGradientDecoration(
@@ -90,6 +117,12 @@ fun HomeScreen(
 
             // Fills the space between the header and the footer
             HomeScreenContent(
+                promotionState = uiState.promotionsState,
+                categoryState = uiState.categoriesState,
+                promotions = homePromotions,
+                categories = homeCategories,
+                promotionLoader = promotionsLoader,
+                categoriesLoader = categoriesLoader,
                 onOpenPlans = onOpenPlans,
                 onOpenAllServices = onOpenAllServices,
                 onOpenBooths = onOpenBooths,
@@ -121,14 +154,36 @@ fun HomeScreen(
 private val TileModifier = Modifier.fillMaxWidth().height(170.dp)
 
 @Composable
+private fun HomeCategoryTile(
+    category: HomeCategory.Tile,
+    onClick: () -> Unit
+) {
+    CategoryTile(
+        title = stringResource(category.titleRes),
+        onClick = onClick,
+        modifier = TileModifier,
+        icon = category.icon,
+        style = category.style
+    )
+}
+
+@Composable
 private fun HomeScreenContent(
+    promotionState: BaseUiState,
+    categoryState: BaseUiState,
+    promotions: List<HomePromotion>,
+    categories: List<HomeCategory>,
+    promotionLoader: Boolean,
+    categoriesLoader: Boolean,
     onOpenPlans: () -> Unit,
     onOpenAllServices: () -> Unit,
     onOpenBooths: () -> Unit,
     modifier: Modifier = Modifier
 ){
+    val context = LocalContext.current
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
+//    val homeCategories = HomeMockData.getHomeCategoriesMockData()
 
     ConstraintLayout(
         modifier = modifier
@@ -149,7 +204,7 @@ private fun HomeScreenContent(
 
         // Eyebrow
         Text(
-            text = "GOOD MORNING",
+            text = DateTimeManager.getGreetingTextAccordingToTime(context),
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
             color = colors.primary,
             modifier = Modifier.constrainAs(greeting) {
@@ -161,9 +216,10 @@ private fun HomeScreenContent(
         // Headline: black line + red line
         Text(
             text = buildAnnotatedString {
-                append("What can I help you\n")
+                append(stringResource(R.string.home_headline_prefix))
+                append('\n')
                 withStyle(SpanStyle(color = colors.primary)) {
-                    append("discover today?")
+                    append(stringResource(R.string.home_headline_highlight))
                 }
             },
             style = MaterialTheme.typography.displayMedium,
@@ -195,16 +251,39 @@ private fun HomeScreenContent(
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 top.linkTo(subtitle.bottom, margin = spacing.xl)
+                bottom.linkTo(categoryTitle.top, margin = spacing.xl)
                 width = Dimension.fillToConstraints
-            }
+//                height = Dimension.fillToConstraints
+            }.clip(OoredooShapes.medium),
+            contentAlignment = Alignment.Center
         ){
-            HomeScreenPromotionContent(onViewOfferClick = onOpenPlans)
+            when (promotionState) {
+                is BaseUiState.Error<*> -> {
+                    Text(promotionState.msg)//FIXME with correct error message
+                }
+                is BaseUiState.Loading -> {
+                    if (promotionLoader) {
+                        CircularProgressIndicator(
+                            color = BrandRed
+                        )
+                    }
+                }
+                is BaseUiState.Success<*> -> {
+                    HomeScreenPromotionContent(
+                        onViewOfferClick = onOpenPlans,
+                        promotions = promotions
+                    )
+                }
+                else -> {}
+            }
+
         }
         /* Promotional Content */
 
         /* Browse by category. */
+        
         Text(
-            text = "Browse by category",
+            text = stringResource(R.string.home_browse_by_category),
             style = MaterialTheme.typography.headlineMedium,
             color = colors.onBackground,
             modifier = Modifier.constrainAs(categoryTitle) {
@@ -214,56 +293,66 @@ private fun HomeScreenContent(
         )
 
         // Widths are weights (design widths 309 / 289 / 289), so the row fills the screen width
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        Box(
             modifier = Modifier.constrainAs(categoryGrid) {
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.md)
                 bottom.linkTo(summitCards.top, margin = spacing.md)
                 width = Dimension.fillToConstraints
-            }
+            },
+            contentAlignment = Alignment.Center
         ) {
-            MobilePlans(modifier = Modifier.weight(309f), onClick = onOpenPlans)
+            when (categoryState) {
+                BaseUiState.Loading -> {
+                    if (categoriesLoader) {
+                        CircularProgressIndicator(color = BrandRed)
+                    }
+                }
+                is BaseUiState.Success<*> -> {
+                    val mobilePlans = categories
+                        .filterIsInstance<HomeCategory.MobilePlan>()
+                        .firstOrNull()
+                    val categoryTiles = categories.filterIsInstance<HomeCategory.Tile>()
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.weight(289f)
-            ) {
-                CategoryTile(
-                    title = "Home internet",
-                    onClick = onOpenPlans,
-                    modifier = TileModifier,
-                    icon = Icons.Filled.Home,
-                    style = CategoryTileStyle.Dark
-                )
-                CategoryTile(
-                    title = "Prepaid Plans",
-                    onClick = onOpenPlans,
-                    modifier = TileModifier,
-                    icon = Icons.Filled.Call,
-                    style = CategoryTileStyle.Light
-                )
-            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        if (mobilePlans != null) {
+                            MobilePlans(
+                                title = stringResource(mobilePlans.titleRes),
+                                subtitle = stringResource(mobilePlans.subtitleRes),
+                                modifier = Modifier.weight(309f),
+                                onClick = onOpenPlans
+                            )
+                        }
 
-            Column(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier.weight(289f)
-            ) {
-                CategoryTile(
-                    title = "Business",
-                    onClick = onOpenPlans,
-                    modifier = TileModifier,
-                    icon = Icons.Filled.AccountBox,
-                    style = CategoryTileStyle.Tinted
-                )
-                CategoryTile(
-                    title = "View all services",
-                    onClick = onOpenAllServices,
-                    modifier = TileModifier,
-                    icon = Icons.Filled.Menu,
-                    style = CategoryTileStyle.Light
-                )
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                            modifier = Modifier.weight(289f)
+                        ) {
+                            for (category in categoryTiles.take(2)) {
+                                HomeCategoryTile(category = category, onClick = onOpenPlans)
+                            }
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                            modifier = Modifier.weight(289f)
+                        ) {
+                            for (category in categoryTiles.drop(2)) {
+                                HomeCategoryTile(category = category, onClick = onOpenPlans)
+                            }
+                            CategoryTile(
+                                title = stringResource(R.string.home_category_all_services),
+                                onClick = onOpenAllServices,
+                                modifier = TileModifier,
+                                icon = R.drawable.ic_view_all_service,
+                                style = CategoryTileStyle.Light
+                            )
+                        }
+                    }
+                }
+                is BaseUiState.Error<*> -> Text(categoryState.msg)
+                else -> Unit
             }
         }
 
@@ -271,13 +360,13 @@ private fun HomeScreenContent(
 
         /* At the summit */
         Text(
-            text = "At the summit",
+            text = stringResource(R.string.home_at_the_summit),
             style = MaterialTheme.typography.headlineMedium,
             color = colors.onBackground,
             modifier = Modifier.constrainAs(summitTitle) {
                 start.linkTo(parent.start)
                 // sits right above the cards, which are pinned to the bottom of the content area
-                bottom.linkTo(summitCards.top, margin = spacing.md)
+                bottom.linkTo(summitCards.top, margin = spacing.lg)
             }
         )
 
@@ -293,19 +382,19 @@ private fun HomeScreenContent(
         ) {
             // TODO: replace the placeholder images with the exported Figma previews
             SummitLayout(
-                title = "Find a booth",
+                title = stringResource(R.string.home_find_a_booth),
                 onClick = onOpenBooths,
-                subtitle = "Booths, stages & talks",
+                subtitle = stringResource(R.string.home_booth_subtitle),
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.LocationOn,
-                image = painterResource(R.drawable.promotional_bg)
+                image = painterResource(R.drawable.img_bg_booth)
             )
             SummitLayout(
-                title = "Selfie with obot",
-                subtitle = "Snap, then scan to download",
+                title = stringResource(R.string.home_selfie_title),
+                subtitle = stringResource(R.string.home_selfie_subtitle),
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Face,
-                image = painterResource(R.drawable.mobile_plans_bg)
+                image = painterResource(R.drawable.img_bg_selfie)
             )
         }
         /* At the summit */
@@ -321,7 +410,10 @@ private fun HomeScreenContent(
 @Composable
 fun HomeScreenPreview(){
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        HomeScreen()
+        val homeScreenViewModel: HomeScreenViewModel = hiltViewModel()
+        HomeScreen(
+           homeScreenViewModel = homeScreenViewModel
+        )
     }
 }
 

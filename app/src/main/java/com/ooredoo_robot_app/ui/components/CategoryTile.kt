@@ -25,17 +25,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
+import androidx.compose.ui.res.painterResource
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
-import com.ooredoo_robot_app.core.design_system.theme.CategoryTileColor
-import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
-import com.ooredoo_robot_app.core.design_system.theme.PaperGray
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 
 
@@ -53,43 +52,47 @@ private class TileColors(
     val subtitle: Color
 )
 
-private fun tileColors(style: CategoryTileStyle) = when (style) {
-    CategoryTileStyle.Dark -> TileColors(
-        background = Ink,
-        border = Color.Transparent,
-        chip = Color.White.copy(alpha = 0.12f),
-        icon = Color.White,
-        arrowChip = Color.White.copy(alpha = 0.12f),
-        arrow = Color.White,
-        text = Color.White,
-        subtitle = Color.White.copy(alpha = 0.6f)
-    )
-    CategoryTileStyle.Tinted -> TileColors(
-        background = Color(0xFFFDF0F0),
-        border = BrandRed.copy(alpha = 0.08f),
-        chip = Color.White,
-        icon = BrandRed,
-        arrowChip = Color.White,
-        arrow = BrandRed,
-        text = Ink,
-        subtitle = InkMuted
-    )
-    CategoryTileStyle.Light -> TileColors(
-        background = Color.White,
-        border = LineLight,
-        chip = BrandRedTint.copy(alpha = 0.6f),
-        icon = BrandRed,
-        arrowChip = Paper,
-        arrow = Ink,
-        text = Ink,
-        subtitle = InkMuted
-    )
+@Composable
+private fun tileColors(style: CategoryTileStyle): TileColors {
+    val themeColors = OoredooTheme.colors
+    return when (style) {
+        CategoryTileStyle.Dark -> TileColors(
+            background = if (themeColors.isDark) themeColors.background else themeColors.onBackground,
+            border = Color.Transparent,
+            chip = Color.White.copy(alpha = 0.12f),
+            icon = Color.White,
+            arrowChip = Color.White.copy(alpha = 0.12f),
+            arrow = Color.White,
+            text = Color.White,
+            subtitle = Color.White.copy(alpha = 0.6f)
+        )
+        CategoryTileStyle.Tinted -> TileColors(
+            background = Color(0xFFFDF0F0),
+            border = BrandRed.copy(alpha = 0.08f),
+            chip = Color.White,
+            icon = BrandRed,
+            arrowChip = Color.White,
+            arrow = BrandRed,
+            text = Ink,
+            subtitle = InkMuted
+        )
+        CategoryTileStyle.Light -> TileColors(
+            background = Color.White,
+            border = LineLight,
+            chip = BrandRedTint.copy(alpha = 0.6f),
+            icon = BrandRed,
+            arrowChip = Paper,
+            arrow = Ink,
+            text = Ink,
+            subtitle = InkMuted
+        )
+    }
 }
 
 @Composable
 fun CategoryTile(
     title: String = "Home internet",
-    icon: ImageVector = Icons.Filled.Home,
+    icon: Int = R.drawable.ic_home,
     style: CategoryTileStyle = CategoryTileStyle.Dark,
     showSubtitle: Boolean = false,
     subtitle: String = "",
@@ -103,7 +106,7 @@ fun CategoryTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(CategoryTileColor)
+            .background(c.background)
             .border(1.dp, c.border, shape)
             .clickable(onClick = onClick)
             .padding(spacing.lg),
@@ -123,7 +126,7 @@ fun CategoryTile(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    icon,
+                    painter = painterResource(icon),
                     contentDescription = null,
                     tint = c.icon,
                     modifier = Modifier.size(28.dp)

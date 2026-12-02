@@ -77,7 +77,7 @@ fun SummitLayout(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = spacing.lg),
+                .padding(horizontal = spacing.lg, vertical = OoredooTheme.spacing.lg),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

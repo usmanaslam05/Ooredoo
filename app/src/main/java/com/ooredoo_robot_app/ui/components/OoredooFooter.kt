@@ -55,6 +55,7 @@ fun OoredooFooter(
     speakSubtitle: String = "Ask in English or Arabic",
     typeLabel: String = "Type",
     soundLabel: String = "Sound",
+    showRoundButtons: Boolean = false,
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
     onTypeClick: () -> Unit = {},
@@ -70,7 +71,9 @@ fun OoredooFooter(
         horizontalArrangement = Arrangement.spacedBy(spacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FooterRoundButton(typeLabel, typeIcon, onTypeClick)
+        if(showRoundButtons){
+            FooterRoundButton(typeLabel, typeIcon, onTypeClick)
+        }
 
         // Tap to speak pill
         Box(
@@ -143,7 +146,9 @@ fun OoredooFooter(
             }
         }
 
-        FooterRoundButton(soundLabel, soundIcon, onSoundClick)
+        if(showRoundButtons){
+            FooterRoundButton(soundLabel, soundIcon, onSoundClick)
+        }
     }
 }
 

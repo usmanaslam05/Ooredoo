@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.ui.components.ObotChatScreen
 import com.ooredoo_robot_app.ui.components.OoredooFooter
@@ -126,19 +127,19 @@ private const val TileAspectRatio = 464f / 200f
 private data class ServiceItem(
     val title: String,
     val subtitle: String,
-    val icon: ImageVector
+    val icon: Int
 )
 
 // TODO: replace the placeholder icons with the vectors exported from Figma
 private val personalServices = listOf(
-    ServiceItem("Home internet plans", "From QR 304/month", Icons.Filled.Home),
-    ServiceItem("Devices", "iPhone 17 Pro Max", Icons.Filled.Phone),
-    ServiceItem("Postpaid plans", "From QR 100/month", Icons.Filled.Call),
-    ServiceItem("Prepaid plans", "From QR 15", Icons.Filled.ShoppingCart),
-    ServiceItem("Switch to Ooredoo", "Keep your number", Icons.Filled.Refresh),
-    ServiceItem("Get an eSIM", "Activate instantly", Icons.Filled.Settings),
-    ServiceItem("Add-ons", "Calls, data & social packs", Icons.Filled.Add),
-    ServiceItem("Roaming", "Passes for when you travel", Icons.Filled.Place)
+    ServiceItem("Home internet plans", "From QR 304/month", R.drawable.ic_home),
+    ServiceItem("Devices", "iPhone 17 Pro Max", R.drawable.ic_home),
+    ServiceItem("Postpaid plans", "From QR 100/month", R.drawable.ic_home),
+    ServiceItem("Prepaid plans", "From QR 15", R.drawable.ic_home),
+    ServiceItem("Switch to Ooredoo", "Keep your number", R.drawable.ic_home),
+    ServiceItem("Get an eSIM", "Activate instantly", R.drawable.ic_home),
+    ServiceItem("Add-ons", "Calls, data & social packs", R.drawable.ic_home),
+    ServiceItem("Roaming", "Passes for when you travel", R.drawable.ic_home)
 )
 
 /**
