@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.data.remote.network
 
 import com.google.gson.Gson
 import com.ooredoo_robot_app.data.BuildConfig
+import com.ooredoo_robot_app.data.remote.http.api.OoredooApi
 //import com.ooredoo_robot_app.data.remote.web_socket.repository_impl.AppWebSocketListener
 import dagger.Module
 import dagger.Provides
@@ -13,7 +14,9 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.create
 import java.util.concurrent.TimeUnit
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -47,6 +50,11 @@ object RemoteNetworkClient {
             GsonConverterFactory.create(gson)
         ).client(okHttpClient).build()
     }
+
+    @Provides
+    fun provideOoredooApi(
+        @Named("") retrofit: Retrofit
+    ): OoredooApi = retrofit.create(OoredooApi::class.java)
 
 
     /* For Web Socket */

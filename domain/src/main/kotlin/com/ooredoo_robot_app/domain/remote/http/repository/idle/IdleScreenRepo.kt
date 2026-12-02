@@ -1,0 +1,8 @@
+package com.ooredoo_robot_app.domain.remote.http.repository.idle
+
+import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
+import com.ooredoo_robot_app.domain.utils.Result
+
+interface IdleScreenRepo {
+    suspend fun getIdlePromotions(): Result<List<IdlePromotion>>
+}

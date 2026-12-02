@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.base
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope

@@ -7,7 +7,7 @@ import java.io.IOException
 import com.ooredoo_robot_app.domain.utils.Result
 import okhttp3.WebSocketListener
 
-open class BaseRemote: WebSocketListener() {
+abstract class BaseRemote {
     protected suspend fun <T> getResult(
         call: suspend () -> Response<T>
     ): Result<T> {
