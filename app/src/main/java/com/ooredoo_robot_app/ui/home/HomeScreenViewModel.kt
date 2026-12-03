@@ -1,104 +1,118 @@
 package com.ooredoo_robot_app.ui.home
 
+import android.content.Context
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.base.BaseViewModel
-import com.ooredoo_robot_app.ui.home.data.HomeCategory
-import com.ooredoo_robot_app.ui.home.data.HomeMockData
-import com.ooredoo_robot_app.ui.home.data.HomePromotion
-import kotlinx.coroutines.delay
+import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
+import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
+import com.ooredoo_robot_app.domain.remote.http.usecase.home.GetHomeCategoriesDataUseCase
+import com.ooredoo_robot_app.domain.remote.http.usecase.home.GetHomePromotionsDataUseCase
+import com.ooredoo_robot_app.domain.utils.Result
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import javax.inject.Inject
 
 data class HomeScreenState(
-    val title: String = "Welcome to GoBot",
-    val description: String = "What would you like to explore?",
-    val boothsAction: String = "Explore booths",
-    val scheduleAction: String = "View schedule",
     val promotionsState: BaseUiState = BaseUiState.Idle,
     val categoriesState: BaseUiState = BaseUiState.Idle
 )
 
-class HomeScreenViewModel : BaseViewModel<HomeScreenState>() {
-
+@HiltViewModel
+class HomeScreenViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val getHomePromotionDataUseCase: GetHomePromotionsDataUseCase,
+    private val getHomeCategoriesDataUseCase: GetHomeCategoriesDataUseCase
+) : BaseViewModel<HomeScreenState>() {
     private val _homePromotions = MutableStateFlow<List<HomePromotion>>(emptyList())
-    val homePromotions = _homePromotions
+    val homePromotions = _homePromotions.asStateFlow()
 
     private val _homeCategories = MutableStateFlow<List<HomeCategory>>(emptyList())
-    val homeCategories = _homeCategories
+    val homeCategories = _homeCategories.asStateFlow()
 
-    private val _promotionsLoader = MutableStateFlow<Boolean>(false)
-    val promotionsLoader = _promotionsLoader
+    private val _promotionsLoader = MutableStateFlow(false)
+    val promotionsLoader = _promotionsLoader.asStateFlow()
 
-    private val _categoriesLoader = MutableStateFlow<Boolean>(false)
-    val categoriesLoader = _categoriesLoader
-
+    private val _categoriesLoader = MutableStateFlow(false)
+    val categoriesLoader = _categoriesLoader.asStateFlow()
 
     override fun createInitialState() = HomeScreenState()
 
-    /* Get All Home Promotions */
-    fun getAllHomePromotions(){
+    fun getAllHomePromotions() {
         launch {
             _promotionsLoader.value = true
             setState { copy(promotionsState = BaseUiState.Loading) }
-            delay(4000L)
-            val promotions = HomeMockData.getHomePromotionalContent()
-            _homePromotions.value = promotions
-            if (promotions.isNotEmpty()) {
-                setState {
-                    copy(
-                        promotionsState = BaseUiState.Success(
-                            status = 0,
-                            msg = "Success",
-                            response = promotions
-                        )
-                    )
+            try {
+                when (val result = getHomePromotionDataUseCase(GetHomePromotionsDataUseCase.Params("home"))) {
+                    is Result.Error -> setState {
+                        copy(promotionsState = BaseUiState.Error(0, result.error.msg, result))
+                    }
+                    is Result.Success -> {
+                        _homePromotions.value = result.data
+                        setState {
+                            copy(
+                                promotionsState = BaseUiState.Success(
+                                    1,
+                                    context.getString(R.string.home_load_success),
+                                    result.data
+                                )
+                            )
+                        }
+                    }
                 }
-            } else {
+            } catch (exception: Exception) {
                 setState {
                     copy(
                         promotionsState = BaseUiState.Error(
-                            status = 1,
-                            msg = "Error",
-                            response = promotions
+                            0,
+                            exception.message ?: context.getString(R.string.home_promotions_load_error),
+                            exception
                         )
                     )
                 }
+            } finally {
+                _promotionsLoader.value = false
             }
-            _promotionsLoader.value = false
         }
     }
-    /* Get All Home Promotions */
 
-
-    /* Get All Categories */
-    fun getAllHomeCategories(){
+    fun getAllHomeCategories() {
         launch {
             _categoriesLoader.value = true
             setState { copy(categoriesState = BaseUiState.Loading) }
-            delay(4000L)
-            _homeCategories.value = HomeMockData.getHomeCategoriesMockData()
-            if (_homeCategories.value.isNotEmpty()) {
-                setState {
-                    copy(
-                        categoriesState = BaseUiState.Success(
-                            status = 0,
-                            msg = "Success",
-                            response = _homeCategories.value
-                        )
-                    )
+            try {
+                when (val result = getHomeCategoriesDataUseCase(GetHomeCategoriesDataUseCase.Params("home"))) {
+                    is Result.Error -> setState {
+                        copy(categoriesState = BaseUiState.Error(0, result.error.msg, result))
+                    }
+                    is Result.Success -> {
+                        _homeCategories.value = result.data
+                        setState {
+                            copy(
+                                categoriesState = BaseUiState.Success(
+                                    1,
+                                    context.getString(R.string.home_load_success),
+                                    result.data
+                                )
+                            )
+                        }
+                    }
                 }
-            } else {
+            } catch (exception: Exception) {
                 setState {
                     copy(
                         categoriesState = BaseUiState.Error(
-                            status = 1,
-                            msg = "Error",
-                            response = _homeCategories.value
+                            0,
+                            exception.message ?: context.getString(R.string.home_categories_load_error),
+                            exception
                         )
                     )
                 }
+            } finally {
+                _categoriesLoader.value = false
             }
-            _categoriesLoader.value = false
         }
     }
-    /* Get All Categories */
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
@@ -91,7 +92,7 @@ private fun tileColors(style: CategoryTileStyle): TileColors {
 
 @Composable
 fun CategoryTile(
-    title: String = "Home internet",
+    title: String? = null,
     icon: Int = R.drawable.ic_home,
     style: CategoryTileStyle = CategoryTileStyle.Dark,
     showSubtitle: Boolean = false,
@@ -100,6 +101,7 @@ fun CategoryTile(
     onClick: () -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
+    val displayedTitle = title ?: stringResource(R.string.home_category_home_internet)
     val c = tileColors(style)
     val shape = RoundedCornerShape(OoredooTheme.radius.lg)
 
@@ -152,7 +154,7 @@ fun CategoryTile(
 
         Column {
             Text(
-                text = title,
+                text = displayedTitle,
                 style = MaterialTheme.typography.titleMedium,
                 color = c.text
             )
@@ -174,10 +176,10 @@ fun CategoryTile(
 fun CategoryTilePreview(){
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         CategoryTile(
-            title = "Home internet plans",
+            title = stringResource(R.string.idle_promo_home_title),
             style = CategoryTileStyle.Light,
             showSubtitle = true,
-            subtitle = "From QR 304/month",
+            subtitle = stringResource(R.string.home_category_preview_subtitle),
             modifier = Modifier.size(width = 455.dp, height = 200.dp)
         )
     }

@@ -21,6 +21,8 @@
     <string name="idle_kiosk_id">Kiosk ID #01</string>
     <string name="idle_hero_description">Doha city view</string>
     <string name="idle_video_access_error">Video access could not be saved; it may need to be selected again.</string>
+    <string name="idle_load_success">Success</string>
+    <string name="idle_promotions_load_error">Unable to load idle promotions</string>
     <string name="idle_background_description">Idle screen background</string>
     <string name="idle_promo_image_description">iPhone 18 Pro Max promotion</string>
     <string name="idle_promo_arrow_description">Open iPhone 18 Pro Max offer</string>
@@ -59,6 +61,15 @@
     <string name="home_booth_subtitle">Booths, stages &amp; talks</string>
     <string name="home_selfie_title">Selfie with obot</string>
     <string name="home_selfie_subtitle">Snap, then scan to download</string>
+    <string name="home_mobile_plans_network_mark">5G</string>
+    <string name="home_category_preview_subtitle">From QR 304/month</string>
+    <string name="home_load_success">Success</string>
+    <string name="home_promotions_load_error">Unable to load home promotions</string>
+    <string name="home_categories_load_error">Unable to load home categories</string>
+    <string name="footer_speak_title">Tap to speak</string>
+    <string name="footer_speak_subtitle">Ask in English or Arabic</string>
+    <string name="footer_type_label">Type</string>
+    <string name="footer_sound_label">Sound</string>
 
     <!-- Header -->
     <string name="header_ooredoo_logo_description">Ooredoo logo</string>

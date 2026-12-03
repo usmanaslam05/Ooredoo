@@ -21,6 +21,8 @@
     <string name="idle_kiosk_id">رقم الكشك #01</string>
     <string name="idle_hero_description">إطلالة على مدينة الدوحة</string>
     <string name="idle_video_access_error">تعذر حفظ الوصول إلى الفيديو؛ قد تحتاج إلى اختيار الفيديو مرة أخرى.</string>
+    <string name="idle_load_success">تم بنجاح</string>
+    <string name="idle_promotions_load_error">تعذر تحميل العروض</string>
     <string name="idle_background_description">خلفية شاشة الترحيب</string>
     <string name="idle_promo_image_description">عرض هاتف iPhone 18 Pro Max</string>
     <string name="idle_promo_arrow_description">فتح عرض iPhone 18 Pro Max</string>
@@ -59,6 +61,15 @@
     <string name="home_booth_subtitle">الأجنحة والمنصات والمحاضرات</string>
     <string name="home_selfie_title">صورة سيلفي مع obot</string>
     <string name="home_selfie_subtitle">التقط صورة، ثم امسح الرمز لتنزيلها</string>
+    <string name="home_mobile_plans_network_mark">5G</string>
+    <string name="home_category_preview_subtitle">ابتداءً من 304 ر.ق/شهرياً</string>
+    <string name="home_load_success">تم بنجاح</string>
+    <string name="home_promotions_load_error">تعذر تحميل عروض الصفحة الرئيسية</string>
+    <string name="home_categories_load_error">تعذر تحميل فئات الصفحة الرئيسية</string>
+    <string name="footer_speak_title">اضغط للتحدث</string>
+    <string name="footer_speak_subtitle">اسأل بالعربية أو الإنجليزية</string>
+    <string name="footer_type_label">اكتب</string>
+    <string name="footer_sound_label">الصوت</string>
 
     <!-- Header -->
     <string name="header_ooredoo_logo_description">شعار أوريدو</string>

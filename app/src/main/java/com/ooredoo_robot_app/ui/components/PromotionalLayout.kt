@@ -56,6 +56,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +71,7 @@ import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.PromotionalBgColor
 import com.ooredoo_robot_app.core.design_system.theme.PromotionalBorderColor
 import com.ooredoo_robot_app.utils.PreviewDimen
-import com.ooredoo_robot_app.ui.home.data.HomeMockData
-import com.ooredoo_robot_app.ui.home.data.HomePromotion
+import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
 import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 
 @Composable
@@ -319,7 +319,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
 @Composable
 fun HomeScreenPromotionContent(
     onViewOfferClick: () -> Unit = {},
-    promotions: List<HomePromotion> = HomeMockData.getHomePromotionalContent()
+    promotions: List<HomePromotion> = emptyList()
 ) {
     if (promotions.isEmpty()) return
 
@@ -414,7 +414,7 @@ private fun HomePromotionCard(
 
             // Outlined promotion numeral, cut off by the card edge
             Text(
-                text = "${promotion.numeralRes}",
+                text = promotion.numeral,
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 320.sp,
                     lineHeight = 320.sp,
@@ -448,7 +448,7 @@ private fun HomePromotionCard(
                             .padding(horizontal = spacing.md, vertical = spacing.xxs + 2.dp)
                     ) {
                         Text(
-                            text = "${promotion.badgeRes}",
+                            text = promotion.badge,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White
                         )
@@ -457,7 +457,7 @@ private fun HomePromotionCard(
                     Spacer(Modifier.height(spacing.md))
 
                     Text(
-                        text = "${promotion.titleRes}",
+                        text = promotion.title,
                         style = MaterialTheme.typography.displayMedium,
                         color = Color.White
                     )
@@ -465,7 +465,7 @@ private fun HomePromotionCard(
                     Spacer(Modifier.height(spacing.xs))
 
                     Text(
-                        text = "${promotion.descriptionRes}",
+                        text = promotion.description,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.6f)
                     )
@@ -485,13 +485,13 @@ private fun HomePromotionCard(
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
                             Text(
-                                text = "${promotion.promptRes}",
+                                text = promotion.prompt,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Ink
                             )
                             Icon(
                                 painter = painterResource(R.drawable.ic_right_arrow),
-                                contentDescription = "${promotion.arrowDescriptionRes}",
+                                contentDescription = promotion.arrowDescription,
                                 tint = Color.Unspecified
                             )
                         }
@@ -501,12 +501,12 @@ private fun HomePromotionCard(
                         // Price
                         Column {
                             Text(
-                                text = "${promotion.priceRes}",
+                                text = promotion.price,
                                 style = MaterialTheme.typography.displaySmall,
                                 color = Color.White
                             )
                             Text(
-                                text = "${promotion.pricePeriodRes}",
+                                text = promotion.pricePeriod,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.55f)
                             )
@@ -545,6 +545,20 @@ fun PreviewIdlePromotionalContent() {
 @Composable
 fun PreviewHomePromotionalContent() {
     Ooredoo_Robot_AppTheme(darkTheme = true) {
-        HomeScreenPromotionContent()
+        HomeScreenPromotionContent(
+            promotions = listOf(
+                HomePromotion(
+                    badge = stringResource(R.string.idle_promo_badge),
+                    title = stringResource(R.string.idle_promo_title),
+                    description = stringResource(R.string.idle_promo_description),
+                    prompt = stringResource(R.string.idle_promo_view_offer),
+                    price = stringResource(R.string.idle_promo_price),
+                    pricePeriod = stringResource(R.string.idle_promo_period),
+                    numeral = stringResource(R.string.idle_promo_numeral),
+                    imageDescription = stringResource(R.string.idle_promo_image_description),
+                    arrowDescription = stringResource(R.string.idle_promo_arrow_description)
+                )
+            )
+        )
     }
 }

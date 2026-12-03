@@ -1,0 +1,30 @@
+<resources>
+    <string name="home_mock_iphone_badge">NEW</string>
+    <string name="home_mock_iphone_title">iPhone 18 Pro Max</string>
+    <string name="home_mock_iphone_description">Zero downpayment with any Shahry plan.</string>
+    <string name="home_mock_iphone_price">QAR 249</string>
+    <string name="home_mock_iphone_numeral">18</string>
+    <string name="home_mock_iphone_image_description">iPhone 18 Pro Max promotion</string>
+    <string name="home_mock_iphone_arrow_description">Open iPhone 18 Pro Max offer</string>
+    <string name="home_mock_shahry_badge">POPULAR</string>
+    <string name="home_mock_shahry_title">Shahry+ Super</string>
+    <string name="home_mock_shahry_description">Explore the Shahry+ Super mobile plan.</string>
+    <string name="home_mock_shahry_price">QR 160</string>
+    <string name="home_mock_shahry_numeral">160</string>
+    <string name="home_mock_shahry_image_description">Shahry+ Super plan promotion</string>
+    <string name="home_mock_shahry_arrow_description">Ask obot about Shahry+ Super</string>
+    <string name="home_mock_home_badge">HOME INTERNET</string>
+    <string name="home_mock_home_title">Home internet plans</string>
+    <string name="home_mock_home_description">Explore home internet plans starting from QR 304 per month.</string>
+    <string name="home_mock_home_price">From QR 304</string>
+    <string name="home_mock_home_numeral">304</string>
+    <string name="home_mock_home_image_description">Home internet promotion</string>
+    <string name="home_mock_home_arrow_description">Ask obot about home internet plans</string>
+    <string name="home_mock_promo_view_offer">View offer</string>
+    <string name="home_mock_promo_period">/month</string>
+    <string name="home_mock_mobile_plans_title">Postpaid\nPlans</string>
+    <string name="home_mock_mobile_plans_subtitle">Shahry, prepaid, 5G</string>
+    <string name="home_mock_category_home_internet">Home internet</string>
+    <string name="home_mock_category_prepaid">Prepaid Plans</string>
+    <string name="home_mock_category_business">Business</string>
+</resources>

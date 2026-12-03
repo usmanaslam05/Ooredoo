@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,13 +26,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.R
-import com.ooredoo_robot_app.core.design_system.theme.BrandRedBright
+import com.ooredoo_robot_app.core.design_system.theme.BrandRedLight
+import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Night
@@ -51,10 +54,10 @@ private val SoftShadow = Color.Black.copy(alpha = 0.12f)
 @Composable
 fun OoredooFooter(
     modifier: Modifier = Modifier,
-    speakTitle: String = "Tap to speak",
-    speakSubtitle: String = "Ask in English or Arabic",
-    typeLabel: String = "Type",
-    soundLabel: String = "Sound",
+    speakTitle: String? = null,
+    speakSubtitle: String? = null,
+    typeLabel: String? = null,
+    soundLabel: String? = null,
     showRoundButtons: Boolean = false,
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
@@ -63,6 +66,11 @@ fun OoredooFooter(
     onSoundClick: () -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val displayedSpeakTitle = speakTitle ?: stringResource(R.string.footer_speak_title)
+    val displayedSpeakSubtitle = speakSubtitle ?: stringResource(R.string.footer_speak_subtitle)
+    val displayedTypeLabel = typeLabel ?: stringResource(R.string.footer_type_label)
+    val displayedSoundLabel = soundLabel ?: stringResource(R.string.footer_sound_label)
 
     Row(
         modifier = modifier
@@ -72,7 +80,7 @@ fun OoredooFooter(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if(showRoundButtons){
-            FooterRoundButton(typeLabel, typeIcon, onTypeClick)
+            FooterRoundButton(displayedTypeLabel, typeIcon, onTypeClick)
         }
 
         // Tap to speak pill
@@ -84,70 +92,115 @@ fun OoredooFooter(
                 .clip(CircleShape)
                 .background(Night)
                 .clickable(onClick = onSpeakClick)
-        ) {
-            // Sound-wave art on the right, faded into the pill colour on the left
-            Image(
-                painter = painterResource(R.drawable.promotional_bg),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alpha = 0.7f,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(320.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0.0f to Night,
-                            0.45f to Night.copy(alpha = 0.9f),
-                            1.0f to Color.Transparent
-                        )
-                    )
-            )
+        )
+        {
+            // Sound-wave art stays at logical end; the fade keeps logical start readable.
+            ConstraintLayout(modifier = Modifier.fillMaxSize()) {
+                val (soundWave, gradient, content) = createRefs()
 
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.lg)
-            ) {
-                // Red mic circle
+                Image(
+                    painter = painterResource(R.drawable.promotional_bg),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.7f,
+                    modifier = Modifier.constrainAs(soundWave) {
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                        end.linkTo(parent.end)
+                        width = Dimension.value(320.dp)
+                        height = Dimension.fillToConstraints
+                    }
+                )
+
                 Box(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .aspectSquare()
-                        .clip(CircleShape)
-                        .background(BrandRedBright),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mic),
-                        contentDescription = null,
-                        tint = Color.White
-                    )
-                }
+                        .constrainAs(gradient) {
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                            width = Dimension.fillToConstraints
+                            height = Dimension.fillToConstraints
+                        }
+                        .background(
+                            Brush.horizontalGradient(
+                                *if (isRtl) {
+                                    arrayOf(
+                                        0.0f to Color.Transparent,
+                                        0.55f to Night.copy(alpha = 0.9f),
+                                        1.0f to Night
+                                    )
+                                } else {
+                                    arrayOf(
+                                        0.0f to Night,
+                                        0.45f to Night.copy(alpha = 0.9f),
+                                        1.0f to Color.Transparent
+                                    )
+                                }
+                            )
+                        )
+                )
 
-                Column {
-                    Text(
-                        text = speakTitle,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Color.White
-                    )
-                    Text(
-                        text = speakSubtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.6f)
-                    )
+                Row(
+                    modifier = Modifier
+                        .constrainAs(content) {
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                            width = Dimension.fillToConstraints
+                            height = Dimension.fillToConstraints
+                        }
+                        .padding(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.lg)
+                ) {
+                    // Red mic circle
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectSquare()
+                            .clip(CircleShape)
+                            .background(BrandRedLight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.background_glow),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            alpha = 1.0f,
+                            colorFilter = ColorFilter.tint(
+                                Color.White
+                            )
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_mic),
+                            contentDescription = null,
+                            tint = BrandWhite
+                        )
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.sm)
+                    ) {
+                        Text(
+                            text = displayedSpeakTitle,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = Color.White
+                        )
+                        Text(
+                            text = displayedSpeakSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.6f)
+                        )
+                    }
                 }
             }
         }
 
         if(showRoundButtons){
-            FooterRoundButton(soundLabel, soundIcon, onSoundClick)
+            FooterRoundButton(displayedSoundLabel, soundIcon, onSoundClick)
         }
     }
 }

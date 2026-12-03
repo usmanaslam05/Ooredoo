@@ -19,6 +19,8 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
 
+
+const val OoredooApiName = "OoredooApi"
 @Module
 @InstallIn(SingletonComponent::class)
 object RemoteNetworkClient {
@@ -42,6 +44,7 @@ object RemoteNetworkClient {
 
     @Provides
     @Singleton
+    @Named(OoredooApiName)
     fun createApiClient(
         gson: Gson,
         okHttpClient: OkHttpClient
@@ -53,7 +56,7 @@ object RemoteNetworkClient {
 
     @Provides
     fun provideOoredooApi(
-        @Named("") retrofit: Retrofit
+        @Named(OoredooApiName) retrofit: Retrofit
     ): OoredooApi = retrofit.create(OoredooApi::class.java)
 
 

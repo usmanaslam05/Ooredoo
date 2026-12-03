@@ -63,9 +63,8 @@ import com.ooredoo_robot_app.ui.components.RadialGradientDecoration
 import com.ooredoo_robot_app.ui.components.ScreenActionButton
 import com.ooredoo_robot_app.ui.components.SimpleScreenLayout
 import com.ooredoo_robot_app.utils.PreviewDimen
-import com.ooredoo_robot_app.ui.home.data.HomeCategory
-import com.ooredoo_robot_app.ui.home.data.HomeMockData
-import com.ooredoo_robot_app.ui.home.data.HomePromotion
+import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
+import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
 import com.ooredoo_robot_app.utils.DateTimeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 
@@ -89,8 +88,31 @@ fun HomeScreen(
         homeScreenViewModel.getAllHomeCategories()
     }
 
+    HomeScreenLayout(
+        uiState = uiState,
+        promotions = homePromotions,
+        categories = homeCategories,
+        promotionsLoader = promotionsLoader,
+        categoriesLoader = categoriesLoader,
+        onOpenPlans = onOpenPlans,
+        onOpenAllServices = onOpenAllServices,
+        onOpenBooths = onOpenBooths,
+        onHomeClick = onHomeClick
+    )
+}
 
-
+@Composable
+private fun HomeScreenLayout(
+    uiState: HomeScreenState,
+    promotions: List<HomePromotion>,
+    categories: List<HomeCategory>,
+    promotionsLoader: Boolean,
+    categoriesLoader: Boolean,
+    onOpenPlans: () -> Unit,
+    onOpenAllServices: () -> Unit,
+    onOpenBooths: () -> Unit,
+    onHomeClick: () -> Unit
+) {
     Box(
         modifier = Modifier.fillMaxSize()
             .background(Paper)
@@ -119,8 +141,8 @@ fun HomeScreen(
             HomeScreenContent(
                 promotionState = uiState.promotionsState,
                 categoryState = uiState.categoriesState,
-                promotions = homePromotions,
-                categories = homeCategories,
+                promotions = promotions,
+                categories = categories,
                 promotionLoader = promotionsLoader,
                 categoriesLoader = categoriesLoader,
                 onOpenPlans = onOpenPlans,
@@ -159,11 +181,20 @@ private fun HomeCategoryTile(
     onClick: () -> Unit
 ) {
     CategoryTile(
-        title = stringResource(category.titleRes),
+        title = category.title,
         onClick = onClick,
         modifier = TileModifier,
-        icon = category.icon,
-        style = category.style
+        icon = when (category.iconKey) {
+            "home" -> R.drawable.ic_home
+            "plan" -> R.drawable.ic_plan
+            "business" -> R.drawable.ic_bag
+            else -> error("Unsupported home category icon: ${category.iconKey}")
+        },
+        style = when (category.style) {
+            HomeCategory.Style.Dark -> CategoryTileStyle.Dark
+            HomeCategory.Style.Tinted -> CategoryTileStyle.Tinted
+            HomeCategory.Style.Light -> CategoryTileStyle.Light
+        }
     )
 }
 
@@ -183,8 +214,6 @@ private fun HomeScreenContent(
     val context = LocalContext.current
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
-//    val homeCategories = HomeMockData.getHomeCategoriesMockData()
-
     ConstraintLayout(
         modifier = modifier
             .padding(horizontal = spacing.screenHorizontal)
@@ -251,7 +280,7 @@ private fun HomeScreenContent(
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 top.linkTo(subtitle.bottom, margin = spacing.xl)
-                bottom.linkTo(categoryTitle.top, margin = spacing.xl)
+                bottom.linkTo(if(categoriesLoader) categoryGrid.top else categoryTitle.top, margin = spacing.xl)
                 width = Dimension.fillToConstraints
 //                height = Dimension.fillToConstraints
             }.clip(OoredooShapes.medium),
@@ -281,45 +310,54 @@ private fun HomeScreenContent(
         /* Promotional Content */
 
         /* Browse by category. */
-        
-        Text(
-            text = stringResource(R.string.home_browse_by_category),
-            style = MaterialTheme.typography.headlineMedium,
-            color = colors.onBackground,
-            modifier = Modifier.constrainAs(categoryTitle) {
-                start.linkTo(parent.start)
-                bottom.linkTo(categoryGrid.top, margin = spacing.xl)
-            }
-        )
-
-        // Widths are weights (design widths 309 / 289 / 289), so the row fills the screen width
-        Box(
-            modifier = Modifier.constrainAs(categoryGrid) {
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.md)
-                bottom.linkTo(summitCards.top, margin = spacing.md)
-                width = Dimension.fillToConstraints
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            when (categoryState) {
-                BaseUiState.Loading -> {
-                    if (categoriesLoader) {
+        when (categoryState) {
+            BaseUiState.Loading -> {
+                if (categoriesLoader) {
+                    Box(
+                        modifier = Modifier.constrainAs(categoryGrid) {
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                            top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.md)
+                            bottom.linkTo(summitCards.top, margin = spacing.md)
+                            width = Dimension.fillToConstraints
+                        },
+                        contentAlignment = Alignment.Center
+                    ){
                         CircularProgressIndicator(color = BrandRed)
                     }
                 }
-                is BaseUiState.Success<*> -> {
-                    val mobilePlans = categories
-                        .filterIsInstance<HomeCategory.MobilePlan>()
-                        .firstOrNull()
-                    val categoryTiles = categories.filterIsInstance<HomeCategory.Tile>()
+            }
+            is BaseUiState.Success<*> -> {
+                Text(
+                    text = stringResource(R.string.home_browse_by_category),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.onBackground,
+                    modifier = Modifier.constrainAs(categoryTitle) {
+                        start.linkTo(parent.start)
+                        bottom.linkTo(categoryGrid.top, margin = spacing.xl)
+                    }
+                )
 
+                val mobilePlans = categories
+                    .filterIsInstance<HomeCategory.MobilePlan>()
+                    .firstOrNull()
+                val categoryTiles = categories.filterIsInstance<HomeCategory.Tile>()
+
+                Box(
+                    modifier = Modifier.constrainAs(categoryGrid) {
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.md)
+                        bottom.linkTo(summitCards.top, margin = spacing.md)
+                        width = Dimension.fillToConstraints
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         if (mobilePlans != null) {
                             MobilePlans(
-                                title = stringResource(mobilePlans.titleRes),
-                                subtitle = stringResource(mobilePlans.subtitleRes),
+                                title = mobilePlans.title,
+                                subtitle = mobilePlans.subtitle,
                                 modifier = Modifier.weight(309f),
                                 onClick = onOpenPlans
                             )
@@ -351,10 +389,84 @@ private fun HomeScreenContent(
                         }
                     }
                 }
-                is BaseUiState.Error<*> -> Text(categoryState.msg)
-                else -> Unit
             }
+            is BaseUiState.Error<*> -> Text(categoryState.msg)
+            else -> Unit
         }
+//        Text(
+//            text = stringResource(R.string.home_browse_by_category),
+//            style = MaterialTheme.typography.headlineMedium,
+//            color = colors.onBackground,
+//            modifier = Modifier.constrainAs(categoryTitle) {
+//                start.linkTo(parent.start)
+//                bottom.linkTo(categoryGrid.top, margin = spacing.xl)
+//            }
+//        )
+
+//        // Widths are weights (design widths 309 / 289 / 289), so the row fills the screen width
+//        Box(
+//            modifier = Modifier.constrainAs(categoryGrid) {
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                top.linkTo(promotionHomeScreenConstraint.bottom, margin = spacing.md)
+//                bottom.linkTo(summitCards.top, margin = spacing.md)
+//                width = Dimension.fillToConstraints
+//            },
+//            contentAlignment = Alignment.Center
+//        )
+//        {
+//            when (categoryState) {
+//                BaseUiState.Loading -> {
+//                    if (categoriesLoader) {
+//                        CircularProgressIndicator(color = BrandRed)
+//                    }
+//                }
+//                is BaseUiState.Success<*> -> {
+//                    val mobilePlans = categories
+//                        .filterIsInstance<HomeCategory.MobilePlan>()
+//                        .firstOrNull()
+//                    val categoryTiles = categories.filterIsInstance<HomeCategory.Tile>()
+//
+//                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+//                        if (mobilePlans != null) {
+//                            MobilePlans(
+//                                title = stringResource(mobilePlans.titleRes),
+//                                subtitle = stringResource(mobilePlans.subtitleRes),
+//                                modifier = Modifier.weight(309f),
+//                                onClick = onOpenPlans
+//                            )
+//                        }
+//
+//                        Column(
+//                            verticalArrangement = Arrangement.spacedBy(20.dp),
+//                            modifier = Modifier.weight(289f)
+//                        ) {
+//                            for (category in categoryTiles.take(2)) {
+//                                HomeCategoryTile(category = category, onClick = onOpenPlans)
+//                            }
+//                        }
+//
+//                        Column(
+//                            verticalArrangement = Arrangement.spacedBy(20.dp),
+//                            modifier = Modifier.weight(289f)
+//                        ) {
+//                            for (category in categoryTiles.drop(2)) {
+//                                HomeCategoryTile(category = category, onClick = onOpenPlans)
+//                            }
+//                            CategoryTile(
+//                                title = stringResource(R.string.home_category_all_services),
+//                                onClick = onOpenAllServices,
+//                                modifier = TileModifier,
+//                                icon = R.drawable.ic_view_all_service,
+//                                style = CategoryTileStyle.Light
+//                            )
+//                        }
+//                    }
+//                }
+//                is BaseUiState.Error<*> -> Text(categoryState.msg)
+//                else -> Unit
+//            }
+//        }
 
         /* Browse by category. */
 
@@ -402,59 +514,118 @@ private fun HomeScreenContent(
 }
 
 
-@Preview(
-    showSystemUi = true,
-    name = PreviewDimen.name,
-    device = PreviewDimen.device
-)
+private enum class HomePreviewLoadState {
+    Success,
+    Loading,
+    Error
+}
+
 @Composable
-fun HomeScreenPreview(){
+private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        val homeScreenViewModel: HomeScreenViewModel = hiltViewModel()
-        HomeScreen(
-           homeScreenViewModel = homeScreenViewModel
+        val promotions = listOf(
+            HomePromotion(
+                badge = stringResource(R.string.idle_promo_badge),
+                title = stringResource(R.string.idle_promo_title),
+                description = stringResource(R.string.idle_promo_description),
+                prompt = stringResource(R.string.idle_promo_view_offer),
+                price = stringResource(R.string.idle_promo_price),
+                pricePeriod = stringResource(R.string.idle_promo_period),
+                numeral = stringResource(R.string.idle_promo_numeral),
+                imageDescription = stringResource(R.string.idle_promo_image_description),
+                arrowDescription = stringResource(R.string.idle_promo_arrow_description)
+            )
+        )
+        val categories = listOf(
+            HomeCategory.MobilePlan(
+                title = stringResource(R.string.home_mobile_plans_title),
+                subtitle = stringResource(R.string.home_mobile_plans_subtitle)
+            ),
+            HomeCategory.Tile(
+                id = "home_internet",
+                title = stringResource(R.string.home_category_home_internet),
+                iconKey = "home",
+                style = HomeCategory.Style.Dark
+            ),
+            HomeCategory.Tile(
+                id = "prepaid_plans",
+                title = stringResource(R.string.home_category_prepaid_plans),
+                iconKey = "plan",
+                style = HomeCategory.Style.Light
+            ),
+            HomeCategory.Tile(
+                id = "business",
+                title = stringResource(R.string.home_category_business),
+                iconKey = "business",
+                style = HomeCategory.Style.Tinted
+            )
+        )
+        val promotionsState = when (loadState) {
+            HomePreviewLoadState.Success ->
+                BaseUiState.Success(1, stringResource(R.string.home_load_success), promotions)
+            HomePreviewLoadState.Loading -> BaseUiState.Loading
+            HomePreviewLoadState.Error ->
+                BaseUiState.Error(
+                    0,
+                    stringResource(R.string.home_promotions_load_error),
+                    Unit
+                )
+        }
+        val categoriesState = when (loadState) {
+            HomePreviewLoadState.Success ->
+                BaseUiState.Success(1, stringResource(R.string.home_load_success), categories)
+            HomePreviewLoadState.Loading -> BaseUiState.Loading
+            HomePreviewLoadState.Error ->
+                BaseUiState.Error(
+                    0,
+                    stringResource(R.string.home_categories_load_error),
+                    Unit
+                )
+        }
+
+        HomeScreenLayout(
+            uiState = HomeScreenState(
+                promotionsState = promotionsState,
+                categoriesState = categoriesState
+            ),
+            promotions = promotions,
+            categories = categories,
+            promotionsLoader = loadState == HomePreviewLoadState.Loading,
+            categoriesLoader = loadState == HomePreviewLoadState.Loading,
+            onOpenPlans = {},
+            onOpenAllServices = {},
+            onOpenBooths = {},
+            onHomeClick = {}
         )
     }
 }
 
+@Preview(
+    showSystemUi = true,
+    name = "Home - Success",
+    device = PreviewDimen.device
+)
+@Composable
+fun HomeScreenSuccessPreview() {
+    HomeScreenPreviewContent(HomePreviewLoadState.Success)
+}
 
+@Preview(
+    showSystemUi = true,
+    name = "Home - Loading",
+    device = PreviewDimen.device
+)
+@Composable
+fun HomeScreenLoadingPreview() {
+    HomeScreenPreviewContent(HomePreviewLoadState.Loading)
+}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-//@Composable
-//fun HomeScreen(
-//    onBack: () -> Unit,
-//    onOpenBooths: () -> Unit,
-//    onOpenSchedule: () -> Unit,
-//    screenViewModel: HomeScreenViewModel = viewModel()
-//) {
-//    val uiState by screenViewModel.uiState.collectAsState()
-//
-//    SimpleScreenLayout(
-//        title = uiState.title,
-//        description = uiState.description,
-//        onBack = onBack
-//    ) {
-//        ScreenActionButton(
-//            text = uiState.boothsAction,
-//            onClick = onOpenBooths
-//        )
-//        ScreenActionButton(
-//            text = uiState.scheduleAction,
-//            onClick = onOpenSchedule
-//        )
-//    }
-//}
+@Preview(
+    showSystemUi = true,
+    name = "Home - Error",
+    device = PreviewDimen.device
+)
+@Composable
+fun HomeScreenErrorPreview() {
+    HomeScreenPreviewContent(HomePreviewLoadState.Error)
+}

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,12 +41,14 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 /** Tall "Mobile plans" tile (309 x 360 in Figma). */
 @Composable
 fun MobilePlans(
-    title: String = "Postpaid\nPlans",
-    subtitle: String = "Shahry, prepaid, 5G",
+    title: String? = null,
+    subtitle: String? = null,
     modifier: Modifier = Modifier.width(309.dp),
     onClick: () -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
+    val displayedTitle = title ?: stringResource(R.string.home_mobile_plans_title)
+    val displayedSubtitle = subtitle ?: stringResource(R.string.home_mobile_plans_subtitle)
 
     Box(
         modifier = modifier
@@ -78,7 +81,7 @@ fun MobilePlans(
 
             // Big faded "5G" watermark
             Text(
-                text = "5G",
+                text = stringResource(R.string.home_mobile_plans_network_mark),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 150.sp,
                     lineHeight = 150.sp
@@ -121,7 +124,7 @@ fun MobilePlans(
 
             // Title
             Text(
-                text = title,
+                text = displayedTitle,
                 style = MaterialTheme.typography.headlineLarge,
                 color = Color.White,
                 modifier = Modifier.constrainAs(titleText) {
@@ -134,7 +137,7 @@ fun MobilePlans(
 
             // Subtitle
             Text(
-                text = subtitle,
+                text = displayedSubtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.8f),
                 modifier = Modifier.constrainAs(subtitleText) {

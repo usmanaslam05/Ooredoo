@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 // Brand
 val BrandRed = Color(0xFFED1C24)           // brand red, logo, primary actions
 val BrandRedBright = Color(0xFFFF2B2B)     // (sampled) accent text on dark, e.g. "obot."
+val BrandRedLight = Color(0xFFE04242)     // (sampled) accent text on dark, e.g. "obot."
 val BrandRedTint = Color(0xFFFDE8E9)       // (est.) soft red surface, e.g. End conversation pill
 
 // Neutrals
@@ -57,6 +58,7 @@ val PromotionalBorderColor = Color(0x1AFFFFFF)
 val HomeBackgroundColor = Color(0xFF6F4F3)
 val CategoryTileColor = Color(0xFFFFFFFF)
 val labelColor = Color(0xFF6F6664)
+val BrandWhite = Color(0xFFFFFFFF)
 
 /*
  * Legacy names used by OoredooHeader.kt. NOTE: these four values were overwritten while the

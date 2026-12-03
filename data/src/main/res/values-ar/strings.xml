@@ -1,0 +1,30 @@
+<resources>
+    <string name="home_mock_iphone_badge">جديد</string>
+    <string name="home_mock_iphone_title">iPhone 18 Pro Max</string>
+    <string name="home_mock_iphone_description">دفعة مقدمة صفرية مع أي باقة شهري.</string>
+    <string name="home_mock_iphone_price">249 ريالاً قطرياً</string>
+    <string name="home_mock_iphone_numeral">18</string>
+    <string name="home_mock_iphone_image_description">عرض هاتف iPhone 18 Pro Max</string>
+    <string name="home_mock_iphone_arrow_description">فتح عرض iPhone 18 Pro Max</string>
+    <string name="home_mock_shahry_badge">الأكثر رواجاً</string>
+    <string name="home_mock_shahry_title">شهري+ سوبر</string>
+    <string name="home_mock_shahry_description">اكتشف باقة شهري+ سوبر للهاتف المحمول.</string>
+    <string name="home_mock_shahry_price">160 ر.ق</string>
+    <string name="home_mock_shahry_numeral">160</string>
+    <string name="home_mock_shahry_image_description">عرض باقة شهري+ سوبر</string>
+    <string name="home_mock_shahry_arrow_description">اسأل obot عن شهري+ سوبر</string>
+    <string name="home_mock_home_badge">إنترنت منزلي</string>
+    <string name="home_mock_home_title">باقات الإنترنت المنزلي</string>
+    <string name="home_mock_home_description">اكتشف باقات الإنترنت المنزلي ابتداءً من 304 ريال قطري شهرياً.</string>
+    <string name="home_mock_home_price">ابتداءً من 304 ر.ق</string>
+    <string name="home_mock_home_numeral">304</string>
+    <string name="home_mock_home_image_description">عرض الإنترنت المنزلي</string>
+    <string name="home_mock_home_arrow_description">اسأل obot عن باقات الإنترنت المنزلي</string>
+    <string name="home_mock_promo_view_offer">عرض العرض</string>
+    <string name="home_mock_promo_period">/شهرياً</string>
+    <string name="home_mock_mobile_plans_title">باقات الدفع\nالآجل</string>
+    <string name="home_mock_mobile_plans_subtitle">شهري، مسبق الدفع، 5G</string>
+    <string name="home_mock_category_home_internet">الإنترنت المنزلي</string>
+    <string name="home_mock_category_prepaid">باقات مسبقة الدفع</string>
+    <string name="home_mock_category_business">الأعمال</string>
+</resources>

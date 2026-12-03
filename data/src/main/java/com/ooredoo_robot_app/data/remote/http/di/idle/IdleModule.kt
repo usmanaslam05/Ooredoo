@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.data.remote.http.di.idle
 
+import com.ooredoo_robot_app.data.remote.http.api.OoredooApi
 import com.ooredoo_robot_app.data.remote.http.repository_impl.VoiceCommandRepositoryImpl
 import com.ooredoo_robot_app.data.remote.http.repository_impl.idle.IdleScreenRepositoryImpl
 import com.ooredoo_robot_app.domain.remote.http.repository.VoiceCommandRepository
@@ -21,5 +22,9 @@ object IdleModule {
         GetIdlePromotionsDataUseCase(repository)
 
     @Provides
-    fun provideIdleScreenRepo(): IdleScreenRepo = IdleScreenRepositoryImpl()
+    fun provideIdleScreenRepo(
+        ooredooApi: OoredooApi
+    ): IdleScreenRepo = IdleScreenRepositoryImpl(
+        idleApi = ooredooApi
+    )
 }

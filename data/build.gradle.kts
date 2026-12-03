@@ -27,13 +27,13 @@ android {
         create("dev") { // For Development Environment
             dimension = "environment"
             //For Build Config Base Url
-            buildConfigField("String", "OOREDOO_DEV_URL", "\"Some URL\"")
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"http://192.168.1.1:5050\"")//FIXME with correct URL
             buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://10.121.32.60:8080\"")
         }
         create("uat") { // For Client Environment
             dimension = "environment"
             //For Build Config Base Url
-            buildConfigField("String", "OOREDOO_UAT_URL", "\"Some URL\"")
+            buildConfigField("String", "OOREDOO_UAT_URL", "\"http://192.168.1.1:5050\"")//FIXME with correct URL
             buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"Some URL\"")
         }
     }

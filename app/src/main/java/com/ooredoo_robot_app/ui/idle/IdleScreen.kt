@@ -80,6 +80,21 @@ fun IdleScreen(
         screenViewModel.fetchPromotionData()
     }
 
+    IdleScreenLayout(
+        state = uiState,
+        promotions = promotions,
+        onStart = onStart
+    )
+}
+
+@Composable
+private fun IdleScreenLayout(
+    state: BaseUiState,
+    promotions: List<IdlePromotion>,
+    onStart: () -> Unit
+) {
+    val context = LocalContext.current
+
     Ooredoo_Robot_AppTheme(darkTheme = true) {
         Column(
             modifier = Modifier
@@ -92,7 +107,7 @@ fun IdleScreen(
             OoredooHeader(context)
             IdleScreenContent(
                 context = context,
-                state = uiState,
+                state = state,
                 promotions = promotions,
                 onStart = onStart
             )
@@ -119,32 +134,36 @@ private fun IdleScreenContent(
         )
     }
 
-    val videoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-                preferences.edit()
-                    .putString(SELECTED_VIDEO_URI_KEY, uri.toString())
-                    .apply()
-            } catch (exception: SecurityException) {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.idle_video_access_error),
-                    Toast.LENGTH_LONG
-                ).show()
+    val videoPickerLauncher = if (isPreview) {
+        null
+    } else {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+        ) { uri: Uri? ->
+            if (uri != null) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                    preferences.edit()
+                        .putString(SELECTED_VIDEO_URI_KEY, uri.toString())
+                        .apply()
+                } catch (exception: SecurityException) {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.idle_video_access_error),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                selectedVideoUri = uri
             }
-            selectedVideoUri = uri
         }
     }
 
     LaunchedEffect(selectedVideoUri) {
         if (selectedVideoUri == null && !isPreview) {
-            videoPickerLauncher.launch(arrayOf("video/mp4"))
+            videoPickerLauncher?.launch(arrayOf("video/mp4"))
         }
     }
 
@@ -508,11 +527,73 @@ private fun AccessibilityBadge() {
     }
 }
 
-@Preview(showSystemUi = true,
-    name = "21.5 Inch Tablet (1080x1920 mdpi)",
+private enum class IdlePreviewLoadState {
+    Success,
+    Loading,
+    Error
+}
+
+@Composable
+private fun IdleScreenPreviewContent(loadState: IdlePreviewLoadState) {
+    val promotions = listOf(
+        IdlePromotion(
+            badge = stringResource(R.string.idle_promo_badge),
+            title = stringResource(R.string.idle_promo_title),
+            description = stringResource(R.string.idle_promo_description),
+            prompt = stringResource(R.string.idle_promo_ask),
+            price = stringResource(R.string.idle_promo_price),
+            pricePeriod = stringResource(R.string.idle_promo_period),
+            numeral = stringResource(R.string.idle_promo_numeral),
+            imageRes = 0,
+            imageDescription = stringResource(R.string.idle_promo_image_description),
+            arrowDescription = stringResource(R.string.idle_promo_arrow_description)
+        )
+    )
+    val state = when (loadState) {
+        IdlePreviewLoadState.Success ->
+            BaseUiState.Success(1, stringResource(R.string.idle_load_success), promotions)
+        IdlePreviewLoadState.Loading -> BaseUiState.Loading
+        IdlePreviewLoadState.Error ->
+            BaseUiState.Error(
+                0,
+                stringResource(R.string.idle_promotions_load_error),
+                Unit
+            )
+    }
+
+    IdleScreenLayout(
+        state = state,
+        promotions = promotions,
+        onStart = {}
+    )
+}
+
+@Preview(
+    showSystemUi = true,
+    name = "Idle - Success",
     device = "spec:width=1080px,height=1920px,dpi=160"
 )
 @Composable
-fun IdleScreenPreview(){
-    IdleScreen()
+fun IdleScreenSuccessPreview() {
+    IdleScreenPreviewContent(IdlePreviewLoadState.Success)
+}
+
+@Preview(
+    showSystemUi = true,
+    name = "Idle - Loading",
+    device = "spec:width=1080px,height=1920px,dpi=160"
+)
+@Composable
+fun IdleScreenLoadingPreview() {
+    IdleScreenPreviewContent(IdlePreviewLoadState.Loading)
+}
+
+@Preview(
+    showSystemUi = true,
+    name = "Idle - Error",
+    device = "spec:width=1080px,height=1920px,dpi=160"
+)
+@Composable
+fun IdleScreenErrorPreview() {
+    IdleScreenPreviewContent(IdlePreviewLoadState.Error)
 }
