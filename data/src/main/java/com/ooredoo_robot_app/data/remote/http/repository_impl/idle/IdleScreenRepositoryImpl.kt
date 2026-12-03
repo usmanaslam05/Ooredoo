@@ -14,7 +14,7 @@ class IdleScreenRepositoryImpl(
     private val idleApi: OoredooApi
 ) : BaseRemote(),IdleScreenRepo {
     override suspend fun getIdlePromotions(): Result<List<IdlePromotion>> {
-        delay(4000L)
+        delay(1000L)
         val promotions = IdleMockData.getPromotionMockData().map { it.toDomain() }
         return Result.Success(promotions)
 

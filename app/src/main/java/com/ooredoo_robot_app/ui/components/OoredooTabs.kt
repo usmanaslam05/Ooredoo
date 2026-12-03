@@ -17,17 +17,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
@@ -40,10 +38,10 @@ enum class AccountType {
 @Composable
 fun OoredooTabs(
     modifier: Modifier = Modifier,
-    selectedTab: AccountType = AccountType.Personal
+    selectedTab: AccountType = AccountType.Personal,
+    onTabSelected: (AccountType) -> Unit = {}
 ) {
     val colors = OoredooTheme.colors
-    var selectedType by remember { mutableStateOf(selectedTab) }
 
     // Outer white pill: 928 x 98 in Figma
     Row(
@@ -59,7 +57,7 @@ fun OoredooTabs(
         verticalAlignment = Alignment.CenterVertically
     ) {
         AccountType.entries.forEach { accountType ->
-            val isSelected = accountType == selectedType
+            val isSelected = accountType == selectedTab
 
             // Each tab: 451 x 80
             Box(
@@ -71,12 +69,17 @@ fun OoredooTabs(
                     .selectable(
                         selected = isSelected,
                         role = Role.Tab,
-                        onClick = { selectedType = accountType }
+                        onClick = { onTabSelected(accountType) }
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = accountType.name,
+                    text = stringResource(
+                        when (accountType) {
+                            AccountType.Personal -> R.string.all_services_personal_tab
+                            AccountType.Business -> R.string.all_services_business_tab
+                        }
+                    ),
                     style = MaterialTheme.typography.headlineSmall,
                     color = if (isSelected) colors.onSurfaceStrong else colors.onBackgroundMuted
                 )

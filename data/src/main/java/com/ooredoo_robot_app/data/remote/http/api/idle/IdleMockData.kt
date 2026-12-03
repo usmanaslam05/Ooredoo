@@ -1,6 +1,5 @@
 package com.ooredoo_robot_app.data.remote.http.api.idle
 
-import com.ooredoo_robot_app.data.R
 import com.ooredoo_robot_app.data.remote.http.dto.idle.IdlePromotions
 
 object IdleMockData {

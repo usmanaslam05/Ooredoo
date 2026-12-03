@@ -70,6 +70,16 @@
     <string name="footer_speak_subtitle">اسأل بالعربية أو الإنجليزية</string>
     <string name="footer_type_label">اكتب</string>
     <string name="footer_sound_label">الصوت</string>
+    <string name="all_services_title">جميع الخطط والخدمات</string>
+    <string name="all_services_subtitle">الخطط والأجهزة والمزيد — لك أو لعملك.</string>
+    <string name="all_services_footer_subtitle">اسأل عن باقات الدفع الآجل</string>
+    <string name="business_services_title">حلول الأعمال</string>
+    <string name="business_services_subtitle">حلول الاتصال والسحابة والعمليات والخدمات الرقمية للشركات.</string>
+    <string name="business_services_footer_subtitle">اسأل عن حلول أوريدو للأعمال</string>
+    <string name="all_services_personal_tab">الأفراد</string>
+    <string name="all_services_business_tab">الأعمال</string>
+    <string name="all_services_load_success">تم بنجاح</string>
+    <string name="all_services_load_error">تعذر تحميل الخطط والخدمات</string>
 
     <!-- Header -->
     <string name="header_ooredoo_logo_description">شعار أوريدو</string>

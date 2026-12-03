@@ -70,6 +70,16 @@
     <string name="footer_speak_subtitle">Ask in English or Arabic</string>
     <string name="footer_type_label">Type</string>
     <string name="footer_sound_label">Sound</string>
+    <string name="all_services_title">All Plans &amp; Services</string>
+    <string name="all_services_subtitle">Plans, devices and more — for you or your business.</string>
+    <string name="all_services_footer_subtitle">Ask about Postpaid plans</string>
+    <string name="business_services_title">Business Solutions</string>
+    <string name="business_services_subtitle">Connectivity, cloud, operations and digital solutions for businesses.</string>
+    <string name="business_services_footer_subtitle">Ask about Ooredoo Business solutions</string>
+    <string name="all_services_personal_tab">Personal</string>
+    <string name="all_services_business_tab">Business</string>
+    <string name="all_services_load_success">Success</string>
+    <string name="all_services_load_error">Unable to load plans and services</string>
 
     <!-- Header -->
     <string name="header_ooredoo_logo_description">Ooredoo logo</string>

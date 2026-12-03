@@ -1,5 +1,11 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +37,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -59,6 +70,8 @@ fun OoredooFooter(
     typeLabel: String? = null,
     soundLabel: String? = null,
     showRoundButtons: Boolean = false,
+    displayedSpeakTitle: String = "Tap to speak",
+    displayedSpeakSubtitle: String = "Ask in English or Arabic",
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
     onTypeClick: () -> Unit = {},
@@ -67,10 +80,39 @@ fun OoredooFooter(
 ) {
     val spacing = OoredooTheme.spacing
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val displayedSpeakTitle = speakTitle ?: stringResource(R.string.footer_speak_title)
-    val displayedSpeakSubtitle = speakSubtitle ?: stringResource(R.string.footer_speak_subtitle)
+//    val displayedSpeakTitle = speakTitle ?: stringResource(R.string.footer_speak_title)
+//    val displayedSpeakSubtitle = speakSubtitle ?: stringResource(R.string.footer_speak_subtitle)
     val displayedTypeLabel = typeLabel ?: stringResource(R.string.footer_type_label)
     val displayedSoundLabel = soundLabel ?: stringResource(R.string.footer_sound_label)
+    var isListening by remember { mutableStateOf(false) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "SoundWave")
+
+    val waveScale by infiniteTransition.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 1200,
+                easing = FastOutSlowInEasing
+            ),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "WaveScale"
+    )
+
+    val waveAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 0.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = 1000
+            ),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "WaveAlpha"
+    )
+
 
     Row(
         modifier = modifier
@@ -91,25 +133,57 @@ fun OoredooFooter(
                 .shadow(12.dp, CircleShape, ambientColor = SoftShadow, spotColor = SoftShadow)
                 .clip(CircleShape)
                 .background(Night)
-                .clickable(onClick = onSpeakClick)
-        )
-        {
+                .clickable(onClick = {
+                    /* Here we will make the background image to have
+                    * some wave form animations after the click */
+                    isListening = true
+
+
+                    onSpeakClick()
+                })
+        ){
             // Sound-wave art stays at logical end; the fade keeps logical start readable.
             ConstraintLayout(modifier = Modifier.fillMaxSize()) {
                 val (soundWave, gradient, content) = createRefs()
+
+//                Image(
+//                    painter = painterResource(R.drawable.promotional_bg),
+//                    contentDescription = null,
+//                    contentScale = ContentScale.Crop,
+//                    alpha = 0.7f,
+//                    modifier = Modifier.constrainAs(soundWave) {
+//                        top.linkTo(parent.top)
+//                        bottom.linkTo(parent.bottom)
+//                        end.linkTo(parent.end)
+//                        width = Dimension.value(320.dp)
+//                        height = Dimension.fillToConstraints
+//                    }
+//                )
+
 
                 Image(
                     painter = painterResource(R.drawable.promotional_bg),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alpha = 0.7f,
-                    modifier = Modifier.constrainAs(soundWave) {
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                        end.linkTo(parent.end)
-                        width = Dimension.value(320.dp)
-                        height = Dimension.fillToConstraints
-                    }
+                    alpha = if(isListening) waveAlpha else 0.7f,
+                    modifier = Modifier
+                        .constrainAs(soundWave) {
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                            end.linkTo(parent.end)
+                            start.linkTo(parent.start, margin = 10.dp)
+                            width = Dimension.fillToConstraints
+                            height = Dimension.fillToConstraints
+                        }.then(
+                            if (isListening) {
+                                Modifier.graphicsLayer {
+                                    scaleX = waveScale
+                                    scaleY = waveScale
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
                 )
 
                 Box(

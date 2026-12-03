@@ -150,6 +150,7 @@ fun PlansScreen(
                         // this height, so they are always fully visible (the chat is below the body)
                         bottom.linkTo(parent.bottom)
                         height = Dimension.fillToConstraints
+                        width = Dimension.fillToConstraints
                     }
             ){
                 PlanCardGrid(

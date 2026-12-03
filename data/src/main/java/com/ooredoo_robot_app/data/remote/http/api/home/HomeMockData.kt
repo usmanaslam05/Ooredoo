@@ -1,71 +1,69 @@
 package com.ooredoo_robot_app.data.remote.http.api.home
 
-import android.content.Context
-import com.ooredoo_robot_app.data.R
 import com.ooredoo_robot_app.data.remote.http.dto.home.HomeCategoryData
 import com.ooredoo_robot_app.data.remote.http.dto.home.HomePromotionData
 
 object HomeMockData {
-    fun getHomePromotions(context: Context): List<HomePromotionData> = listOf(
+    fun getHomePromotions(): List<HomePromotionData> = listOf(
         HomePromotionData(
-            badge = context.getString(R.string.home_mock_iphone_badge),
-            title = context.getString(R.string.home_mock_iphone_title),
-            description = context.getString(R.string.home_mock_iphone_description),
-            prompt = context.getString(R.string.home_mock_promo_view_offer),
-            price = context.getString(R.string.home_mock_iphone_price),
-            pricePeriod = context.getString(R.string.home_mock_promo_period),
-            numeral = context.getString(R.string.home_mock_iphone_numeral),
-            imageDescription = context.getString(R.string.home_mock_iphone_image_description),
-            arrowDescription = context.getString(R.string.home_mock_iphone_arrow_description)
+            badge = "NEW",
+            title = "iPhone 18 Pro Max",
+            description = "Zero downpayment with any Shahry plan.",
+            prompt = "View offer",
+            price = "QAR 249",
+            pricePeriod = "/month",
+            numeral = "18",
+            imageDescription = "iPhone 18 Pro Max promotion",
+            arrowDescription = "Open iPhone 18 Pro Max offer"
         ),
         HomePromotionData(
-            badge = context.getString(R.string.home_mock_shahry_badge),
-            title = context.getString(R.string.home_mock_shahry_title),
-            description = context.getString(R.string.home_mock_shahry_description),
-            prompt = context.getString(R.string.home_mock_promo_view_offer),
-            price = context.getString(R.string.home_mock_shahry_price),
-            pricePeriod = context.getString(R.string.home_mock_promo_period),
-            numeral = context.getString(R.string.home_mock_shahry_numeral),
-            imageDescription = context.getString(R.string.home_mock_shahry_image_description),
-            arrowDescription = context.getString(R.string.home_mock_shahry_arrow_description)
+            badge = "POPULAR",
+            title = "Shahry+ Super",
+            description = "Explore the Shahry+ Super mobile plan.",
+            prompt = "View offer",
+            price = "QR 160",
+            pricePeriod = "/month",
+            numeral = "160",
+            imageDescription = "Shahry+ Super plan promotion",
+            arrowDescription = "Ask obot about Shahry+ Super"
         ),
         HomePromotionData(
-            badge = context.getString(R.string.home_mock_home_badge),
-            title = context.getString(R.string.home_mock_home_title),
-            description = context.getString(R.string.home_mock_home_description),
-            prompt = context.getString(R.string.home_mock_promo_view_offer),
-            price = context.getString(R.string.home_mock_home_price),
-            pricePeriod = context.getString(R.string.home_mock_promo_period),
-            numeral = context.getString(R.string.home_mock_home_numeral),
-            imageDescription = context.getString(R.string.home_mock_home_image_description),
-            arrowDescription = context.getString(R.string.home_mock_home_arrow_description)
+            badge = "HOME INTERNET",
+            title = "Home internet plans",
+            description = "Explore home internet plans starting from QR 304 per month.",
+            prompt = "View offer",
+            price = "From QR 304",
+            pricePeriod = "/month",
+            numeral = "304",
+            imageDescription = "Home internet promotion",
+            arrowDescription = "Ask obot about home internet plans"
         )
     )
 
-    fun getHomeCategories(context: Context): List<HomeCategoryData> = listOf(
+    fun getHomeCategories(): List<HomeCategoryData> = listOf(
         HomeCategoryData(
             type = "mobile_plan",
-            title = context.getString(R.string.home_mock_mobile_plans_title),
-            subtitle = context.getString(R.string.home_mock_mobile_plans_subtitle)
+            title = "Postpaid\nPlans",
+            subtitle = "Shahry, prepaid, 5G"
         ),
         HomeCategoryData(
             type = "tile",
             id = "home_internet",
-            title = context.getString(R.string.home_mock_category_home_internet),
+            title = "Home internet",
             icon = "home",
             style = "dark"
         ),
         HomeCategoryData(
             type = "tile",
             id = "prepaid_plans",
-            title = context.getString(R.string.home_mock_category_prepaid),
+            title = "Prepaid Plans",
             icon = "plan",
             style = "light"
         ),
         HomeCategoryData(
             type = "tile",
             id = "business",
-            title = context.getString(R.string.home_mock_category_business),
+            title = "Business",
             icon = "business",
             style = "tinted"
         )

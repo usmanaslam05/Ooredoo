@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -33,9 +35,9 @@ data class PlanItem(
 @Composable
 fun PlanCardGrid(
     plans: List<PlanItem>,
-    modifier: Modifier = Modifier,
+//    modifier: Modifier = Modifier,
     columns: Int = 3,
-    horizontalOrientation: Boolean = true,
+    horizontalOrientation: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     onViewPlanClick: (PlanItem) -> Unit = {},
     onQrClick: (PlanItem) -> Unit = {}
@@ -43,21 +45,21 @@ fun PlanCardGrid(
     if(!horizontalOrientation){
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
-            modifier = modifier,
+            modifier = Modifier.wrapContentSize(),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ){
             items(plans) { plan ->
                 // same ratio as Figma card (242 x 390) so premium and normal cards have equal size
-                val cardModifier = Modifier.aspectRatio(242f / 390f)
+//                val cardModifier = Modifier.aspectRatio(242f / 390f)
 
                 if (plan.isPremium) {
                     PremiumPlanCard(
                         category = plan.category,
                         name = plan.name,
                         price = plan.price,
-                        modifier = cardModifier,
+//                        modifier = cardModifier,
                         features = plan.features,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
@@ -68,7 +70,7 @@ fun PlanCardGrid(
                         name = plan.name,
                         price = plan.price,
                         features = plan.features,
-                        modifier = cardModifier,
+//                        modifier = cardModifier,
                         isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
@@ -79,23 +81,23 @@ fun PlanCardGrid(
     } else {
         /* Horizontal Orientation */
         LazyRow(
-            modifier = modifier,
+            modifier = Modifier.fillMaxWidth(),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(plans) { plan ->
                 // Width is constrained (242.dp), so aspectRatio calculates height (390.dp)
-                val cardModifier = Modifier
+//                val cardModifier = Modifier
                     // height = the height of the row, width follows the Figma ratio: always fully visible
-                    .fillMaxHeight()
-                    .aspectRatio(242f / 390f)
+//                    .fillMaxHeight()
+//                    .aspectRatio(242f / 390f)
 
                 if (plan.isPremium) {
                     PremiumPlanCard(
                         category = plan.category,
                         name = plan.name,
                         price = plan.price,
-                        modifier = cardModifier,
+//                        modifier = cardModifier,
                         features = plan.features,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
@@ -106,7 +108,7 @@ fun PlanCardGrid(
                         name = plan.name,
                         price = plan.price,
                         features = plan.features,
-                        modifier = cardModifier,
+                        modifier = Modifier.fillMaxWidth(),
                         isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
@@ -143,7 +145,7 @@ fun PlanCardGridPreview() {
                 PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
                     listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))
             ),
-            modifier = Modifier.fillMaxSize(),
+//            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(24.dp)
         )
     }

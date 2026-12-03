@@ -1,6 +1,5 @@
 package com.ooredoo_robot_app.data.remote.http.di.home
 
-import android.content.Context
 import com.ooredoo_robot_app.data.remote.http.api.OoredooApi
 import com.ooredoo_robot_app.data.remote.http.repository_impl.home.HomeScreenRepositoryImpl
 import com.ooredoo_robot_app.domain.remote.http.repository.home.HomeScreenRepo
@@ -10,19 +9,14 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dagger.hilt.android.qualifiers.ApplicationContext
 
 @Module
 @InstallIn(SingletonComponent::class)
 object HomeModule {
     @Provides
     fun provideHomeScreenRepo(
-        ooredooApi: OoredooApi,
-        @ApplicationContext context: Context
-    ): HomeScreenRepo = HomeScreenRepositoryImpl(
-        ooredooApi,
-        context
-    )
+        ooredooApi: OoredooApi
+    ): HomeScreenRepo = HomeScreenRepositoryImpl(ooredooApi)
 
     @Provides
     fun provideHomePromotionsUseCase(

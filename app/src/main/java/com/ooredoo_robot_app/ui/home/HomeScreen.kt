@@ -1,5 +1,12 @@
 package com.ooredoo_robot_app.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +54,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,6 +78,8 @@ import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
 import com.ooredoo_robot_app.utils.DateTimeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.math.abs
+import kotlin.math.sin
 
 
 @Composable
@@ -600,6 +613,75 @@ private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
     }
 }
 
+
+
+@Composable
+fun AnimatedVoiceWaveform(
+    modifier: Modifier = Modifier,
+    isAnimating: Boolean = true
+) {
+    val infiniteTransition = rememberInfiniteTransition(
+        label = "VoiceWave"
+    )
+
+    val barCount = 35
+
+    val animatedHeights = (0 until barCount).map { index ->
+        val phase = index * 0.35f
+
+        val height by infiniteTransition.animateFloat(
+            initialValue = 0.15f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 600 + (index * 35),
+                    easing = FastOutSlowInEasing,
+                    delayMillis = index * 25
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "WaveBar$index"
+        )
+
+        height
+    }
+
+    Canvas(modifier = modifier) {
+        val barWidth = 3.dp.toPx()
+        val spacing = 5.dp.toPx()
+        val centerY = size.height / 2
+
+        animatedHeights.forEachIndexed { index, animatedHeight ->
+
+            val variation = abs(
+                sin(index * 0.35f)
+            )
+
+            val barHeight = if (isAnimating) {
+                size.height * animatedHeight * (0.3f + variation * 0.7f)
+            } else {
+                size.height * 0.12f
+            }
+
+            val x = index * (barWidth + spacing)
+
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.75f),
+                topLeft = Offset(
+                    x = x,
+                    y = centerY - barHeight / 2
+                ),
+                size = Size(
+                    width = barWidth,
+                    height = barHeight
+                ),
+                cornerRadius = CornerRadius(barWidth)
+            )
+        }
+    }
+}
+
+
 @Preview(
     showSystemUi = true,
     name = "Home - Success",
@@ -628,4 +710,14 @@ fun HomeScreenLoadingPreview() {
 @Composable
 fun HomeScreenErrorPreview() {
     HomeScreenPreviewContent(HomePreviewLoadState.Error)
+}
+
+@Preview(
+    showSystemUi = true,
+    name = "Home - Error",
+    device = PreviewDimen.device
+)
+@Composable
+fun VoiceWave() {
+    AnimatedVoiceWaveform()
 }

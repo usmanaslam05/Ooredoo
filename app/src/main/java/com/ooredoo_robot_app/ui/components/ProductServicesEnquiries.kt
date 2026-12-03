@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
+import com.ooredoo_robot_app.core.design_system.theme.Paper
+import com.ooredoo_robot_app.core.design_system.theme.PaperGray
 import com.ooredoo_robot_app.core.design_system.theme.labelColor
 import com.ooredoo_robot_app.utils.PreviewDimen
 
@@ -53,6 +55,7 @@ fun ProductServicesEnquiries(
     title: String,
     subtitle: String,
     backLabel: String = "Home",
+    isSwipeForMore: Boolean = false,
     onBack: () -> Unit = {},
     onEndConversation: () -> Unit = {},
     footerSubtitle: String = "Ask in English or Arabic", // small text under "Tap to speak"
@@ -62,7 +65,7 @@ fun ProductServicesEnquiries(
 ){
     Box(
         modifier = Modifier.fillMaxSize()
-            .background(HomeBackgroundColor)
+            .background(Paper)
     ){
         // Glow behind everything: 960 x 960 at (420, -340) in Figma, so it bleeds off the top-right
         RadialGradientDecoration(
@@ -88,6 +91,7 @@ fun ProductServicesEnquiries(
                 subtitle = subtitle,
                 backLabel = backLabel,
                 onBack = onBack,
+                isSwipeForMore = isSwipeForMore,
                 onEndConversation = onEndConversation,
                 onObotExpandedChange = onObotExpandedChange,
                 content = content,
@@ -122,6 +126,7 @@ fun ProductServicesEnquiries(
 fun ProductServicesEnquiriesContent(
     modifier: Modifier = Modifier,
     backLabel: String = "Home",
+    isSwipeForMore: Boolean,
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     onBack: () -> Unit = {},
@@ -197,30 +202,32 @@ fun ProductServicesEnquiriesContent(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .constrainAs(swipeTextConstraint) {
-                    end.linkTo(parent.end)
-                    top.linkTo(titleText.top)
-                    bottom.linkTo(titleText.bottom)
-                }
-                .clickable(onClick = {})
-                .padding(vertical = spacing.xs, horizontal = OoredooTheme.spacing.huge),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-        ) {
-            Text(
-                text = "Swipe For More",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onBackgroundMuted
-            )
+        if(isSwipeForMore){
+            Row(
+                modifier = Modifier
+                    .constrainAs(swipeTextConstraint) {
+                        end.linkTo(parent.end)
+                        top.linkTo(titleText.top)
+                        bottom.linkTo(titleText.bottom)
+                    }
+                    .clickable(onClick = {})
+                    .padding(vertical = spacing.xs, horizontal = OoredooTheme.spacing.huge),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "Swipe For More",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onBackgroundMuted
+                )
 
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,//FIXME
-                contentDescription = null,
-                tint = colors.onBackgroundMuted,
-                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
-            )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,//FIXME
+                    contentDescription = null,
+                    tint = colors.onBackgroundMuted,
+                    modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+                )
+            }
         }
 
         // Back link

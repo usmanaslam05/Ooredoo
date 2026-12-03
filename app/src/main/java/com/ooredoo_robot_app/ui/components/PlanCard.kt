@@ -10,9 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +37,7 @@ import com.ooredoo_robot_app.core.design_system.theme.BrandRedBright
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
+import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
@@ -57,10 +64,12 @@ fun PlanCard(
 ) {
     ConstraintLayout(
         modifier = modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
             // no clip(): the recommended tag overlaps the top border, outside the card bounds
-            .background(Color.White, MaterialTheme.shapes.extraLarge)
-            .border(2.dp, if(isHighlighted) BrandRedBright else LineLight, MaterialTheme.shapes.extraLarge)
-//            .padding(28.dp)
+            .background(Color.White, OoredooShapes.extraLarge)
+//            .border(2.dp, if(isHighlighted) BrandRedBright else LineLight, MaterialTheme.shapes.extraLarge)
+            .padding(28.dp)
     ) {
         val (categoryRef, nameRef, recommendedTagConstraint,priceRef, periodRef, featuresRef, viewPlanRef, qrRef, tickIconConstraint) = createRefs()
 
@@ -100,8 +109,8 @@ fun PlanCard(
             style = MaterialTheme.typography.labelMedium,
             color = BrandRed,
             modifier = Modifier.constrainAs(categoryRef) {
-                top.linkTo(parent.top, margin = 28.dp)
-                start.linkTo(parent.start, margin = 28.dp)
+                top.linkTo(parent.top)
+                start.linkTo(parent.start)
             }
         )
 
@@ -110,8 +119,8 @@ fun PlanCard(
             style = MaterialTheme.typography.headlineSmall,
             color = Ink,
             modifier = Modifier.constrainAs(nameRef) {
-                top.linkTo(categoryRef.bottom, margin = 8.dp)
-                start.linkTo(parent.start, margin = 28.dp)
+                top.linkTo(categoryRef.bottom, margin = OoredooTheme.spacing.lg)
+                start.linkTo(parent.start)
             }
         )
 
@@ -120,8 +129,8 @@ fun PlanCard(
             style = MaterialTheme.typography.headlineLarge,
             color = BrandRed,
             modifier = Modifier.constrainAs(priceRef) {
-                top.linkTo(nameRef.bottom, margin = 8.dp)
-                start.linkTo(parent.start, margin = 28.dp)
+                top.linkTo(nameRef.bottom, margin = OoredooTheme.spacing.lg)
+                start.linkTo(parent.start)
             }
         )
 
@@ -140,30 +149,40 @@ fun PlanCard(
             style = MaterialTheme.typography.bodyLarge,
             color = InkMuted,
             modifier = Modifier.constrainAs(featuresRef) {
-                top.linkTo(priceRef.bottom, margin = 20.dp)
-                start.linkTo(parent.start, margin = 28.dp)
-                end.linkTo(parent.end, margin = 28.dp)
+                top.linkTo(priceRef.bottom, margin = OoredooTheme.spacing.lg)
+                bottom.linkTo(viewPlanRef.top, margin = OoredooTheme.spacing.lg)
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
                 width = Dimension.fillToConstraints
+                height = Dimension.preferredWrapContent
             }
         )
 
         // View plan button (red pill with soft red glow)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .height(72.dp)
-                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
-                .clip(PillShape)
-                .background(BrandRed)
-                .clickable(onClick = onViewPlanClick)
-                .padding(horizontal = 32.dp)
-                .constrainAs(viewPlanRef) {
-                    top.linkTo(featuresRef.bottom, margin = 24.dp)
-                    start.linkTo(parent.start, margin = 28.dp)
-                    bottom.linkTo(parent.bottom, margin = 28.dp)
-                    // keep the buttons at the bottom when the card is taller than its content
-                    verticalBias = 1f
+        Button(
+            onClick = {onViewPlanClick()},
+            modifier = Modifier.wrapContentSize()
+                .constrainAs(viewPlanRef){
+                    start.linkTo(parent.start)
+                    top.linkTo(featuresRef.bottom, margin = OoredooTheme.spacing.xl)
                 }
+//            contentAlignment = Alignment.Center,
+//            modifier = Modifier
+//                .height(72.dp)
+//                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
+//                .clip(PillShape)
+//                .background(BrandRed)
+//                .clickable(onClick = onViewPlanClick)
+//                .padding(horizontal = 12.dp)
+//                .constrainAs(viewPlanRef) {
+//                    top.linkTo(featuresRef.bottom, margin = 24.dp)
+//                    start.linkTo(parent.start, margin = 28.dp)
+//                    end.linkTo(qrRef.start, margin = 12.dp)
+//                    bottom.linkTo(parent.bottom, margin = 28.dp)
+//                    width = Dimension.fillToConstraints
+//                    // keep the buttons at the bottom when the card is taller than its content
+//                    verticalBias = 1f
+//                }
         ) {
             Text(
                 text = "View plan",
@@ -173,19 +192,31 @@ fun PlanCard(
         }
 
         // QR button (white circle with border)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(72.dp)
-                .clip(RoundShape)
+        IconButton(
+            onClick = {
+                onQrClick()
+            },
+            modifier = Modifier.constrainAs(qrRef){
+                end.linkTo(parent.end)
+                start.linkTo(viewPlanRef.end, margin = OoredooTheme.spacing.lg)
+                top.linkTo(viewPlanRef.top)
+                bottom.linkTo(viewPlanRef.bottom)
+            }.clip(OoredooShapes.medium)
                 .background(Color.White)
-                .border(1.dp, LineLight, RoundShape)
-                .clickable(onClick = onQrClick)
-                .constrainAs(qrRef) {
-                    start.linkTo(viewPlanRef.end, margin = 12.dp)
-                    top.linkTo(viewPlanRef.top)
-                    bottom.linkTo(viewPlanRef.bottom)
-                }
+                .border(1.dp,LineLight,OoredooShapes.medium)
+                .padding(5.dp)
+//            contentAlignment = Alignment.Center,
+//            modifier = Modifier
+//                .size(72.dp)
+//                .clip(RoundShape)
+//                .background(Color.White)
+//                .border(1.dp, LineLight, RoundShape)
+//                .clickable(onClick = onQrClick)
+//                .constrainAs(qrRef) {
+//                    end.linkTo(parent.end, margin = 28.dp)
+//                    top.linkTo(viewPlanRef.top)
+//                    bottom.linkTo(viewPlanRef.bottom)
+//                }
         ) {
             // FIXME: replace Home placeholder with the QR code icon from Figma
             Icon(
