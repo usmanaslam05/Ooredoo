@@ -6,40 +6,40 @@ import com.ooredoo_robot_app.data.remote.http.dto.idle.IdlePromotions
 object IdleMockData {
     private val promotions = listOf(
         IdlePromotions(
-            badgeRes = R.string.idle_promo_badge,
-            titleRes = R.string.idle_promo_title,
-            descriptionRes = R.string.idle_promo_description,
-            promptRes = R.string.idle_promo_ask,
-            priceRes = R.string.idle_promo_price,
-            pricePeriodRes = R.string.idle_promo_period,
-            numeralRes = R.string.idle_promo_numeral,
-            imageRes = R.drawable.promotional_bg,
-            imageDescriptionRes = R.string.idle_promo_image_description,
-            arrowDescriptionRes = R.string.idle_promo_arrow_description
+            badge = "NEW",
+            title = "iPhone 18 Pro Max",
+            description = "Zero downpayment with any Shahry plan.",
+            prompt = "Ask obot about this",
+            price = "QAR 249",
+            pricePeriod = "/month",
+            numeral = "18",
+            imageRes = 0,
+            imageDescription = "iPhone 18 Pro Max promotion",
+            arrowDescription = "Open iPhone 18 Pro Max offer"
         ),
         IdlePromotions(
-            badgeRes = R.string.idle_promo_shahry_badge,
-            titleRes = R.string.idle_promo_shahry_title,
-            descriptionRes = R.string.idle_promo_shahry_description,
-            promptRes = R.string.idle_promo_ask,
-            priceRes = R.string.idle_promo_shahry_price,
-            pricePeriodRes = R.string.idle_promo_period,
-            numeralRes = R.string.idle_promo_shahry_numeral,
-            imageRes = R.drawable.promotional_bg,
-            imageDescriptionRes = R.string.idle_promo_shahry_image_description,
-            arrowDescriptionRes = R.string.idle_promo_shahry_arrow_description
+            badge = "POPULAR",
+            title = "Shahry+ Super",
+            description = "Explore the Shahry+ Super mobile plan.",
+            prompt = "Ask obot about this",
+            price = "QR 160",
+            pricePeriod = "/month",
+            numeral = "160",
+            imageRes = 0,
+            imageDescription = "Shahry+ Super plan promotion",
+            arrowDescription = "Ask obot about Shahry+ Super"
         ),
         IdlePromotions(
-            badgeRes = R.string.idle_promo_home_badge,
-            titleRes = R.string.idle_promo_home_title,
-            descriptionRes = R.string.idle_promo_home_description,
-            promptRes = R.string.idle_promo_ask,
-            priceRes = R.string.idle_promo_home_price,
-            pricePeriodRes = R.string.idle_promo_period,
-            numeralRes = R.string.idle_promo_home_numeral,
-            imageRes = R.drawable.promotional_bg,
-            imageDescriptionRes = R.string.idle_promo_home_image_description,
-            arrowDescriptionRes = R.string.idle_promo_home_arrow_description
+            badge = "HOME INTERNET",
+            title = "Home internet plans",
+            description = "Explore home internet plans starting from QR 304 per month.",
+            prompt = "Ask obot about this",
+            price = "From QR 304",
+            pricePeriod = "/month",
+            numeral = "304",
+            imageRes = 0,
+            imageDescription = "Home internet promotion",
+            arrowDescription = "Ask obot about home internet plans"
         )
     )
 

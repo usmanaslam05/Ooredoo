@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -71,14 +70,13 @@ import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.PromotionalBgColor
 import com.ooredoo_robot_app.core.design_system.theme.PromotionalBorderColor
 import com.ooredoo_robot_app.utils.PreviewDimen
-import com.ooredoo_robot_app.ui.idle.IdlePromotion
-import com.ooredoo_robot_app.ui.idle.PromotionMockData
 import com.ooredoo_robot_app.ui.home.data.HomeMockData
 import com.ooredoo_robot_app.ui.home.data.HomePromotion
+import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 
 @Composable
 fun IdleScreenPromotionContent(
-    promotions: List<IdlePromotion> = PromotionMockData.getPromotionMockData()
+    promotions: List<IdlePromotion>
 ) {
     val items = promotions
     if (items.isEmpty()) return
@@ -104,16 +102,6 @@ fun IdleScreenPromotionContent(
 
 @Composable
 private fun IdlePromotionCard(promotion: IdlePromotion) {
-    val badge = stringResource(promotion.badgeRes)
-    val title = stringResource(promotion.titleRes)
-    val description = stringResource(promotion.descriptionRes)
-    val prompt = stringResource(promotion.promptRes)
-    val price = stringResource(promotion.priceRes)
-    val pricePeriod = stringResource(promotion.pricePeriodRes)
-    val numeral = stringResource(promotion.numeralRes)
-    val imageDescription = stringResource(promotion.imageDescriptionRes)
-    val arrowDescription = stringResource(promotion.arrowDescriptionRes)
-
     ConstraintLayout(
         modifier = Modifier
             .fillMaxWidth()
@@ -162,9 +150,9 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
                 )
                 val textMeasurer = rememberTextMeasurer()
                 val density = LocalDensity.current
-                val numeralFontSize = remember(maxWidth, baseStyle, density, numeral) {
+                val numeralFontSize = remember(maxWidth, baseStyle, density, promotion.numeral) {
                     val naturalWidth = textMeasurer.measure(
-                        text = AnnotatedString(numeral),
+                        text = AnnotatedString(promotion.numeral),
                         style = baseStyle.copy(fontSize = baseFontSize),
                         softWrap = false,
                         maxLines = 1
@@ -179,13 +167,13 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
                 }
 
                 Image(
-                    painter = painterResource(promotion.imageRes),
-                    contentDescription = imageDescription,
+                    painter = painterResource(R.drawable.promotional_bg),
+                    contentDescription = promotion.imageDescription,
                     modifier = Modifier.align(Alignment.Center)
                 )
 
                 Text(
-                    text = numeral,
+                    text = promotion.numeral,
                     style = baseStyle.copy(fontSize = numeralFontSize),
                     color = OoredooTheme.colors.onBackgroundMuted,
                     textAlign = TextAlign.Center,
@@ -230,7 +218,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = badge,
+                text = promotion.badge,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -241,7 +229,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
         }
 
         Text(
-            text = title,
+            text = promotion.title,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Medium,
@@ -256,7 +244,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
         )
 
         Text(
-            text = description,
+            text = promotion.description,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Normal,
@@ -271,7 +259,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
         )
 
         Text(
-            text = prompt,
+            text = promotion.prompt,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
@@ -287,7 +275,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
 
         Icon(
             painter = painterResource(R.drawable.ic_right_arrow),
-            contentDescription = arrowDescription,
+            contentDescription = promotion.arrowDescription,
             modifier = Modifier.constrainAs(promotionalArrow) {
                 top.linkTo(askAboutThisConstraint.top)
                 start.linkTo(askAboutThisConstraint.end, margin = 10.dp)
@@ -297,7 +285,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
         )
 
         Text(
-            text = price,
+            text = promotion.price,
             style = MaterialTheme.typography.headlineLarge.copy(
                 fontSize = 48.sp,
                 fontWeight = FontWeight.Bold,
@@ -312,7 +300,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
         )
 
         Text(
-            text = pricePeriod,
+            text = promotion.pricePeriod,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Normal,
@@ -395,7 +383,6 @@ private fun HomePromotionCard(
 //        // Background art on the right, faded into the card colour on its left edge
 //        Image(
 //            painter = painterResource(promotion.imageRes),
-//            contentDescription = stringResource(promotion.imageDescriptionRes),
 //            contentScale = ContentScale.Crop,
 //            modifier = Modifier
 //                .align(Alignment.CenterEnd)
@@ -407,36 +394,40 @@ private fun HomePromotionCard(
             val (gradientRef, numeralRef, contentRef) = createRefs()
 
             Box(
-                modifier = Modifier.constrainAs(gradientRef) {
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    width = Dimension.fillToConstraints
-                    height = Dimension.fillToConstraints
-                }.background(
-                    Brush.horizontalGradient(
-                        0.0f to Night,
-                        0.50f to Night.copy(alpha = 0.85f),
-                        1.0f to Color.Transparent
+                modifier = Modifier
+                    .constrainAs(gradientRef) {
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
+                        height = Dimension.fillToConstraints
+                    }
+                    .background(
+                        Brush.horizontalGradient(
+                            0.0f to Night,
+                            0.50f to Night.copy(alpha = 0.85f),
+                            1.0f to Color.Transparent
+                        )
                     )
-                )
             )
 
             // Outlined promotion numeral, cut off by the card edge
             Text(
-                text = stringResource(promotion.numeralRes),
+                text = "${promotion.numeralRes}",
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 320.sp,
                     lineHeight = 320.sp,
                     drawStyle = Stroke(width = 3f)
                 ),
                 color = Color.White.copy(alpha = 0.35f),
-                modifier = Modifier.constrainAs(numeralRef) {
-                    end.linkTo(parent.end)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                }.offset(x = 40.dp, y = (-10).dp)
+                modifier = Modifier
+                    .constrainAs(numeralRef) {
+                        end.linkTo(parent.end)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                    }
+                    .offset(x = 40.dp, y = (-10).dp)
             )
 
             // Text + button + price
@@ -457,7 +448,7 @@ private fun HomePromotionCard(
                             .padding(horizontal = spacing.md, vertical = spacing.xxs + 2.dp)
                     ) {
                         Text(
-                            text = stringResource(promotion.badgeRes),
+                            text = "${promotion.badgeRes}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White
                         )
@@ -466,7 +457,7 @@ private fun HomePromotionCard(
                     Spacer(Modifier.height(spacing.md))
 
                     Text(
-                        text = stringResource(promotion.titleRes),
+                        text = "${promotion.titleRes}",
                         style = MaterialTheme.typography.displayMedium,
                         color = Color.White
                     )
@@ -474,7 +465,7 @@ private fun HomePromotionCard(
                     Spacer(Modifier.height(spacing.xs))
 
                     Text(
-                        text = stringResource(promotion.descriptionRes),
+                        text = "${promotion.descriptionRes}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.6f)
                     )
@@ -494,13 +485,13 @@ private fun HomePromotionCard(
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
                             Text(
-                                text = stringResource(promotion.promptRes),
+                                text = "${promotion.promptRes}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Ink
                             )
                             Icon(
                                 painter = painterResource(R.drawable.ic_right_arrow),
-                                contentDescription = stringResource(promotion.arrowDescriptionRes),
+                                contentDescription = "${promotion.arrowDescriptionRes}",
                                 tint = Color.Unspecified
                             )
                         }
@@ -510,12 +501,12 @@ private fun HomePromotionCard(
                         // Price
                         Column {
                             Text(
-                                text = stringResource(promotion.priceRes),
+                                text = "${promotion.priceRes}",
                                 style = MaterialTheme.typography.displaySmall,
                                 color = Color.White
                             )
                             Text(
-                                text = stringResource(promotion.pricePeriodRes),
+                                text = "${promotion.pricePeriodRes}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.55f)
                             )
@@ -542,7 +533,7 @@ fun PreviewIdlePromotionalContent() {
                 .fillMaxSize()
                 .background(OoredooTheme.colors.background)
         ) {
-            IdleScreenPromotionContent()
+            IdleScreenPromotionContent(promotions = emptyList())
         }
     }
 }

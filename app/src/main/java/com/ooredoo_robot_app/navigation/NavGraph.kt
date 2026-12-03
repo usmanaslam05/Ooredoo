@@ -25,7 +25,7 @@ import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
 @Composable
 fun AppNavGraph(
     navController: NavHostController,
-    startDestination: String = Screen.Home.route
+    startDestination: String = Screen.Welcome.route
 ) {
     var sessionStep by remember { mutableStateOf(SessionEndStep.None) }
     val endConversation = { sessionStep = SessionEndStep.Confirm }

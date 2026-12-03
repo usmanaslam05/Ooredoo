@@ -9,33 +9,27 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,13 +54,13 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ooredoo_robot_app.OoredooApp
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 import com.ooredoo_robot_app.ui.components.IdleScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 
@@ -272,12 +266,18 @@ private fun IdleScreenContent(
                 },
                 contentAlignment = Alignment.Center
             ){
-                when(state){
+                when (state) {
                     is BaseUiState.Error<*> -> {
-                        //FIXME Add some error UI.
-                        Text(state.msg)
+                        //FIXME with proper figma error screen.
+                        Text(
+                            text = state.msg,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = OoredooTheme.colors.onBackgroundMuted,
+                            textAlign = TextAlign.Center
+                        )
                     }
                     BaseUiState.Loading -> {
+                        //FIXME with proper figma loading screen.
                         CircularProgressIndicator(
                             color = OoredooTheme.colors.primary
                         )
@@ -514,5 +514,5 @@ private fun AccessibilityBadge() {
 )
 @Composable
 fun IdleScreenPreview(){
-    IdleScreen(screenViewModel = IdleScreenViewModel())
+    IdleScreen()
 }

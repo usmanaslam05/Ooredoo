@@ -4,23 +4,23 @@ import com.google.gson.annotations.SerializedName
 
 data class IdlePromotions(
     @SerializedName("badgeRes")
-    val badgeRes: Int,
+    val badge: String,
     @SerializedName("titleRes")
-    val titleRes: Int,
+    val title: String,
     @SerializedName("descriptionRes")
-    val descriptionRes: Int,
+    val description: String,
     @SerializedName("promptRes")
-    val promptRes: Int,
+    val prompt: String,
     @SerializedName("priceRes")
-    val priceRes: Int,
+    val price: String,
     @SerializedName("pricePeriodRes")
-    val pricePeriodRes: Int,
+    val pricePeriod: String,
     @SerializedName("numeralRes")
-    val numeralRes: Int,
+    val numeral: String,
     @SerializedName("imageRes")
     val imageRes: Int,
     @SerializedName("imageDescriptionRes")
-    val imageDescriptionRes: Int,
+    val imageDescription: String,
     @SerializedName("arrowDescriptionRes")
-    val arrowDescriptionRes: Int
+    val arrowDescription: String
 )

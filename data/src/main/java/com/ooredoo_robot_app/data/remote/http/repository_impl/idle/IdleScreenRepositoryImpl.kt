@@ -4,10 +4,13 @@ import com.ooredoo_robot_app.data.remote.http.api.idle.IdleMockData
 import com.ooredoo_robot_app.data.remote.http.mapper.idle.toDomain
 import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 import com.ooredoo_robot_app.domain.remote.http.repository.idle.IdleScreenRepo
+import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
+import kotlinx.coroutines.delay
 
 class IdleScreenRepositoryImpl : IdleScreenRepo {
     override suspend fun getIdlePromotions(): Result<List<IdlePromotion>> {
+        delay(4000L)
         val promotions = IdleMockData.getPromotionMockData().map { it.toDomain() }
         return Result.Success(promotions)
 
