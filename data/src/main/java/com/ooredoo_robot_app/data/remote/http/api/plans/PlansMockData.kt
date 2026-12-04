@@ -10,7 +10,7 @@ object PlansMockData {
             title = "Home Internet",
             subtitle = "Home+ fibre internet and entertainment packages.",
             offers = listOf(
-                offer("home-go", "Home+", "Home+ Go", "QR 304", "1 Gbps unlimited internet", "1 Wi-Fi device", "Ooredoo TV app and 44 Marhaba channels."),
+                offer("home-go", "Home+", "Home+ Go", "QR 304", "1 Gbps unlimited internet", "1 Wi-Fi device", "Ooredoo TV app and 44 Marhaba channels.", recommended = true),
                 offer("home-go-ent", "Home+", "Home+ Go Entertainment", "QR 330", "1 Gbps unlimited internet", "1 Wi-Fi device", "Ooredoo TV app and 10 entertainment credits."),
                 offer("home-premium", "Home+", "Home+ Premium Entertainment", "QR 400", "1.5 Gbps unlimited internet", "2 Wi-Fi devices", "Ooredoo TV box and 40 entertainment credits."),
                 offer("home-super", "Home+", "Home+ Super Entertainment", "QR 950", "2 Gbps unlimited internet", "Fibre to 3 rooms", "2 Ooredoo TV boxes and 60 entertainment credits."),

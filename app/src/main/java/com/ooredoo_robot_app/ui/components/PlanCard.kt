@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -54,38 +55,34 @@ fun PlanCard(
     period: String = "/month",
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {},
-    isRecommended: Boolean = true,   // red "Recommended" tag on the top border
-    isHighlighted: Boolean = true    // red border + check mark (selected)
+    isRecommended: Boolean = false,   // red "Recommended" tag on the top border
+    isHighlighted: Boolean = false    // red border + check mark (selected)
 )
 {
     /* New Parent to contain recommended tag. */
     ConstraintLayout(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.wrapContentSize()
     ) {
         val (
             recommendedTagConstraint,
             planCardContentConstraint
         ) = createRefs()
 
-
-        if (isRecommended) {
-            RecommendedTag(
-                modifier = Modifier
-                    // the card padding (28.dp) pushes the content down, so lift the tag back onto the border,
-                    // plus 12.dp so it sits a little above the border instead of centred on it
+        RecommendedTag(
+            modifier = Modifier
+                // the card padding (28.dp) pushes the content down, so lift the tag back onto the border,
+                // plus 12.dp so it sits a little above the border instead of centred on it
 //                    .offset(y = (-28).dp)
-                    // elevation: soft shadow so the tag floats above the card border
-                    .shadow(8.dp, PillShape)
-                    .constrainAs(recommendedTagConstraint) {
-                        end.linkTo(planCardContentConstraint.end, margin = 20.dp)
-                        top.linkTo(planCardContentConstraint.top)
-                        bottom.linkTo(planCardContentConstraint.top)
-                    }
-                    .zIndex(1f)
-            )
-        }
-
-
+                // elevation: soft shadow so the tag floats above the card border
+//                    .shadow(8.dp, PillShape)
+                .alpha(if (isRecommended) 1f else 0f)
+                .constrainAs(recommendedTagConstraint) {
+                    end.linkTo(planCardContentConstraint.end, margin = 20.dp)
+                    top.linkTo(planCardContentConstraint.top)
+                    bottom.linkTo(planCardContentConstraint.top)
+                }
+                .zIndex(1f)
+        )
 
 
 

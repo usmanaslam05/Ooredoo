@@ -75,6 +75,7 @@ fun PlanCardGrid(
                         features = plan.features,
                         period = plan.pricePeriod,
                         modifier = cardModifier,
+                        isHighlighted = plan.isRecommended,
                         isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }
@@ -117,6 +118,7 @@ fun PlanCardGrid(
                         features = plan.features,
                         period = plan.pricePeriod,
                         modifier = cardModifier,
+                        isHighlighted = plan.isRecommended,
                         isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) }

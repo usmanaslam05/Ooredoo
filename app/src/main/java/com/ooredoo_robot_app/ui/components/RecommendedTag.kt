@@ -77,6 +77,8 @@ fun RecommendedTag(
 @Composable
 fun RecommendedTagPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        RecommendedTag(modifier = Modifier.padding(24.dp))
+        RecommendedTag(
+//            modifier = Modifier.padding(24.dp)
+        )
     }
 }
