@@ -179,10 +179,9 @@ fun ProductServicesEnquiriesContent(
                             bottom.linkTo(parent.bottom)
                         }
                 ) {
-                    // FIXME: replace ic_mic with the QR code icon from Figma
                     Icon(
-                        painter = painterResource(R.drawable.ic_mic),
-                        contentDescription = null,
+                        painter = painterResource(R.drawable.ic_qr),
+                        contentDescription = "QR code",
                         tint = BrandRed,
                         modifier = Modifier.size(OoredooTheme.sizes.iconSm)
                     )

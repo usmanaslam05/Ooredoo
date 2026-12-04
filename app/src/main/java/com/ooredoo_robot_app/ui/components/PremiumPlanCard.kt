@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -257,9 +258,8 @@ fun PremiumPlanCard(
                 .border(1.dp, Gold.copy(alpha = 0.7f), OoredooShapes.medium)
                 .padding(5.dp)
         ) {
-            // FIXME: replace Home placeholder with the QR code icon from Figma
             Icon(
-                imageVector = Icons.Default.Home,
+                painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_qr),
                 contentDescription = "Show QR code",
                 tint = Gold,
                 modifier = Modifier.size(32.dp)
@@ -417,9 +417,8 @@ fun PremiumPlanCard(
 //                    width = Dimension.fillToConstraints
 //                }
 //        ) {
-//            // FIXME: replace Home placeholder with the QR code icon from Figma
 //            Icon(
-//                imageVector = Icons.Default.Home,
+//                painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_qr),
 //                contentDescription = "Show QR code",
 //                tint = Gold,
 //                modifier = Modifier.fillMaxSize()

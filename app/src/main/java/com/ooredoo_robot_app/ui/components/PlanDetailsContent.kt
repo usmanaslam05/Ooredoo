@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.Ink
@@ -146,8 +148,7 @@ fun PlanDetailsContent(
                         end.linkTo(closeRef.start, margin = 16.dp)
                     }
             ) {
-                // FIXME: replace Home placeholder with the QR code icon from Figma
-                Icon(Icons.Default.Home, contentDescription = "Show QR code", tint = Ink, modifier = Modifier.size(28.dp))
+                Icon(painter = painterResource(R.drawable.ic_qr), contentDescription = "Show QR code", tint = Ink, modifier = Modifier.size(28.dp))
             }
         }
 

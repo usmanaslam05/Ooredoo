@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
@@ -39,7 +38,6 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
-import com.ooredoo_robot_app.data.R
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /**
@@ -56,21 +54,20 @@ fun PlanCard(
     period: String = "/month",
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {},
-    isRecommended: Boolean = false,   // red "Recommended" tag on the top border
-    isHighlighted: Boolean = false    // red border + check mark (selected)
-) {
+    isRecommended: Boolean = true,   // red "Recommended" tag on the top border
+    isHighlighted: Boolean = true    // red border + check mark (selected)
+)
+{
+    /* New Parent to contain recommended tag. */
     ConstraintLayout(
-        modifier = modifier
-            .fillMaxSize()
-            // no clip(): the recommended tag overlaps the top border, outside the card bounds
-            .background(Color.White, OoredooShapes.extraLarge)
-//            .border(2.dp, if(isHighlighted) BrandRedBright else LineLight, MaterialTheme.shapes.extraLarge)
-            .padding(28.dp)
-    )
-    {
-        val (categoryRef, nameRef, recommendedTagConstraint,priceRef, periodRef, featuresRef, viewPlanRef, qrRef, tickIconConstraint) = createRefs()
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val (
+            recommendedTagConstraint,
+            planCardContentConstraint
+        ) = createRefs()
 
-        /* Recommended tag: centred on the top border, aligned to the right content edge */
+
         if (isRecommended) {
             RecommendedTag(
                 modifier = Modifier
@@ -80,94 +77,141 @@ fun PlanCard(
                     // elevation: soft shadow so the tag floats above the card border
                     .shadow(8.dp, PillShape)
                     .constrainAs(recommendedTagConstraint) {
-                        end.linkTo(parent.end, margin = 20.dp)
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.top)
+                        end.linkTo(planCardContentConstraint.end, margin = 20.dp)
+                        top.linkTo(planCardContentConstraint.top)
+                        bottom.linkTo(planCardContentConstraint.top)
                     }
-            )
-        }
-
-        if(isHighlighted){
-            Icon(
-                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
-                    .constrainAs(tickIconConstraint){
-                        end.linkTo(parent.end, margin = 28.dp)
-                        top.linkTo(parent.top, margin = 28.dp)
-                    },
-                painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_selected_check),
-                contentDescription = "",
-                tint = Color.Unspecified
+                    .zIndex(1f)
             )
         }
 
 
-        Text(
-            text = category.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = BrandRed,
-            modifier = Modifier.constrainAs(categoryRef) {
-                top.linkTo(parent.top)
-                start.linkTo(parent.start)
-            }
-        )
 
-        Text(
-            text = name,
-            style = MaterialTheme.typography.headlineSmall,
-            color = Ink,
-            modifier = Modifier.constrainAs(nameRef) {
-                top.linkTo(categoryRef.bottom, margin = OoredooTheme.spacing.lg)
-                start.linkTo(parent.start)
-            }
-        )
 
-        Text(
-            text = price,
-            style = MaterialTheme.typography.headlineLarge,
-            color = BrandRed,
-            modifier = Modifier.constrainAs(priceRef) {
-                top.linkTo(nameRef.bottom, margin = OoredooTheme.spacing.lg)
-                start.linkTo(parent.start)
-            }
-        )
 
-        Text(
-            text = period,
-            style = MaterialTheme.typography.bodyMedium,
-            color = InkMuted,
-            modifier = Modifier.constrainAs(periodRef) {
-                start.linkTo(priceRef.end, margin = 8.dp)
-                baseline.linkTo(priceRef.baseline)
-            }
-        )
 
-        Text(
-            text = features.joinToString("\n"),
-            style = MaterialTheme.typography.bodyLarge,
-            color = InkMuted,
-            maxLines = 5,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.constrainAs(featuresRef) {
-                top.linkTo(priceRef.bottom, margin = OoredooTheme.spacing.lg)
-                bottom.linkTo(viewPlanRef.top, margin = OoredooTheme.spacing.lg)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                width = Dimension.fillToConstraints
-                height = Dimension.fillToConstraints
-            }
-        )
 
-        // View plan button (red pill with soft red glow)
-        Button(
-            onClick = {onViewPlanClick()},
-            modifier = Modifier.wrapContentSize()
-                .height(72.dp)
-                .constrainAs(viewPlanRef){
+        /* Content */
+        ConstraintLayout(
+            modifier = modifier
+                .constrainAs(planCardContentConstraint){
                     start.linkTo(parent.start)
-                    top.linkTo(featuresRef.bottom, margin = OoredooTheme.spacing.xl)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
                     bottom.linkTo(parent.bottom)
-                    verticalBias = 1f
                 }
+                .fillMaxSize()
+                // no clip(): the recommended tag overlaps the top border, outside the card bounds
+                .background(Color.White, OoredooShapes.extraLarge)
+                .border(2.dp, if(isHighlighted) BrandRedBright else LineLight, MaterialTheme.shapes.extraLarge)
+                .padding(
+                    start = 28.dp,
+                    end = 28.dp,
+                    bottom = 28.dp
+                )
+        )
+        {
+            val (categoryRef, nameRef, recommendedTagConstraint,priceRef, periodRef, featuresRef, viewPlanRef, qrRef, tickIconConstraint) = createRefs()
+
+            /* Recommended tag: centred on the top border, aligned to the right content edge */
+//            if (isRecommended) {
+//                RecommendedTag(
+//                    modifier = Modifier
+//                        // the card padding (28.dp) pushes the content down, so lift the tag back onto the border,
+//                        // plus 12.dp so it sits a little above the border instead of centred on it
+////                    .offset(y = (-28).dp)
+//                        // elevation: soft shadow so the tag floats above the card border
+//                        .shadow(8.dp, PillShape)
+//                        .constrainAs(recommendedTagConstraint) {
+//                            end.linkTo(parent.end, margin = 20.dp)
+//                            top.linkTo(parent.top)
+//                            bottom.linkTo(parent.top)
+//                        }
+//                        .zIndex(1f)
+//                )
+//            }
+
+            if(isHighlighted){
+                Icon(
+                    modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+                        .constrainAs(tickIconConstraint){
+                            end.linkTo(parent.end, margin = 28.dp)
+                            top.linkTo(parent.top, margin = 28.dp)
+                        },
+                    painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_selected_check),
+                    contentDescription = "",
+                    tint = Color.Unspecified
+                )
+            }
+
+
+            Text(
+                text = category.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = BrandRed,
+                modifier = Modifier.constrainAs(categoryRef) {
+                    top.linkTo(parent.top, margin = 28.dp)
+                    start.linkTo(parent.start)
+                }
+            )
+
+            Text(
+                text = name,
+                style = MaterialTheme.typography.headlineSmall,
+                color = Ink,
+                modifier = Modifier.constrainAs(nameRef) {
+                    top.linkTo(categoryRef.bottom, margin = OoredooTheme.spacing.lg)
+                    start.linkTo(parent.start)
+                }
+            )
+
+            Text(
+                text = price,
+                style = MaterialTheme.typography.headlineLarge,
+                color = BrandRed,
+                modifier = Modifier.constrainAs(priceRef) {
+                    top.linkTo(nameRef.bottom, margin = OoredooTheme.spacing.lg)
+                    start.linkTo(parent.start)
+                }
+            )
+
+            Text(
+                text = period,
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkMuted,
+                modifier = Modifier.constrainAs(periodRef) {
+                    start.linkTo(priceRef.end, margin = 8.dp)
+                    baseline.linkTo(priceRef.baseline)
+                }
+            )
+
+            Text(
+                text = features.joinToString("\n"),
+                style = MaterialTheme.typography.bodyLarge,
+                color = InkMuted,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.constrainAs(featuresRef) {
+                    top.linkTo(priceRef.bottom, margin = OoredooTheme.spacing.lg)
+                    bottom.linkTo(viewPlanRef.top, margin = OoredooTheme.spacing.lg)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
+                    height = Dimension.fillToConstraints
+                }
+            )
+
+            // View plan button (red pill with soft red glow)
+            Button(
+                onClick = {onViewPlanClick()},
+                modifier = Modifier.wrapContentSize()
+                    .height(72.dp)
+                    .constrainAs(viewPlanRef){
+                        start.linkTo(parent.start)
+                        top.linkTo(featuresRef.bottom, margin = OoredooTheme.spacing.xl)
+                        bottom.linkTo(parent.bottom)
+                        verticalBias = 1f
+                    }
 //            contentAlignment = Alignment.Center,
 //            modifier = Modifier
 //                .height(72.dp)
@@ -185,28 +229,28 @@ fun PlanCard(
 //                    // keep the buttons at the bottom when the card is taller than its content
 //                    verticalBias = 1f
 //                }
-        ) {
-            Text(
-                text = "View plan",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
-            )
-        }
+            ) {
+                Text(
+                    text = "View plan",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White
+                )
+            }
 
-        // QR button (white circle with border)
-        IconButton(
-            onClick = {
-                onQrClick()
-            },
-            modifier = Modifier.constrainAs(qrRef){
-                end.linkTo(parent.end)
-                start.linkTo(viewPlanRef.end, margin = OoredooTheme.spacing.lg)
-                top.linkTo(viewPlanRef.top)
-                bottom.linkTo(viewPlanRef.bottom)
-            }.clip(OoredooShapes.medium)
-                .background(Color.White)
-                .border(1.dp,LineLight,OoredooShapes.medium)
-                .padding(5.dp)
+            // QR button (white circle with border)
+            IconButton(
+                onClick = {
+                    onQrClick()
+                },
+                modifier = Modifier.constrainAs(qrRef){
+                    end.linkTo(parent.end)
+                    start.linkTo(viewPlanRef.end, margin = OoredooTheme.spacing.lg)
+                    top.linkTo(viewPlanRef.top)
+                    bottom.linkTo(viewPlanRef.bottom)
+                }.clip(OoredooShapes.medium)
+                    .background(Color.White)
+                    .border(1.dp,LineLight,OoredooShapes.medium)
+                    .padding(5.dp)
 //            contentAlignment = Alignment.Center,
 //            modifier = Modifier
 //                .size(72.dp)
@@ -219,18 +263,25 @@ fun PlanCard(
 //                    top.linkTo(viewPlanRef.top)
 //                    bottom.linkTo(viewPlanRef.bottom)
 //                }
-        ) {
-            // FIXME: replace Home placeholder with the QR code icon from Figma
-            Icon(
-                imageVector = Icons.Default.Home,
-                contentDescription = "Show QR code",
-                tint = Ink,
-                modifier = Modifier.size(32.dp)
-            )
+            ) {
+                Icon(
+                    painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_qr),
+                    contentDescription = "Show QR code",
+                    tint = Ink,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         }
-    }
-}
+        /* Content */
 
+
+    }
+    /* New Parent to contain recommended tag. */
+
+
+
+
+}
 @Preview(
     showBackground = true,
     backgroundColor = 0xFFF6F4F3,
@@ -250,7 +301,7 @@ fun PlanCardPreview() {
                 "Up to 300 intl mins"
             ),
             modifier = Modifier
-                .padding(24.dp)
+//                .padding(24.dp)
                 .width(340.dp)
                 .aspectRatio(242f / 390f)
         )

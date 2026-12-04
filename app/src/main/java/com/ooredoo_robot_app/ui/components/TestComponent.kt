@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,6 +32,7 @@ import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /**
@@ -179,9 +179,8 @@ fun TestComponent(
                     bottom.linkTo(viewPlanRef.bottom)
                 }
         ) {
-            // FIXME: replace Home placeholder with the QR code icon from Figma
             Icon(
-                imageVector = Icons.Default.Home,
+                painter = painterResource(R.drawable.ic_qr),
                 contentDescription = "Show QR code",
                 tint = Ink,
                 modifier = Modifier.size(32.dp)
