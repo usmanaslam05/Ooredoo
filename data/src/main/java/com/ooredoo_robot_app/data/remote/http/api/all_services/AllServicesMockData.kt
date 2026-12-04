@@ -12,13 +12,17 @@ object AllServicesMockData {
 
     private fun personalServices() = AllServicesData(
         title = "Personal Plans & Services",
-        subtitle = "Mobile, home internet, devices and everyday account services.",
+        subtitle = "Mobile, home internet, data SIM, devices, family plans and account services.",
         footerSubtitle = "Ask about personal plans and services",
         services = listOf(
             AllServiceData("home_internet", "Home Internet", "Home+ broadband plans", "home"),
             AllServiceData("devices", "Devices", "Phones, watches and more", "plan"),
             AllServiceData("postpaid", "Postpaid Plans", "Shahry mobile plans", "plan"),
             AllServiceData("prepaid", "Prepaid Plans", "Hala SIMs and plans", "plan"),
+            AllServiceData("family_plans", "Family Plans", "Shared mobile plans for families", "plan"),
+            AllServiceData("kids_plans", "Plans for Kids", "Mobile plans and add-ons for children", "plan"),
+            AllServiceData("data_sim", "Data SIM+", "Mobile broadband plans", "plan"),
+            AllServiceData("visitor_sim", "Visitor SIM", "Prepaid plans for visitors to Qatar", "plan"),
             AllServiceData("switch_to_ooredoo", "Switch to Ooredoo", "Keep your number", "business"),
             AllServiceData("esim", "Get an eSIM", "Activate a SIM digitally", "plan"),
             AllServiceData("recharge", "Recharge", "Top up your prepaid account", "plan"),

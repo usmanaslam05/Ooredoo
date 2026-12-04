@@ -49,7 +49,7 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun AllServicesScreen(
     onBack: () -> Unit = {},
-    onOpenPlans: () -> Unit = {},
+    onOpenPlans: (AllServiceItem) -> Unit = {},
     onEndConversation: () -> Unit = {},
     viewModel: AllServicesViewModel = hiltViewModel()
 ) {
@@ -89,7 +89,7 @@ private fun AllServicesScreenContent(
     selectedTab: AccountType,
     onTabSelected: (AccountType) -> Unit,
     onBack: () -> Unit,
-    onOpenPlans: () -> Unit,
+    onOpenPlans: (AllServiceItem) -> Unit,
     onEndConversation: () -> Unit
 ) {
     var isObotExpanded by remember { mutableStateOf(false) }
@@ -189,7 +189,7 @@ private fun AllServicesGrid(
     items: List<AllServiceItem>,
     horizontal: Boolean,
     listState: LazyListState,
-    onItemClick: () -> Unit
+    onItemClick: (AllServiceItem) -> Unit
 ) {
     if (horizontal) {
         LazyRow(
@@ -200,7 +200,7 @@ private fun AllServicesGrid(
             items(items, key = { it.id }) { item ->
                 AllServiceTile(
                     item = item,
-                    onItemClick = onItemClick,
+                    onItemClick = { onItemClick(item) },
                     modifier = Modifier
                         .fillParentMaxWidth(0.46f)
                         .aspectRatio(TileAspectRatio)
@@ -219,7 +219,7 @@ private fun AllServicesGrid(
         items(items, key = { it.id }) { item ->
             AllServiceTile(
                 item = item,
-                onItemClick = onItemClick,
+                onItemClick = { onItemClick(item) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(TileAspectRatio)

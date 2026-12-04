@@ -51,7 +51,8 @@ data class ComparePlanOption(
     val summary: String,
     val price: String,
     val isSelected: Boolean = false,
-    val isCurrent: Boolean = false
+    val isCurrent: Boolean = false,
+    val features: List<String> = emptyList()
 )
 
 /** "Compare with..." sheet content: pick up to 2 plans to compare with the current one. */

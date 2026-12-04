@@ -7,7 +7,11 @@ sealed class Screen(val route: String) {
     data object Welcome : Screen("welcome")
     data object Home : Screen("home")
     data object AllServices : Screen("all_services")
-    data object Plans : Screen("plans")
+    data object Plans : Screen("plans/{serviceId}") {
+        const val serviceIdArg = "serviceId"
+
+        fun createRoute(serviceId: String) = "plans/$serviceId"
+    }
     data object Booths : Screen("booths")
     data object Schedule : Screen("schedule")
 }

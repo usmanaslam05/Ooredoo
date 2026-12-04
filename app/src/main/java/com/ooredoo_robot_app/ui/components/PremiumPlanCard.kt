@@ -2,15 +2,23 @@ package com.ooredoo_robot_app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +29,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -28,14 +37,16 @@ import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.Gold
 import com.ooredoo_robot_app.core.design_system.theme.GoldDark
 import com.ooredoo_robot_app.core.design_system.theme.GoldLight
+import com.ooredoo_robot_app.core.design_system.theme.GoldMedium
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.NightSurface
 import com.ooredoo_robot_app.core.design_system.theme.NightMuted
+import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
+import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.PremiumDark
 import com.ooredoo_robot_app.core.design_system.theme.PremiumGlow
-import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /**
@@ -53,28 +64,60 @@ fun PremiumPlanCard(
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {}
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
-    val goldBrush = Brush.horizontalGradient(listOf(GoldLight, GoldDark))
+    val goldBrush = Brush.horizontalGradient(listOf(GoldLight, GoldMedium, GoldDark))
 
+    /* Same layout as Plan Card */
     ConstraintLayout(
         modifier = modifier
-            .clip(shape)
-            // dark card with a warm glow in the top right corner
+            .fillMaxSize()
+            // no clip(): the recommended tag overlaps the top border, outside the card bounds
             .background(
                 Brush.linearGradient(
                     0f to PremiumDark,
                     0.6f to PremiumDark,
                     1f to PremiumGlow,
-                    start = Offset(0f, Float.POSITIVE_INFINITY),   // bottom left
-                    end = Offset(Float.POSITIVE_INFINITY, 0f)      // top right
-                )
+                    start = Offset(0f, Float.POSITIVE_INFINITY),
+                    end = Offset(Float.POSITIVE_INFINITY, 0f)
+                ),
+                shape = OoredooShapes.extraLarge
             )
-            .border(1.5.dp, Gold.copy(alpha = 0.7f), shape)
+            .border(1.5.dp, Gold.copy(alpha = 0.7f), OoredooShapes.extraLarge)
             .padding(28.dp)
-    ) {
-        val (categoryIconRef, categoryRef, nameRef, priceRef, periodRef, featuresRef, viewPlanRef, qrRef) = createRefs()
+    )
+    {
+        val (categoryIconRef, categoryRef, nameRef, priceRef, featuresRef, viewPlanRef, qrRef) = createRefs()
 
-        // FIXME: replace Home placeholder with the crown icon from Figma
+        /* Recommended tag: centred on the top border, aligned to the right content edge */
+//        if (false) {
+//            RecommendedTag(
+//                modifier = Modifier
+//                    // the card padding (28.dp) pushes the content down, so lift the tag back onto the border,
+//                    // plus 12.dp so it sits a little above the border instead of centred on it
+////                    .offset(y = (-28).dp)
+//                    // elevation: soft shadow so the tag floats above the card border
+//                    .shadow(8.dp, PillShape)
+//                    .constrainAs(recommendedTagConstraint) {
+//                        end.linkTo(parent.end, margin = 20.dp)
+//                        top.linkTo(parent.top)
+//                        bottom.linkTo(parent.top)
+//                    }
+//            )
+//        }
+
+//        if(false){
+//            Icon(
+//                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+//                    .constrainAs(tickIconConstraint){
+//                        end.linkTo(parent.end, margin = 28.dp)
+//                        top.linkTo(parent.top, margin = 28.dp)
+//                    },
+//                painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_selected_check),
+//                contentDescription = "",
+//                tint = Color.Unspecified
+//            )
+//        }
+
+
         Icon(
             imageVector = Icons.Default.Home,
             contentDescription = null,
@@ -84,7 +127,6 @@ fun PremiumPlanCard(
                 .constrainAs(categoryIconRef) {
                     start.linkTo(parent.start)
                     top.linkTo(categoryRef.top)
-                    bottom.linkTo(categoryRef.bottom)
                 }
         )
 
@@ -94,7 +136,7 @@ fun PremiumPlanCard(
             color = Gold,
             modifier = Modifier.constrainAs(categoryRef) {
                 top.linkTo(parent.top)
-                start.linkTo(categoryIconRef.end, margin = 10.dp)
+                start.linkTo(categoryIconRef.end, margin = OoredooTheme.spacing.xs)
             }
         )
 
@@ -103,85 +145,117 @@ fun PremiumPlanCard(
             style = MaterialTheme.typography.headlineMedium,
             color = Color.White,
             modifier = Modifier.constrainAs(nameRef) {
-                top.linkTo(categoryRef.bottom, margin = 12.dp)
+                top.linkTo(categoryRef.bottom, margin = OoredooTheme.spacing.lg)
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 width = Dimension.fillToConstraints
             }
         )
 
-        // price is painted with the gold gradient
-        Text(
-            text = price,
-            style = MaterialTheme.typography.displayMedium.copy(brush = goldBrush),
+        BoxWithConstraints(
             modifier = Modifier.constrainAs(priceRef) {
-                top.linkTo(nameRef.bottom, margin = 12.dp)
+                top.linkTo(nameRef.bottom, margin = OoredooTheme.spacing.lg)
                 start.linkTo(parent.start)
+                end.linkTo(parent.end)
+                width = Dimension.fillToConstraints
             }
-        )
-
-        Text(
-            text = period,
-            style = MaterialTheme.typography.bodyMedium,
-            color = NightMuted,
-            modifier = Modifier.constrainAs(periodRef) {
-                start.linkTo(priceRef.end, margin = 8.dp)
-                baseline.linkTo(priceRef.baseline)
+        ) {
+            val compactPriceStyle = when {
+                maxWidth < 180.dp -> MaterialTheme.typography.titleLarge
+                maxWidth < 240.dp -> MaterialTheme.typography.headlineSmall
+                else -> MaterialTheme.typography.displaySmall
             }
-        )
+            val compactPeriod = maxWidth < 240.dp
 
-        // FIXME: add the faint crown watermark behind the features (image from Figma)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = price,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        brush = goldBrush
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+//                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .alignByBaseline()
+                )
+                Spacer(Modifier.width(OoredooTheme.spacing.xs))
+                Text(
+                    text = period,
+                    style = if (compactPeriod) {
+                        MaterialTheme.typography.labelSmall
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
+                    color = NightMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.alignByBaseline()
+                )
+            }
+        }
+
         Text(
             text = features.joinToString("\n"),
             style = MaterialTheme.typography.bodyLarge,
             color = NightMuted,
+            maxLines = 5,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.constrainAs(featuresRef) {
-                top.linkTo(priceRef.bottom, margin = 20.dp)
+                top.linkTo(priceRef.bottom, margin = OoredooTheme.spacing.lg)
+                bottom.linkTo(viewPlanRef.top, margin = OoredooTheme.spacing.lg)
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 width = Dimension.fillToConstraints
+                height = Dimension.fillToConstraints
             }
         )
 
-        /* View plan: gold gradient pill with a soft glow */
-        Box(
-            contentAlignment = Alignment.Center,
+        Button(
+            onClick = onViewPlanClick,
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
             modifier = Modifier
-                .height(72.dp)
-                .shadow(16.dp, PillShape, ambientColor = Gold.copy(alpha = 0.4f), spotColor = Gold.copy(alpha = 0.4f))
                 .clip(PillShape)
                 .background(goldBrush)
-                .clickable(onClick = onViewPlanClick)
-                .padding(horizontal = 32.dp)
-                .constrainAs(viewPlanRef) {
-                    top.linkTo(featuresRef.bottom, margin = 24.dp)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = OoredooShapes.small,
+                    ambientColor = Color(0x4DD9B66C),
+                    spotColor = Color(0x4DD9B66C)
+                )
+                .wrapContentSize()
+                .height(72.dp)
+                .constrainAs(viewPlanRef){
                     start.linkTo(parent.start)
+                    top.linkTo(featuresRef.bottom, margin = OoredooTheme.spacing.xl)
                     bottom.linkTo(parent.bottom)
-                    // keep the buttons at the bottom when the card is taller than its content
                     verticalBias = 1f
                 }
         ) {
             Text(
+//                modifier = Modifier.padding(vertical = OoredooTheme.spacing.sm, horizontal = OoredooTheme.spacing.sm),
                 text = "View plan",
                 style = MaterialTheme.typography.titleMedium,
                 color = Ink
             )
         }
 
-        /* QR button: dark circle with a gold border */
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(72.dp)
-                .clip(RoundShape)
+        IconButton(
+            onClick = onQrClick,
+            modifier = Modifier.constrainAs(qrRef){
+                end.linkTo(parent.end)
+                start.linkTo(viewPlanRef.end, margin = OoredooTheme.spacing.lg)
+                top.linkTo(viewPlanRef.top)
+                bottom.linkTo(viewPlanRef.bottom)
+            }.clip(OoredooShapes.medium)
                 .background(NightSurface)
-                .border(1.dp, Gold.copy(alpha = 0.7f), RoundShape)
-                .clickable(onClick = onQrClick)
-                .constrainAs(qrRef) {
-                    start.linkTo(viewPlanRef.end, margin = 12.dp)
-                    top.linkTo(viewPlanRef.top)
-                    bottom.linkTo(viewPlanRef.bottom)
-                }
+                .border(1.dp, Gold.copy(alpha = 0.7f), OoredooShapes.medium)
+                .padding(5.dp)
         ) {
             // FIXME: replace Home placeholder with the QR code icon from Figma
             Icon(
@@ -192,11 +266,172 @@ fun PremiumPlanCard(
             )
         }
     }
+    /* Premium Plan Card */
+//    ConstraintLayout(
+//        modifier = modifier
+//            .fillMaxSize()
+////            .clip(OoredooShapes.large)
+////            // dark card with a warm glow in the top right corner
+//            .background(
+//                Brush.linearGradient(
+//                    0f to PremiumDark,
+//                    0.6f to PremiumDark,
+//                    1f to PremiumGlow,
+//                    start = Offset(0f, Float.POSITIVE_INFINITY),   // bottom left
+//                    end = Offset(Float.POSITIVE_INFINITY, 0f)      // top right
+//                ),
+//                shape = OoredooShapes.extraLarge
+//            )
+////            .border(1.5.dp, Gold.copy(alpha = 0.7f), shape)
+//            .padding(OoredooTheme.spacing.lg)
+//    )
+//    {
+//        val (categoryIconRef, categoryRef, nameRef, priceRef, periodRef, featuresRef, viewPlanRef, qrRef) = createRefs()
+//
+//        // FIXME: replace Home placeholder with the crown icon from Figma
+//        Icon(
+//            imageVector = Icons.Default.Home,
+//            contentDescription = null,
+//            tint = Gold,
+//            modifier = Modifier
+////                .size(24.dp)
+//                .constrainAs(categoryIconRef) {
+//                    start.linkTo(parent.start)
+//                    top.linkTo(categoryRef.top)
+////                    bottom.linkTo(categoryRef.bottom)
+//                }
+//        )
+//
+//        Text(
+//            text = category.uppercase(),
+//            style = MaterialTheme.typography.labelMedium,
+//            color = Gold,
+//            modifier = Modifier.constrainAs(categoryRef) {
+//                top.linkTo(parent.top)
+//                start.linkTo(categoryIconRef.end, margin = OoredooTheme.spacing.xs)
+//            }
+//        )
+//
+//        Text(
+//            text = name,
+//            style = MaterialTheme.typography.headlineMedium,
+//            color = Color.White,
+//            modifier = Modifier.constrainAs(nameRef) {
+//                top.linkTo(categoryRef.bottom, margin = OoredooTheme.spacing.sm)
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                width = Dimension.fillToConstraints
+//            }
+//        )
+//
+//        // price is painted with the gold gradient
+//        Text(
+//            text = price,
+//            style = MaterialTheme.typography.displaySmall.copy(brush = goldBrush),
+//            modifier = Modifier.constrainAs(priceRef) {
+//                top.linkTo(nameRef.bottom, margin = OoredooTheme.spacing.sm)
+//                start.linkTo(parent.start)
+//            }
+//        )
+//
+//        Text(
+//            text = period,
+//            style = MaterialTheme.typography.bodyMedium,
+//            color = NightMuted,
+//            modifier = Modifier.constrainAs(periodRef) {
+//                start.linkTo(priceRef.end)
+//                end.linkTo(parent.end)
+//                width = Dimension.fillToConstraints
+//                baseline.linkTo(priceRef.baseline)
+//            }
+//        )
+//
+//        // FIXME: add the faint crown watermark behind the features (image from Figma)
+//        Text(
+//            text = features.joinToString("\n"),
+//            style = MaterialTheme.typography.bodyLarge,
+//            color = NightMuted,
+//            maxLines = 5,
+//            overflow = TextOverflow.Ellipsis,
+//            modifier = Modifier.constrainAs(featuresRef) {
+//                top.linkTo(priceRef.bottom, margin = OoredooTheme.spacing.lg)
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                bottom.linkTo(viewPlanRef.top, margin = OoredooTheme.spacing.lg)
+//                width = Dimension.fillToConstraints
+//                height = Dimension.fillToConstraints
+//            }
+//        )
+//
+//        /* View plan: gold gradient pill with a soft glow */
+//        Button(
+//            onClick = onViewPlanClick,
+//            colors = ButtonDefaults.buttonColors(
+//                containerColor = Color.Transparent
+//            ),
+////            contentAlignment = Alignment.Center,
+//            modifier = Modifier
+////                .height(72.dp)
+////                .shadow(16.dp, PillShape, ambientColor = Gold.copy(alpha = 0.4f), spotColor = Gold.copy(alpha = 0.4f))
+//                .clip(PillShape)
+//                .background(goldBrush)
+//                .shadow(
+//                    elevation = 14.dp,
+//                    shape = OoredooShapes.small,
+//                    ambientColor = Color(0x4DD9B66C),
+//                    spotColor = Color(0x4DD9B66C)
+//                )
+////                .clickable(onClick = onViewPlanClick)
+////                .padding(horizontal = 32.dp)
+//                .constrainAs(viewPlanRef) {
+//                    top.linkTo(featuresRef.bottom, margin = OoredooTheme.spacing.xl)
+//                    start.linkTo(parent.start)
+//                    bottom.linkTo(parent.bottom)
+//                    verticalBias = 1f
+//                }
+//        ) {
+//            Text(
+//                modifier = Modifier.padding(vertical = OoredooTheme.spacing.sm, horizontal = 19.dp),
+//                text = "View plan",
+//                style = MaterialTheme.typography.titleMedium,
+//                color = Ink
+//            )
+//        }
+//
+//        /* QR button: dark circle with a gold border */
+//        IconButton(
+//            onClick = onQrClick,
+////            contentAlignment = Alignment.Center,
+//            modifier = Modifier
+////                .size(72.dp)
+//                .clip(RoundShape)
+//                .background(NightSurface)
+//                .border(1.dp, Gold.copy(alpha = 0.7f), RoundShape)
+//                .padding(horizontal = 24.dp, vertical = 22.5.dp)
+////                .clickable(onClick = onQrClick)
+//                .constrainAs(qrRef) {
+//                    start.linkTo(viewPlanRef.end, margin = 10.dp)
+//                    end.linkTo(parent.end)
+//                    top.linkTo(viewPlanRef.top)
+//                    bottom.linkTo(viewPlanRef.bottom)
+//                    width = Dimension.fillToConstraints
+//                }
+//        ) {
+//            // FIXME: replace Home placeholder with the QR code icon from Figma
+//            Icon(
+//                imageVector = Icons.Default.Home,
+//                contentDescription = "Show QR code",
+//                tint = Gold,
+//                modifier = Modifier.fillMaxSize()
+//            )
+//        }
+//    }
+    /* Premium Plan Card */
 }
 
 @Preview(
     showBackground = true,
-    backgroundColor = 0xFFF6F4F3,
+//    backgroundColor = 0xFFF6F4F3,
     name = PreviewDimen.name,
     device = PreviewDimen.device
 )
@@ -212,10 +447,9 @@ fun PremiumPlanCardPreview() {
                 "Unlimited mins & SMS",
                 "200 GB roaming data"
             ),
-//            modifier = Modifier
-//                .padding(24.dp)
-//                .width(340.dp)
-//                .height(520.dp)
+            modifier = Modifier
+                .width(340.dp)
+                .aspectRatio(242f / 390f)
         )
     }
 }

@@ -20,12 +20,17 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import com.ooredoo_robot_app.ui.components.CompareColumn
 import com.ooredoo_robot_app.ui.components.QRCodeScanner
 import com.ooredoo_robot_app.ui.components.ComparePlanOption
@@ -38,10 +43,19 @@ import com.ooredoo_robot_app.ui.components.PlanDetailsContent
 import com.ooredoo_robot_app.ui.components.SheetFeature
 import com.ooredoo_robot_app.ui.components.SheetTerm
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
+import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
+import com.ooredoo_robot_app.domain.remote.http.repository.plans.PlansRepository
+import com.ooredoo_robot_app.domain.remote.http.usecase.plans.GetPlansUseCase
+import com.ooredoo_robot_app.domain.utils.Result
 import com.ooredoo_robot_app.ui.components.CompareButton
 import com.ooredoo_robot_app.ui.components.EndSessionContent
 import com.ooredoo_robot_app.ui.components.ObotChatScreen
@@ -57,9 +71,20 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlansScreen(
+    serviceId: String = "postpaid",
     onBack: () -> Unit = {},
-    onEndConversation: () -> Unit = {}
+    onEndConversation: () -> Unit = {},
+    viewModel: PlansViewModel = hiltViewModel()
 ){
+    val screenState by viewModel.uiState.collectAsStateWithLifecycle()
+    val catalog = screenState.catalog
+    val uiState = screenState.uiState
+    var selectedCategory by remember(serviceId) { mutableStateOf("All") }
+
+    LaunchedEffect(serviceId) {
+        viewModel.loadPlans(serviceId)
+    }
+
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
     var selectedPlan by remember { mutableStateOf<PlanItem?>(null) }
     var selectedSheetTab by remember { mutableIntStateOf(0) }
@@ -80,27 +105,29 @@ fun PlansScreen(
     val compareDetailsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var compareTab by remember { mutableIntStateOf(0) }
     val compareSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // FIXME: replace with the plans returned by the API for the selected tab
     var comparePlans by remember {
-        mutableStateOf(
-            listOf(
-                ComparePlanOption("Qatarna+ Pro", "Unlimited GB · Unlimited local mins", "QR 280", isCurrent = true),
-                ComparePlanOption("Qatarna+ Premium", "Unlimited GB in Qatar & GCC · Unlimited mins & SMS", "QR 405"),
-                ComparePlanOption("Qatarna+ Platinum", "Unlimited data in 33 countries · Unlimited mins & SMS", "QR 750"),
-                ComparePlanOption("Data SIM+ Platinum", "Unlimited data in Qatar & GCC", "QR 550"),
-                ComparePlanOption("Qatarna+ Al Nokhba", "Unlimited GB in Qatar & GCC · Unlimited mins & SMS", "QR 1,200")
-            )
-        )
+        mutableStateOf(emptyList<ComparePlanOption>())
     }
 
+    LaunchedEffect(catalog) {
+        comparePlans = catalog?.plans.orEmpty().mapIndexed { index, plan ->
+            ComparePlanOption(
+                name = plan.name,
+                summary = plan.features.take(2).joinToString(" · "),
+                price = plan.price,
+                isCurrent = index == 0,
+                features = plan.features
+            )
+        }
+    }
 
     ProductServicesEnquiries(
-        title = "Postpaid plans",
+        title = catalog?.title ?: "Plans & services",
         backLabel = "All categories",
-        footerSubtitle = "Ask about Postpaid plans",
+        footerSubtitle = catalog?.footerSubtitle ?: "Ask about plans and services",
         onBack = onBack,
         onEndConversation = onEndConversation,
-        subtitle = "Choose a plan family, then tap a plan to see its details.",
+        subtitle = catalog?.subtitle ?: "Loading plans and products...",
         onObotExpandedChange = { isObotExpanded = it }
     )
     { isObotExpanded ->
@@ -127,8 +154,12 @@ fun PlansScreen(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ){
-                    tabs.forEach {
-                        PlanTab(it.text, isSelected = it.isSelected)
+                    planCategories(catalog).forEach { category ->
+                        PlanTab(
+                            text = category,
+                            isSelected = selectedCategory == category,
+                            onClick = { selectedCategory = category }
+                        )
                     }
                 }
             }
@@ -153,39 +184,42 @@ fun PlansScreen(
                         width = Dimension.fillToConstraints
                     }
             ){
-                PlanCardGrid(
-                    horizontalOrientation = isObotExpanded,
-                    onViewPlanClick = {
-                        selectedSheetTab = 0
-                        selectedPlan = it
-                    },
-                    onQrClick = {
-                        qrPlan = it
-                        showQrCode = true
-                    },
-                    plans = listOf(
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
-                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
-                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
-                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Go", "QR 130", isPremium = false,
-                            listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = false,
-                            listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
-                        PlanItem("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
-                            listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
-                        PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = false,
-                            listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
-                        PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = false,
-                            listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
-                        PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
-                            listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data")),
-                        PlanItem("Al Nokhba · VIP", "Qatarna+ Al Nokhba", "QR 1,200", isPremium = false,
-                            listOf("Unlimited data in 33 countries", "Unlimited mins & SMS", "200 GB roaming data"))
+                when (uiState) {
+                    BaseUiState.Idle, BaseUiState.Loading -> CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center)
                     )
-                )
+                    is BaseUiState.Error<*> -> Text(
+                        text = uiState.msg,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                    is BaseUiState.Success<*> -> PlanCardGrid(
+                        horizontalOrientation = isObotExpanded,
+                        onViewPlanClick = {
+                            selectedSheetTab = 0
+                            selectedPlan = it
+                        },
+                        onQrClick = {
+                            qrPlan = it
+                            showQrCode = true
+                        },
+                        plans = catalog?.plans.orEmpty()
+                            .filter { selectedCategory == "All" || it.category == selectedCategory }
+                            .map { plan ->
+                                PlanItem(
+                                    category = plan.category,
+                                    name = plan.name,
+                                    price = plan.price,
+                                    isPremium = plan.isPremium,
+                                    features = plan.features,
+                                    isRecommended = plan.isRecommended,
+                                    id = plan.id,
+                                    pricePeriod = plan.pricePeriod,
+                                    description = plan.description
+                                )
+                            }
+                    )
+                }
             }
             /* Plan Cards */
 
@@ -224,26 +258,14 @@ fun PlansScreen(
                 PlanDetailsContent(
                     category = "${plan.category} plans",
                     title = plan.name,
-                    tabs = listOf("Plan details", "International minutes", "Benefits"),
+                    tabs = listOf("Plan details"),
                     selectedTabIndex = selectedSheetTab,
-                    features = listOf(
-                        SheetFeature("15 GB", "Local data", icon),
-                        SheetFeature("500", "Local mins & SMS", icon),
-                        SheetFeature("Unlimited", "WhatsApp data", icon),
-                        SheetFeature("Discount on Special Number", "up to 1,000 QR", icon),
-                        SheetFeature("Up to 300", "International mins & SMS", icon),
-                        SheetFeature("Urban Point", "subscription", icon)
-                    ),
-                    terms = listOf(
-                        SheetTerm("Enjoy QR10 off for the first 4 months, then pay QR140.", icon),
-                        SheetTerm(
-                            "Gives 15 GB of local data at full speed. After consuming 100% of allowances given, " +
-                                    "speed will be throttled to 128Kbps and the customer can still enjoy unlimited " +
-                                    "access to the internet at the throttled speed.",
-                            icon
-                        )
-                    ),
+                    features = plan.features.map { SheetFeature(it, "", icon) },
+                    terms = plan.description.takeIf(String::isNotBlank)?.let {
+                        listOf(SheetTerm(it, icon))
+                    }.orEmpty(),
                     price = plan.price,
+                    period = plan.pricePeriod,
                     // scrollable so the content can be reached while the sheet is only half open
                     modifier = Modifier
                         .fillMaxWidth()
@@ -319,32 +341,23 @@ fun PlansScreen(
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 containerColor = Color.White
             ) {
-                // FIXME: replace the sample insight and table values with the real comparison from the API
+                val newlyIncludedFeature = other.features.firstOrNull { it !in current.features }
                 ComparePlansDetailsContent(
                     title = "${current.name} vs ${other.name}",
-                    insight = "${other.name} gives you more data and unlimited social apps for " +
-                        "international locations other than Qatar but it costs more.",
+                    insight = newlyIncludedFeature?.let {
+                        "${other.name} includes $it, which is not listed for ${current.name}."
+                    } ?: "Both plans have the same listed features.",
                     firstPlan = CompareColumn("Current", current.name, current.price),
-                    secondPlan = CompareColumn("Qatarna+", other.name, other.price),
-                    rows = listOf(
-                        CompareRow("Local data", CompareValue("Unlimited"), CompareValue("Unlimited")),
-                        CompareRow("Local mins & SMS", CompareValue("Unlimited"), CompareValue("Unlimited")),
+                    secondPlan = CompareColumn("Selected", other.name, other.price),
+                    rows = (current.features + other.features).distinct().map { feature ->
                         CompareRow(
-                            "International",
-                            CompareValue("Not included", CompareValueType.NotIncluded),
-                            CompareValue("Unlimited in 33 Countries")
-                        ),
-                        CompareRow(
-                            "Social media data",
-                            CompareValue("Not included", CompareValueType.NotIncluded),
-                            CompareValue("Unlimited", CompareValueType.Highlight)
-                        ),
-                        CompareRow(
-                            "Roaming",
-                            CompareValue("Not included", CompareValueType.NotIncluded),
-                            CompareValue("30 GB")
+                            feature,
+                            if (feature in current.features) CompareValue("Included")
+                            else CompareValue("Not included", CompareValueType.NotIncluded),
+                            if (feature in other.features) CompareValue("Included")
+                            else CompareValue("Not included", CompareValueType.NotIncluded)
                         )
-                    ),
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
@@ -383,25 +396,75 @@ fun PlansScreen(
     /* QR Code Scanning  */
 }
 
-data class TabsData(
-    val text: String,
-    val isSelected: Boolean
-)
-
-
-private val tabs = listOf(
-    TabsData(text = "All", isSelected = true),
-    TabsData(text = "Shahry+", isSelected = false),
-    TabsData(text = "Qatarna+", isSelected = false),
-    TabsData(text = "Family", isSelected = false),
-    TabsData(text = "Kids", isSelected = false),
-    TabsData(text = "Data SIM", isSelected = false),
-)
+private fun planCategories(catalog: PlansCatalog?): List<String> =
+    listOf("All") + catalog?.plans?.map { it.category }?.distinct().orEmpty()
 
 @Preview(showSystemUi = true,
     name = PreviewDimen.name,
     device = PreviewDimen.device)
 @Composable
 fun PlansScreenPreview(){
-    PlansScreen()
+    Ooredoo_Robot_AppTheme {
+        val viewModel = remember {
+            PlansViewModel(GetPlansUseCase(PlansPreviewRepository))
+        }
+        PlansScreen(viewModel = viewModel)
+    }
+}
+
+private object PlansPreviewRepository : PlansRepository {
+    override suspend fun getPlans(serviceId: String): Result<PlansCatalog> = Result.Success(
+        PlansCatalog(
+            serviceId = serviceId,
+            title = "Postpaid Plans",
+            subtitle = "Shahry+ and Qatarna+ postpaid plans from Ooredoo.",
+            footerSubtitle = "Ask about postpaid plans",
+            plans = listOf(
+                PlanOffer(
+                    id = "preview-shahry-go",
+                    category = "Shahry+",
+                    name = "Shahry+ Go",
+                    price = "QR 130",
+                    pricePeriod = "/month",
+                    features = listOf("15 GB local data", "500 local minutes and SMS", "Up to 300 international minutes"),
+                    description = "Unlimited WhatsApp data and Urban Point subscription.",
+                    isRecommended = true
+                ),
+                PlanOffer(
+                    id = "preview-shahry-super",
+                    category = "Shahry+",
+                    name = "Shahry+ Super",
+                    price = "QR 165",
+                    pricePeriod = "/month",
+                    features = listOf("25 GB local data", "Unlimited local minutes and SMS", "20 GB social data"),
+                    description = "Up to 300 international minutes and entertainment benefits."
+                ),
+                PlanOffer(
+                    id = "preview-qatarna-pro",
+                    category = "Qatarna+",
+                    name = "Qatarna+ Pro",
+                    price = "QR 280",
+                    pricePeriod = "/month",
+                    features = listOf("Unlimited data in Qatar", "Unlimited local minutes and SMS", "15 GB roaming data"),
+                    description = "Up to 500 international minutes and SMS."
+                ),
+                PlanOffer(
+                    id = "preview-qatarna-al-nokhba",
+                    category = "Qatarna+",
+                    name = "Qatarna+ Al Nokhba",
+                    price = "QR 1,200",
+                    pricePeriod = "/month",
+                    features = listOf(
+                        "Unlimited data in Qatar, GCC and 31 countries",
+                        "Unlimited minutes and SMS in Qatar, GCC and 31 countries",
+                        "200 GB roaming data",
+                        "500 roaming minutes",
+                        "Entertainment and lifestyle benefits"
+                    ),
+                    description = "Premium roaming and lifestyle benefits.",
+                    isPremium = true
+                )
+            )
+        )
+    )
 }

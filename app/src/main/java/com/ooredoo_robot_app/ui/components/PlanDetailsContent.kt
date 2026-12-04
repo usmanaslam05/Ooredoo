@@ -195,7 +195,7 @@ fun PlanDetailsContent(
                     Text(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(feature.boldText) }
-                            append(" ${feature.text}")
+                            if (feature.text.isNotBlank()) append(" ${feature.text}")
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         color = Ink,

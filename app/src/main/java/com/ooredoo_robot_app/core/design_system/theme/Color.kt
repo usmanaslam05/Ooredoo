@@ -39,9 +39,10 @@ val LineDark = Color(0x1FFFFFFF)             // (est.) dividers on dark (white 1
 
 // Status
 // Premium (VIP) plan card
-val GoldLight = Color(0xFFF2E2AE)              // (est.) gold highlight
+val GoldLight = Color(0xFFF4E1AE)              // (est.) gold highlight
+val GoldMedium = Color(0xFFD9B66C)              // (est.) gold highlight
 val Gold = Color(0xFFD8BE7C)                   // (est.) gold text / borders
-val GoldDark = Color(0xFFB8935A)               // (est.) gold gradient end
+val GoldDark = Color(0xFFB8904A)               // (est.) gold gradient end
 val PremiumDark = Color(0xFF14100E)            // (est.) premium card background
 val PremiumGlow = Color(0xFF4A3F2A)            // (est.) warm glow in the card corner
 val OnlineGreen = Color(0xFF12B76A)          // (sampled) online dot

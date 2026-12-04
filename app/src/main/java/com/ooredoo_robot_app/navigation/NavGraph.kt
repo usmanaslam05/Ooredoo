@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.ooredoo_robot_app.ui.all_services.AllServicesScreen
 import com.ooredoo_robot_app.ui.booths.BoothsScreen
 import com.ooredoo_robot_app.ui.home.HomeScreen
@@ -36,7 +38,7 @@ fun AppNavGraph(
         }
         composable(Screen.Home.route) {
             HomeScreen(
-                onOpenPlans = { navController.navigate(Screen.Plans.route) },
+                onOpenPlans = { navController.navigate(Screen.Plans.createRoute("postpaid")) },
                 onOpenAllServices = { navController.navigate(Screen.AllServices.route) },
                 onOpenBooths = { navController.navigate(Screen.Booths.route) }
             )
@@ -44,12 +46,18 @@ fun AppNavGraph(
         composable(Screen.AllServices.route) {
             AllServicesScreen(
                 onBack = { navController.popBackStack() },
-                onOpenPlans = { navController.navigate(Screen.Plans.route) },
+                onOpenPlans = { service ->
+                    navController.navigate(Screen.Plans.createRoute(service.id))
+                },
                 onEndConversation = endConversation
             )
         }
-        composable(Screen.Plans.route) {
+        composable(
+            route = Screen.Plans.route,
+            arguments = listOf(navArgument(Screen.Plans.serviceIdArg) { type = NavType.StringType })
+        ) { backStackEntry ->
             PlansScreen(
+                serviceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
                 onBack = { navController.popBackStack() },
                 onEndConversation = endConversation
             )

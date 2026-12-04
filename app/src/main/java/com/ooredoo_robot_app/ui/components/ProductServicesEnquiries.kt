@@ -76,7 +76,7 @@ fun ProductServicesEnquiries(
             val (headerRef, contentRef, footerRef) = createRefs()
 
             OoredooHeader(
-                showAccessibility = true,
+                showAccessibility = false,
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)
                     start.linkTo(parent.start)
