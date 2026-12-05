@@ -27,10 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.Ink
@@ -186,8 +188,7 @@ fun ComparePlansContent(
                     bottom.linkTo(parent.bottom)
                 }
         ) {
-            // FIXME: replace Home placeholder with the compare (scales) icon from Figma
-            Icon(Icons.Default.Home, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+            Icon(painter = painterResource(R.drawable.ic_compare), contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
             Text(
                 text = "Compare $selectedCount plans",
                 style = MaterialTheme.typography.headlineSmall,

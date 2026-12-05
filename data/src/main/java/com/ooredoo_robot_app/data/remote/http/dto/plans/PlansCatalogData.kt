@@ -17,5 +17,6 @@ data class PlanOfferData(
     val features: List<String>,
     val description: String,
     val isPremium: Boolean = false,
-    val isRecommended: Boolean = false
+    val isRecommended: Boolean = false,
+    val link: String = "https://www.ooredoo.qa/web/en/"
 )

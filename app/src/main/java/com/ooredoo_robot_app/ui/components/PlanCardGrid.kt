@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /** Data for one [PlanCard]. */
@@ -35,13 +36,13 @@ private const val PlanCardAspectRatio = 242f / 390f
 /** Vertically scrollable grid of [PlanCard]s (3 per row). */
 @Composable
 fun PlanCardGrid(
-    plans: List<PlanItem>,
+    plans: List<PlanOffer>,
 //    modifier: Modifier = Modifier,
     columns: Int = 3,
     horizontalOrientation: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    onViewPlanClick: (PlanItem) -> Unit = {},
-    onQrClick: (PlanItem) -> Unit = {}
+    onViewPlanClick: (PlanOffer) -> Unit = {},
+    onQrClick: (PlanOffer) -> Unit = {}
 ) {
     if(!horizontalOrientation){
         LazyVerticalGrid(
@@ -140,23 +141,23 @@ fun PlanCardGrid(
 @Composable
 fun PlanCardGridPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        PlanCardGrid(
-            plans = listOf(
-                PlanItem("Shahry+", "Shahry+ Go", "QR 130",isPremium = false,
-                    listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
-                PlanItem("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = false,
-                    listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
-                PlanItem("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
-                    listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
-                PlanItem("Unlimited social", "Shahry+ Social", "QR 210", isPremium = false,
-                    listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
-                PlanItem("Build your plan", "Shahry+ Select", "QR 100", isPremium = false,
-                    listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
-                PlanItem("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
-                    listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))
-            ),
-//            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(24.dp)
-        )
+//        PlanCardGrid(
+////            plans = listOf(
+////                PlanOffer("Shahry+", "Shahry+ Go", "QR 130",isPremium = false,
+////                    listOf("15 GB local data", "500 local mins & SMS", "Up to 300 intl mins")),
+////                PlanOffer("Shahry+", "Shahry+ Shahid", "QR 145", isPremium = false,
+////                    listOf("8 GB local data", "150 local mins & SMS", "Unlimited Shahid data")),
+////                PlanOffer("Most popular", "Shahry+ Super", "QR 160", isPremium = false,
+////                    listOf("25 GB local data", "Unlimited local mins & SMS", "Up to 300 intl mins")),
+////                PlanOffer("Unlimited social", "Shahry+ Social", "QR 210", isPremium = false,
+////                    listOf("40 GB local data", "Unlimited social data", "Up to 300 intl mins")),
+////                PlanOffer("Build your plan", "Shahry+ Select", "QR 100", isPremium = false,
+////                    listOf("From 8 GB local data", "From 150 local mins & SMS", "Add-ons of your choice")),
+////                PlanOffer("Qatarna+", "Qatarna+ Pro", "QR 280", isPremium = false,
+////                    listOf("Unlimited data in Qatar", "Unlimited mins & SMS", "15 GB roaming data"))
+////            ),
+////            modifier = Modifier.fillMaxSize(),
+//            contentPadding = PaddingValues(24.dp)
+//        )
     }
 }

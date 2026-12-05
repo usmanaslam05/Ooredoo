@@ -22,5 +22,6 @@ private fun PlanOfferData.toDomain() = PlanOffer(
     features = features,
     description = description,
     isPremium = isPremium,
-    isRecommended = isRecommended
+    isRecommended = isRecommended,
+    link = link
 )

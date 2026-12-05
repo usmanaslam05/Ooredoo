@@ -932,7 +932,8 @@ object PlansMockData {
         description: String = "",
         period: String = "/month",
         premium: Boolean = false,
-        recommended: Boolean = false
+        recommended: Boolean = false,
+        link: String = "https://www.ooredoo.qa/web/en/"
     ) = PlanOfferData(
         id = id,
         category = category,
@@ -942,6 +943,7 @@ object PlansMockData {
         features = features.toList(),
         description = description,
         isPremium = premium,
-        isRecommended = recommended
+        isRecommended = recommended,
+        link = link
     )
 }

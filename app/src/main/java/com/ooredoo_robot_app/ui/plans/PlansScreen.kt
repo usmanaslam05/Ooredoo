@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.plans
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import com.ooredoo_robot_app.ui.components.PlanDetailsContent
 import com.ooredoo_robot_app.ui.components.SheetFeature
 import com.ooredoo_robot_app.ui.components.SheetTerm
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.tooling.preview.Preview
@@ -67,6 +69,7 @@ import com.ooredoo_robot_app.ui.components.PlanTab
 import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
 import com.ooredoo_robot_app.ui.components.SessionRatingContent
 import com.ooredoo_robot_app.utils.PreviewDimen
+import com.ooredoo_robot_app.utils.extensions.toQrCode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,14 +89,14 @@ fun PlansScreen(
     }
 
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
-    var selectedPlan by remember { mutableStateOf<PlanItem?>(null) }
+    var selectedPlan by remember { mutableStateOf<PlanOffer?>(null) }
     var selectedSheetTab by remember { mutableIntStateOf(0) }
 
     /* QR code sheet state: the plan to buy on the phone */
     var showQrCode by remember { mutableStateOf(false) }
     // mirrors the chat drag state (set by ProductServicesEnquiries)
     var isObotExpanded by remember { mutableStateOf(false) }
-    var qrPlan by remember { mutableStateOf<PlanItem?>(null) }
+    var qrPlan by remember { mutableStateOf<PlanOffer?>(null) }
     val qrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // skipPartiallyExpanded = false -> sheet opens half way first
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
@@ -206,7 +209,7 @@ fun PlansScreen(
                         plans = catalog?.plans.orEmpty()
                             .filter { selectedCategory == "All" || it.category == selectedCategory }
                             .map { plan ->
-                                PlanItem(
+                                PlanOffer(
                                     category = plan.category,
                                     name = plan.name,
                                     price = plan.price,
@@ -215,7 +218,8 @@ fun PlansScreen(
                                     isRecommended = plan.isRecommended,
                                     id = plan.id,
                                     pricePeriod = plan.pricePeriod,
-                                    description = plan.description
+                                    description = plan.description,
+                                    link = plan.link
                                 )
                             }
                     )
@@ -279,6 +283,9 @@ fun PlansScreen(
                     onCompareClick = { showCompare = true },
                     onCloseClick = {
                         scope.launch { sheetState.hide() }.invokeOnCompletion { selectedPlan = null }
+                    },
+                    onSelectPlanClick = {
+                        //FIXME with navigating to a particular screen on plan selection.
                     }
                 )
         }
@@ -296,7 +303,7 @@ fun PlansScreen(
         ) {
             ComparePlansContent(
                 planName = selectedPlan?.name ?: "",
-                tabs = listOf("Suggested", "Shahry+", "Qatarna+", "Family", "Data SIM"),
+                tabs = listOf("Suggested", "Shahry+", "Qatarna+", "Family", "Data SIM"),//FIXME This is hardcoded. Tabs will be dynamic according to the service selected.
                 selectedTabIndex = compareTab,
                 plans = comparePlans,
                 modifier = Modifier
@@ -382,13 +389,23 @@ fun PlansScreen(
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             containerColor = Color.White
         ) {
-            // FIXME: pass the real QR code image for the plan (qrCode = { ... })
             QRCodeScanner(
                 category = "${qrPlan?.category ?: ""} plans",
-                title = "Buy ${qrPlan?.name ?: ""}",
+                title = qrPlan?.name ?: "",
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 onCloseClick = {
                     scope.launch { qrSheetState.hide() }.invokeOnCompletion { showQrCode = false }
+                },
+                qrCode = {
+                    qrPlan?.let { qr ->
+                        qr.link.toQrCode(400)?.let {
+                            Image(
+                                bitmap = it.asImageBitmap(),
+                                contentDescription = ""
+                            )
+                        }
+
+                    }
                 }
             )
         }

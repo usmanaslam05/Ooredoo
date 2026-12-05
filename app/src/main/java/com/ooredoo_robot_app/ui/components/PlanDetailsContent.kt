@@ -330,8 +330,7 @@ fun PlanDetailsContent(
                         bottom.linkTo(parent.bottom)
                     }
             ) {
-                // FIXME: replace Home placeholder with the compare (scales) icon from Figma
-                Icon(Icons.Default.Home, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(painter = painterResource(R.drawable.ic_compare), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
                 Text("Compare", style = MaterialTheme.typography.titleMedium, color = Ink)
             }
 

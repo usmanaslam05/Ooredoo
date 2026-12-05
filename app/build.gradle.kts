@@ -133,6 +133,10 @@ dependencies {
 
     implementation(project(":newSceneSDK"))
 
+
+    // Qr Code
+    implementation(libs.zxing.core)
+
 //    implementation(project(":domain"))
 //    implementation(project(":data"))
 //    implementation(libs.androidx.core.ktx)
