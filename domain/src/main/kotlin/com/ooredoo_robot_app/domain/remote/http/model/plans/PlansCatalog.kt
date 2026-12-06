@@ -15,8 +15,15 @@ data class PlanOffer(
     val price: String = "",
     val pricePeriod: String = "",
     val features: List<String> = emptyList(),
+    val tabs: List<PlanDetailTab> = emptyList(),
+    val terms: List<String> = emptyList(),
     val description: String = "",
     val isPremium: Boolean = false,
     val isRecommended: Boolean = false,
     val link: String = ""
+)
+
+data class PlanDetailTab(
+    val title: String,
+    val features: List<String>
 )

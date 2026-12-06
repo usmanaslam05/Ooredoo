@@ -233,9 +233,9 @@ private fun ComparePlanRow(
                 }
         ) {
             if (plan.isCurrent) {
-                Icon(Icons.Default.Lock, contentDescription = "Current plan", tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = "Current plan", tint = Color.White, modifier = Modifier.size(28.dp))
             } else if (plan.isSelected) {
-                Icon(Icons.Default.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(painter = painterResource(R.drawable.ic_tick), contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
 

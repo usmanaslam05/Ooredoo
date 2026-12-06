@@ -208,20 +208,6 @@ fun PlansScreen(
                         },
                         plans = catalog?.plans.orEmpty()
                             .filter { selectedCategory == "All" || it.category == selectedCategory }
-                            .map { plan ->
-                                PlanOffer(
-                                    category = plan.category,
-                                    name = plan.name,
-                                    price = plan.price,
-                                    isPremium = plan.isPremium,
-                                    features = plan.features,
-                                    isRecommended = plan.isRecommended,
-                                    id = plan.id,
-                                    pricePeriod = plan.pricePeriod,
-                                    description = plan.description,
-                                    link = plan.link
-                                )
-                            }
                     )
                 }
             }
@@ -249,6 +235,11 @@ fun PlansScreen(
     /* Plan details bottom sheet: opens half way, drag up to expand.
        Keep it outside ConstraintLayout: it lives in its own window, so constrainAs does not apply. */
     selectedPlan?.let { plan ->
+        val planTabs = plan.tabs.filter { it.title.isNotBlank() && it.features.isNotEmpty() }
+        val selectedFeatures = planTabs
+            .getOrNull(selectedSheetTab.coerceIn(0, (planTabs.size - 1).coerceAtLeast(0)))
+            ?.features
+            ?: plan.features
         ModalBottomSheet(
             onDismissRequest = { selectedPlan = null },
             sheetState = sheetState,
@@ -262,12 +253,10 @@ fun PlansScreen(
                 PlanDetailsContent(
                     category = "${plan.category} plans",
                     title = plan.name,
-                    tabs = listOf("Plan details"),
+                    tabs = planTabs.map { it.title },
                     selectedTabIndex = selectedSheetTab,
-                    features = plan.features.map { SheetFeature(it, "", icon) },
-                    terms = plan.description.takeIf(String::isNotBlank)?.let {
-                        listOf(SheetTerm(it, icon))
-                    }.orEmpty(),
+                    features = selectedFeatures.map { SheetFeature(it, "", icon) },
+                    terms = plan.terms.map { SheetTerm(it, icon) },
                     price = plan.price,
                     period = plan.pricePeriod,
                     // scrollable so the content can be reached while the sheet is only half open
@@ -293,7 +282,7 @@ fun PlansScreen(
 
 
     /* Compare Plans Bottom Sheet */
-    if (showCompare && !isObotExpanded) {
+    if (showCompare /*&& !isObotExpanded*/) {
         ModalBottomSheet(
             onDismissRequest = { showCompare = false },
             sheetState = compareSheetState,

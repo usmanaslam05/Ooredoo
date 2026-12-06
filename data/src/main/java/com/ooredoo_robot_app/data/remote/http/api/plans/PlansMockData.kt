@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.data.remote.http.api.plans
 
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanOfferData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlansCatalogData
+import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanDetailTabData
 
 object PlansMockData {
     private val catalogs = listOf(
@@ -934,16 +935,62 @@ object PlansMockData {
         premium: Boolean = false,
         recommended: Boolean = false,
         link: String = "https://www.ooredoo.qa/web/en/"
-    ) = PlanOfferData(
-        id = id,
-        category = category,
-        name = name,
-        price = price,
-        pricePeriod = period,
-        features = features.toList(),
-        description = description,
-        isPremium = premium,
-        isRecommended = recommended,
-        link = link
-    )
+    ): PlanOfferData {
+        val featureList = features.toList()
+        val internationalFeatures = featureList.filter {
+            val value = it.lowercase()
+            value.contains("international") || value.contains("roaming") || value.contains("abroad")
+        }
+        val benefitsFeatures = featureList.filter {
+            val value = it.lowercase()
+            value.contains("benefit") ||
+                value.contains("subscription") ||
+                value.contains("entertainment") ||
+                value.contains("urban point") ||
+                value.contains("whatsapp") ||
+                value.contains("social") ||
+                value.contains("shahid") ||
+                value.contains("streaming") ||
+                value.contains("discount")
+        }
+        val planDetailFeatures = (featureList - internationalFeatures - benefitsFeatures).ifEmpty {
+            featureList.take(2)
+        }
+        val tabs = buildList {
+            val details = planDetailFeatures.distinct()
+            if (details.isNotEmpty()) add(PlanDetailTabData("Plan details", details))
+
+            val international = internationalFeatures.distinct()
+            if (international.isNotEmpty()) {
+                add(PlanDetailTabData("International minutes", international))
+            }
+
+            val benefits = benefitsFeatures.distinct()
+            if (benefits.isNotEmpty()) add(PlanDetailTabData("Benefits", benefits))
+        }
+        val terms = buildList {
+            if (description.isNotBlank()) add(description)
+            featureList.forEach { feature ->
+                if (feature.lowercase().contains("valid") || feature.lowercase().contains("subject")) add(feature)
+            }
+            if (isEmpty()) {
+                featureList.forEach { feature -> add("Included allowance: $feature") }
+            }
+        }
+
+        return PlanOfferData(
+            id = id,
+            category = category,
+            name = name,
+            price = price,
+            pricePeriod = period,
+            features = featureList,
+            tabs = tabs,
+            terms = terms,
+            description = description,
+            isPremium = premium,
+            isRecommended = recommended,
+            link = link
+        )
+    }
 }
