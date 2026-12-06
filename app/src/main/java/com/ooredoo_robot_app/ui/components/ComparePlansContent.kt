@@ -54,7 +54,9 @@ data class ComparePlanOption(
     val price: String,
     val isSelected: Boolean = false,
     val isCurrent: Boolean = false,
-    val features: List<String> = emptyList()
+    val features: List<String> = emptyList(),
+    val id: String = name,
+    val category: String = ""
 )
 
 /** "Compare with..." sheet content: pick up to 2 plans to compare with the current one. */
@@ -65,12 +67,13 @@ fun ComparePlansContent(
     selectedTabIndex: Int,
     plans: List<ComparePlanOption>,
     modifier: Modifier = Modifier,
+    totalSelectedCount: Int? = null,
     onTabClick: (Int) -> Unit = {},
     onPlanClick: (Int) -> Unit = {},
     onCloseClick: () -> Unit = {},
     onCompareClick: () -> Unit = {}
 ) {
-    val selectedCount = plans.count { it.isSelected || it.isCurrent }
+    val selectedCount = totalSelectedCount ?: plans.count { it.isSelected || it.isCurrent }
 
     ConstraintLayout(
         modifier = modifier

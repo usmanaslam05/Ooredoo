@@ -112,15 +112,37 @@ fun PlansScreen(
         mutableStateOf(emptyList<ComparePlanOption>())
     }
 
-    LaunchedEffect(catalog) {
-        comparePlans = catalog?.plans.orEmpty().mapIndexed { index, plan ->
+    LaunchedEffect(catalog, selectedPlan?.id) {
+        val currentPlanId = selectedPlan?.id ?: catalog?.plans?.firstOrNull()?.id
+        compareTab = 0
+        comparePlans = catalog?.plans.orEmpty().map { plan ->
             ComparePlanOption(
                 name = plan.name,
                 summary = plan.features.take(2).joinToString(" · "),
                 price = plan.price,
-                isCurrent = index == 0,
-                features = plan.features
+                isCurrent = plan.id == currentPlanId,
+                features = plan.features,
+                id = plan.id,
+                category = plan.category
             )
+        }
+    }
+    val compareTabs = remember(catalog) {
+        listOf("Suggested") + catalog?.plans.orEmpty()
+            .map { it.category }
+            .filter(String::isNotBlank)
+            .distinct()
+    }
+    val visibleComparePlans = remember(comparePlans, compareTab, compareTabs, selectedPlan?.category) {
+        val selectedCategory = compareTabs.getOrNull(
+            compareTab.coerceIn(0, (compareTabs.size - 1).coerceAtLeast(0))
+        )
+        comparePlans.filter { plan ->
+            when (selectedCategory) {
+                null -> true
+                "Suggested" -> plan.category == selectedPlan?.category
+                else -> plan.category == selectedCategory
+            }
         }
     }
 
@@ -275,6 +297,8 @@ fun PlansScreen(
                     },
                     onSelectPlanClick = {
                         //FIXME with navigating to a particular screen on plan selection.
+                        qrPlan = plan
+                        showQrCode = true
                     }
                 )
         }
@@ -292,19 +316,21 @@ fun PlansScreen(
         ) {
             ComparePlansContent(
                 planName = selectedPlan?.name ?: "",
-                tabs = listOf("Suggested", "Shahry+", "Qatarna+", "Family", "Data SIM"),//FIXME This is hardcoded. Tabs will be dynamic according to the service selected.
-                selectedTabIndex = compareTab,
-                plans = comparePlans,
+                tabs = compareTabs,
+                selectedTabIndex = compareTab.coerceIn(0, (compareTabs.size - 1).coerceAtLeast(0)),
+                plans = visibleComparePlans,
+                totalSelectedCount = comparePlans.count { it.isSelected || it.isCurrent },
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
                 onTabClick = { compareTab = it },
                 onPlanClick = { index ->
+                    val clickedPlanId = visibleComparePlans.getOrNull(index)?.id
                     // max 2 plans selected in total (the current plan counts as one)
                     val selectedCount = comparePlans.count { it.isSelected || it.isCurrent }
-                    comparePlans = comparePlans.mapIndexed { i, plan ->
+                    comparePlans = comparePlans.map { plan ->
                         when {
-                            i != index -> plan
+                            plan.id != clickedPlanId -> plan
                             plan.isSelected -> plan.copy(isSelected = false)
                             selectedCount < 2 -> plan.copy(isSelected = true)
                             else -> plan
@@ -339,12 +365,13 @@ fun PlansScreen(
             ) {
                 val newlyIncludedFeature = other.features.firstOrNull { it !in current.features }
                 ComparePlansDetailsContent(
-                    title = "${current.name} vs ${other.name}",
+                    title = " ${current.category} ${current.name.removePrefix(current.category).trim()} vs " +
+                            other.name.removePrefix(current.category).trim(),
                     insight = newlyIncludedFeature?.let {
                         "${other.name} includes $it, which is not listed for ${current.name}."
                     } ?: "Both plans have the same listed features.",
-                    firstPlan = CompareColumn("Current", current.name, current.price),
-                    secondPlan = CompareColumn("Selected", other.name, other.price),
+                    firstPlan = CompareColumn("Current", current.name.removePrefix(current.category).trim(), current.price),
+                    secondPlan = CompareColumn(current.category, other.name.removePrefix(current.category).trim(), other.price),
                     rows = (current.features + other.features).distinct().map { feature ->
                         CompareRow(
                             feature,

@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -310,16 +312,18 @@ fun PlanDetailsContent(
                 }
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Button(
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White
+                ),
+                onClick = onCompareClick,
                 modifier = Modifier
-                    .height(76.dp)
+//                    .height(76.dp)
                     .clip(PillShape)
-                    .background(Color.White)
+//                    .background(Color.White)
                     .border(1.dp, LineLight, PillShape)
-                    .clickable(onClick = onCompareClick)
-                    .padding(horizontal = 32.dp)
+//                    .clickable(onClick = onCompareClick)
+//                    .padding(horizontal = 32.dp)
                     .constrainAs(compareRef) {
                         if (showSelectPlanButton) {
                             end.linkTo(selectPlanRef.start, margin = 16.dp)
@@ -330,30 +334,51 @@ fun PlanDetailsContent(
                         bottom.linkTo(parent.bottom)
                     }
             ) {
-                Icon(painter = painterResource(R.drawable.ic_compare), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
-                Text("Compare", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Row(
+                    modifier = Modifier
+                        .padding(
+                            horizontal = 32.dp,
+                            vertical = 30.dp
+
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ){
+                    Icon(painter = painterResource(R.drawable.ic_compare), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+                    Text("Compare", style = MaterialTheme.typography.titleMedium, color = Ink)
+                }
             }
 
             /* Select plan button (optional) */
             if (showSelectPlanButton) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Button(
+                    onClick = onSelectPlanClick,
                     modifier = Modifier
-                        .height(76.dp)
+//                        .height(76.dp)
                         .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
                         .clip(PillShape)
                         .background(BrandRed)
-                        .clickable(onClick = onSelectPlanClick)
-                        .padding(horizontal = 40.dp)
+//                        .clickable(onClick = onSelectPlanClick)
+//                        .padding(horizontal = 40.dp)
                         .constrainAs(selectPlanRef) {
                             end.linkTo(parent.end, margin = 24.dp)
                             top.linkTo(parent.top)
                             bottom.linkTo(parent.bottom)
                         }
                 ) {
-                    Text("Select plan", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Row(
+                        modifier = Modifier
+                            .padding(
+                                horizontal = 40.dp,
+                                vertical = 30.5.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ){
+
+                        Text("Select plan", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
                 }
             }
         }
