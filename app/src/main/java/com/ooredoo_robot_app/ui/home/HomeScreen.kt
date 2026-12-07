@@ -1,5 +1,9 @@
 package com.ooredoo_robot_app.ui.home
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -52,6 +56,10 @@ import androidx.constraintlayout.compose.Dimension
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -59,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,6 +85,8 @@ import com.ooredoo_robot_app.ui.components.SimpleScreenLayout
 import com.ooredoo_robot_app.utils.PreviewDimen
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
+import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.utils.DateTimeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
@@ -85,46 +96,100 @@ import kotlin.math.sin
 @Composable
 fun HomeScreen(
     homeScreenViewModel: HomeScreenViewModel = hiltViewModel(),
+    voiceCommandViewModel: VoiceCommandViewModel = hiltViewModel(),
     onOpenPlans: () -> Unit = {},
     onOpenAllServices: () -> Unit = {},
     onOpenBooths: () -> Unit = {},
     onHomeClick: () -> Unit = {}
 ){
+    val context = LocalContext.current
     val homePromotions by homeScreenViewModel.homePromotions.collectAsStateWithLifecycle()
     val homeCategories by homeScreenViewModel.homeCategories.collectAsStateWithLifecycle()
     val promotionsLoader by homeScreenViewModel.promotionsLoader.collectAsStateWithLifecycle()
     val categoriesLoader by homeScreenViewModel.categoriesLoader.collectAsStateWithLifecycle()
     val uiState by homeScreenViewModel.uiState.collectAsStateWithLifecycle()
+    val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
+    var isListening by rememberSaveable { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+
+        if (isGranted) {
+            /* start listening with robot listening method */
+            isListening = true
+            voiceCommandViewModel.startListening()
+        }
+    }
 
     LaunchedEffect(Unit) {
         homeScreenViewModel.getAllHomePromotions()
         homeScreenViewModel.getAllHomeCategories()
     }
 
+
+    LaunchedEffect(connectionState) {
+        when(connectionState){
+            is WebSocketConnectionState.Connected -> {
+                val hasPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+
+                if (hasPermission) {
+                    /* start listening with robot listening method */
+                    isListening = true
+                    voiceCommandViewModel.startListening()
+                } else {
+                    permissionLauncher.launch(
+                        Manifest.permission.RECORD_AUDIO
+                    )
+                }
+            }
+            is WebSocketConnectionState.Disconnected -> {
+                isListening = false
+                voiceCommandViewModel.stopListening()
+            }
+            else -> {}
+        }
+    }
+
     HomeScreenLayout(
         uiState = uiState,
+        connectionState = connectionState,
         promotions = homePromotions,
         categories = homeCategories,
+        isListening = isListening,
         promotionsLoader = promotionsLoader,
         categoriesLoader = categoriesLoader,
         onOpenPlans = onOpenPlans,
         onOpenAllServices = onOpenAllServices,
         onOpenBooths = onOpenBooths,
-        onHomeClick = onHomeClick
+        onHomeClick = onHomeClick,
+        onSpeakClick = {
+            voiceCommandViewModel.establishWebSocketConnection()
+        },
+        onStopClick = {
+            voiceCommandViewModel.disconnectWebSocket()
+        },
     )
 }
 
 @Composable
 private fun HomeScreenLayout(
     uiState: HomeScreenState,
+    connectionState: WebSocketConnectionState,
     promotions: List<HomePromotion>,
     categories: List<HomeCategory>,
     promotionsLoader: Boolean,
     categoriesLoader: Boolean,
+    isListening: Boolean,
     onOpenPlans: () -> Unit,
     onOpenAllServices: () -> Unit,
     onOpenBooths: () -> Unit,
-    onHomeClick: () -> Unit
+    onHomeClick: () -> Unit,
+    onSpeakClick: () -> Unit,
+    onStopClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -172,6 +237,12 @@ private fun HomeScreenLayout(
             )
 
             OoredooFooter(
+                isListening = isListening,
+                onStopClick = onStopClick,
+                onSpeakClick = onSpeakClick,
+                speakTitle = if(isListening) "Listening" else "Tap to speak",
+                speakSubtitle = if(isListening) "Tap to stop" else "Ask in english or arabic",
+                connectionState = connectionState,
                 modifier = Modifier
                     .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
                     .constrainAs(footerRef) {
@@ -603,12 +674,16 @@ private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
             ),
             promotions = promotions,
             categories = categories,
+            isListening = false,
             promotionsLoader = loadState == HomePreviewLoadState.Loading,
             categoriesLoader = loadState == HomePreviewLoadState.Loading,
             onOpenPlans = {},
             onOpenAllServices = {},
             onOpenBooths = {},
-            onHomeClick = {}
+            onHomeClick = {},
+            onSpeakClick = {},
+            onStopClick = {},
+            connectionState = WebSocketConnectionState.Disconnected
         )
     }
 }

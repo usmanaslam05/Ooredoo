@@ -141,7 +141,7 @@ csjbot = [
     "csjbot-robot-speech",
     "csjbot-robot-iot",
     "csjbot-robot-cloud",
-    "csjbot-robot-vision",
+#    "csjbot-robot-vision",
     "csjbot-robot-diagnostics"
 ]
 

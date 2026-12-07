@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ooredoo_Robot_App</string>
+    <string name="app_name">OBot</string>
 
     <!-- Idle screen -->
     <string name="idle_greeting_prefix">Hello, I\'m </string>

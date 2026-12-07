@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.data.remote.web_socket_copy.mapper
 
+import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
@@ -31,6 +32,7 @@ object WebSocketMapper {
     }
 
     fun WebSocketMessage.toRequestDto(): WebSocketRequestDto {
+        Log.d("WEB_SOCKET_MESSAGE",this.payload.toString())
         return WebSocketRequestDto(
             event = event,
             payload = payload?.let {

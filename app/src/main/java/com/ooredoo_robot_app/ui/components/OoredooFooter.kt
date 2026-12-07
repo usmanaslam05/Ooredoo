@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,12 +19,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,14 +53,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import androidx.core.content.ContextCompat
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedLight
 import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.Ink
+import com.ooredoo_robot_app.core.design_system.theme.LineGrey
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Night
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 
 // Light, faint shadow (default shadow colour is solid black and looks heavy at the bottom)
 private val SoftShadow = Color.Black.copy(alpha = 0.12f)
@@ -65,26 +74,30 @@ private val SoftShadow = Color.Black.copy(alpha = 0.12f)
 @Composable
 fun OoredooFooter(
     modifier: Modifier = Modifier,
+    connectionState: WebSocketConnectionState = WebSocketConnectionState.Failed(message = ""),
     speakTitle: String? = null,
     speakSubtitle: String? = null,
     typeLabel: String? = null,
     soundLabel: String? = null,
     showRoundButtons: Boolean = false,
-    displayedSpeakTitle: String = "Tap to speak",
-    displayedSpeakSubtitle: String = "Ask in English or Arabic",
+//    displayedSpeakTitle: String = "Tap to speak",
+//    displayedSpeakSubtitle: String = "Ask in English or Arabic",
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
+    isListening: Boolean = true,
     onTypeClick: () -> Unit = {},
     onSpeakClick: () -> Unit = {},
+    onStopClick: () -> Unit = {},
     onSoundClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val spacing = OoredooTheme.spacing
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-//    val displayedSpeakTitle = speakTitle ?: stringResource(R.string.footer_speak_title)
-//    val displayedSpeakSubtitle = speakSubtitle ?: stringResource(R.string.footer_speak_subtitle)
+    val displayedSpeakTitle = speakTitle ?: stringResource(R.string.footer_speak_title)
+    val displayedSpeakSubtitle = speakSubtitle ?: stringResource(R.string.footer_speak_subtitle)
     val displayedTypeLabel = typeLabel ?: stringResource(R.string.footer_type_label)
     val displayedSoundLabel = soundLabel ?: stringResource(R.string.footer_sound_label)
-    var isListening by remember { mutableStateOf(false) }
+//    var isListening by remember { mutableStateOf(false) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "SoundWave")
 
@@ -136,15 +149,20 @@ fun OoredooFooter(
                 .clickable(onClick = {
                     /* Here we will make the background image to have
                     * some wave form animations after the click */
-                    isListening = true
-
-
                     onSpeakClick()
                 })
         ){
             // Sound-wave art stays at logical end; the fade keeps logical start readable.
             ConstraintLayout(modifier = Modifier.fillMaxSize()) {
-                val (soundWave, gradient, content) = createRefs()
+                val (
+                    soundWave,
+                    gradient,
+                    content,
+                    icMicConstraint,
+                    icTextColConstraint,
+                    icStopConstraint,
+                    boxWaveCOnstraint
+                ) = createRefs()
 
 //                Image(
 //                    painter = painterResource(R.drawable.promotional_bg),
@@ -165,7 +183,10 @@ fun OoredooFooter(
                     painter = painterResource(R.drawable.promotional_bg),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alpha = if(isListening) waveAlpha else 0.7f,
+                    alpha = if(
+                        connectionState == WebSocketConnectionState.Connected &&
+                        isListening
+                    ) waveAlpha else 0.7f,
                     modifier = Modifier
                         .constrainAs(soundWave) {
                             top.linkTo(parent.top)
@@ -175,7 +196,10 @@ fun OoredooFooter(
                             width = Dimension.fillToConstraints
                             height = Dimension.fillToConstraints
                         }.then(
-                            if (isListening) {
+                            if (
+                                connectionState == WebSocketConnectionState.Connected &&
+                                isListening
+                            ) {
                                 Modifier.graphicsLayer {
                                     scaleX = waveScale
                                     scaleY = waveScale
@@ -215,23 +239,22 @@ fun OoredooFooter(
                         )
                 )
 
-                Row(
-                    modifier = Modifier
-                        .constrainAs(content) {
-                            top.linkTo(parent.top)
-                            bottom.linkTo(parent.bottom)
-                            start.linkTo(parent.start)
-                            end.linkTo(parent.end)
-                            width = Dimension.fillToConstraints
-                            height = Dimension.fillToConstraints
-                        }
-                        .padding(spacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.lg)
-                ) {
-                    // Red mic circle
+
+                // Red mic circle
+                if(/*connectionState == WebSocketConnectionState.Disconnected ||
+                    connectionState == WebSocketConnectionState.Connecting ||
+                    connectionState == WebSocketConnectionState.Failed(message = "")*/
+                    !isListening
+                ){
+
                     Box(
                         modifier = Modifier
+                            .constrainAs(icMicConstraint){
+                                start.linkTo(parent.start, margin = spacing.md)
+                                top.linkTo(parent.top, margin = spacing.md)
+                                bottom.linkTo(parent.bottom, margin = spacing.md)
+                                height = Dimension.fillToConstraints
+                            }
                             .fillMaxHeight()
                             .aspectSquare()
                             .clip(CircleShape)
@@ -254,21 +277,187 @@ fun OoredooFooter(
                             tint = BrandWhite
                         )
                     }
+                }
 
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.sm)
-                    ) {
-                        Text(
-                            text = displayedSpeakTitle,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = Color.White
-                        )
-                        Text(
-                            text = displayedSpeakSubtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.6f)
+
+                if(
+//                    connectionState == WebSocketConnectionState.Connected &&
+                    isListening
+                ){
+                    Box(
+                        modifier = Modifier
+                            .wrapContentSize()
+                            .constrainAs(
+                            boxWaveCOnstraint
+                        ){
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(icTextColConstraint.start, margin = 20.dp)
+                            width = Dimension.fillToConstraints
+                        }
+                    ){
+                        AnimatedWaveform(
+                            isAnimating = (/*connectionState == WebSocketConnectionState.Connected &&*/ isListening)
                         )
                     }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .constrainAs(icTextColConstraint){
+                            if(!isListening){
+                                start.linkTo(icMicConstraint.end, margin = spacing.md)
+                                top.linkTo(icMicConstraint.top)
+                                bottom.linkTo(icMicConstraint.bottom)
+                            } else {
+                                end.linkTo(icStopConstraint.start, margin = spacing.md)
+                                start.linkTo(boxWaveCOnstraint.end, margin = spacing.md)
+                                top.linkTo(icStopConstraint.top)
+                                bottom.linkTo(icStopConstraint.bottom)
+                            }
+                            width = Dimension.fillToConstraints
+//                        if(
+//                            (/*connectionState == WebSocketConnectionState.Connected &&*/ isListening)
+////                            ||
+////                            connectionState == WebSocketConnectionState.Disconnecting()
+//                        ){
+//                            end.linkTo(icStopConstraint.start, margin = 50.dp)
+//                            start.linkTo(boxWaveCOnstraint.end)
+//                        } else {
+//                            start.linkTo(icMicConstraint.end, margin = spacing.md)
+//                        }
+//                        top.linkTo(if(
+//                            (connectionState == WebSocketConnectionState.Connected && isListening) ||
+//                            connectionState == WebSocketConnectionState.Disconnecting()
+//                        ) icStopConstraint.top else icMicConstraint.top)
+//                        bottom.linkTo(if(
+//                            (connectionState == WebSocketConnectionState.Connected && isListening) ||
+//                            connectionState == WebSocketConnectionState.Disconnecting()
+//                        ) icStopConstraint.bottom else icMicConstraint.bottom)
+////                        height = Dimension.fillToConstraints
+//                            width = Dimension.fillToConstraints
+                    },
+                    verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.sm)
+                ) {
+                    Text(
+                        text = displayedSpeakTitle,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = displayedSpeakSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+                }
+
+
+                if(isListening) {
+                    IconButton (
+                        onClick = onStopClick,
+                        modifier = Modifier
+                            .constrainAs(icStopConstraint){
+                                end.linkTo(parent.end, margin = spacing.md)
+                                top.linkTo(parent.top, margin = spacing.md)
+                                bottom.linkTo(parent.bottom, margin = spacing.md)
+                                height = Dimension.fillToConstraints
+                            }
+                            .fillMaxHeight()
+                            .aspectSquare()
+                            .clip(CircleShape)
+                            .background(LineGrey),
+//                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            modifier = Modifier.padding(42.dp),
+                            painter = painterResource(R.drawable.ic_stop),
+                            contentDescription = null,
+                            tint = Color.Unspecified
+                        )
+                    }
+                }
+
+
+                Row(
+                    modifier = Modifier
+                        .constrainAs(content) {
+                            top.linkTo(parent.top)
+                            bottom.linkTo(parent.bottom)
+                            start.linkTo(parent.start)
+                            end.linkTo(parent.end)
+                            width = Dimension.fillToConstraints
+                            height = Dimension.fillToConstraints
+                        }
+                        .padding(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.lg)
+                ) {
+//                    // Red mic circle
+//                    Box(
+//                        modifier = Modifier
+//                            .fillMaxHeight()
+//                            .aspectSquare()
+//                            .clip(CircleShape)
+//                            .background(BrandRedLight),
+//                        contentAlignment = Alignment.Center
+//                    ) {
+//                        Image(
+//                            painter = painterResource(R.drawable.background_glow),
+//                            contentDescription = null,
+//                            contentScale = ContentScale.Crop,
+//                            modifier = Modifier.fillMaxSize(),
+//                            alpha = 1.0f,
+//                            colorFilter = ColorFilter.tint(
+//                                Color.White
+//                            )
+//                        )
+//                        Icon(
+//                            painter = painterResource(R.drawable.ic_mic),
+//                            contentDescription = null,
+//                            tint = BrandWhite
+//                        )
+//                    }
+
+//                    Column(
+//                        modifier = Modifier.weight(1f),
+//                        verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.sm)
+//                    ) {
+//                        Text(
+//                            text = when(
+//                                connectionState
+//                            ){
+//                                is WebSocketConnectionState.Connected -> "Listening ..."
+//                                is WebSocketConnectionState.Connecting -> "Please wait connecting ..."
+//                                is WebSocketConnectionState.Failed -> "Connection failed ${connectionState.message}"
+//                                else -> displayedSpeakTitle
+//                            },
+//                            style = MaterialTheme.typography.headlineLarge,
+//                            color = Color.White
+//                        )
+//                        Text(
+//                            text = displayedSpeakSubtitle,
+//                            style = MaterialTheme.typography.bodyMedium,
+//                            color = Color.White.copy(alpha = 0.6f)
+//                        )
+//                    }
+
+//                    if(connectionState == WebSocketConnectionState.Connected){
+//                        Box(
+//                            modifier = Modifier
+//                                .fillMaxHeight()
+//                                .aspectSquare()
+//                                .clip(CircleShape)
+//                                .background(LineGrey),
+//                            contentAlignment = Alignment.Center
+//                        ) {
+//                            Icon(
+//                                painter = painterResource(R.drawable.ic_stop),
+//                                contentDescription = null,
+//                                tint = Color.Unspecified
+//                            )
+//                        }
+//                    }
                 }
             }
         }

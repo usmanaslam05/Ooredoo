@@ -21,7 +21,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Csjbot SDK native libraries are built for arm64-v8a only.
-        ndk { abiFilters += listOf("arm64-v8a") }
+        ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a") }
     }
 
     buildTypes {
@@ -129,9 +129,9 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     // 7. GoBot R2 SDK
-//    implementation(libs.bundles.csjbot)
+    implementation(libs.bundles.csjbot)
 
-    implementation(project(":newSceneSDK"))
+//    implementation(project(":newSceneSDK"))
 
 
     // Qr Code

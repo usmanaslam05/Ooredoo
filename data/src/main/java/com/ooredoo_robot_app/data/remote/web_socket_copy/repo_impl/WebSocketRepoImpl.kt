@@ -27,6 +27,7 @@ class WebSocketRepositoryImpl @Inject constructor(
     }
 
     override fun sendMessage(message: WebSocketMessage): Boolean {
+        Log.d("WEB_SOCKET_MESSAGE",message.toString())
         val requestDto = message.toRequestDto()
         val json = gson.toJson(requestDto)
 

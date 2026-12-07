@@ -47,35 +47,35 @@
         </activity>
 
         <!-- Csjbot SDK sub-process services. Must be declared or binding fails. -->
-<!--        <service-->
-<!--            android:name="com.csjbot.robot.chassis.ChassisSubProcessService"-->
-<!--            android:process=":robot_chassis"-->
-<!--            android:exported="false" />-->
-<!--        <service-->
-<!--            android:name="com.csjbot.robot.slam.SlamSubProcessService"-->
-<!--            android:process=":robot_slam"-->
-<!--            android:exported="false" />-->
-<!--        <service-->
-<!--            android:name="com.csjbot.robot.speech.SpeechSubProcessService"-->
-<!--            android:process=":robot_speech"-->
-<!--            android:exported="false" />-->
-<!--        <service-->
-<!--            android:name="com.csjbot.robot.iot.IoTSubProcessService"-->
-<!--            android:process=":robot_iot"-->
-<!--            android:exported="false" />-->
-<!--        <service-->
-<!--            android:name="com.csjbot.robot.cloud.CloudSubProcessService"-->
-<!--            android:process=":robot_cloud"-->
-<!--            android:exported="false" />-->
+        <service
+            android:name="com.csjbot.robot.chassis.ChassisSubProcessService"
+            android:process=":robot_chassis"
+            android:exported="false" />
+        <service
+            android:name="com.csjbot.robot.slam.SlamSubProcessService"
+            android:process=":robot_slam"
+            android:exported="false" />
+        <service
+            android:name="com.csjbot.robot.speech.SpeechSubProcessService"
+            android:process=":robot_speech"
+            android:exported="false" />
+        <service
+            android:name="com.csjbot.robot.iot.IoTSubProcessService"
+            android:process=":robot_iot"
+            android:exported="false" />
+        <service
+            android:name="com.csjbot.robot.cloud.CloudSubProcessService"
+            android:process=":robot_cloud"
+            android:exported="false" />
 
-        <!-- Boot auto-start receiver -->
-<!--        <receiver-->
-<!--            android:name="com.csjbot.sdk.core.business.BootReceiver"-->
-<!--            android:exported="true">-->
-<!--            <intent-filter>-->
-<!--                <action android:name="android.intent.action.BOOT_COMPLETED" />-->
-<!--            </intent-filter>-->
-<!--        </receiver>-->
+<!--         Boot auto-start receiver-->
+        <receiver
+            android:name="com.csjbot.sdk.core.business.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -2,16 +2,23 @@ package com.ooredoo_robot_app.ui
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.csjbot.coshandler.core.CsjRobot
-import com.csjbot.coshandler.listener.OnAuthenticationListener
+import com.csjbot.sdk.core.RobotSDK
+//import com.csjbot.coshandler.core.CsjRobot
+//import com.csjbot.coshandler.listener.OnAuthenticationListener
 //import com.csjbot.coshandler.core.CsjRobot
 //import com.csjbot.coshandler.listener.OnAuthenticationListener
 import com.ooredoo_robot_app.base.BaseUiState
+import com.ooredoo_robot_app.base.BaseViewModel
 import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
 import com.ooredoo_robot_app.domain.remote.http.usecase.GetVoiceCommandDestinationUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
@@ -48,72 +55,160 @@ class VoiceCommandViewModel @Inject constructor(
     private val sendMessageUseCase: SendMessageUseCase,
     private val observeConnectionStateUseCase: ObserveConnectionStateUseCase,
     private val observeMessagesUseCase: ObserveMessagesUseCase
-) : ViewModel() {
+) : BaseViewModel<BaseUiState>(){
+
+
+    override fun createInitialState() = BaseUiState.Idle
     private val _destinationChannel = Channel<VoiceCommandDestination>(Channel.BUFFERED)
     val destinations = _destinationChannel.receiveAsFlow()
 
-    init {
-        viewModelScope.launch {
-            var candidateDestination: VoiceCommandDestination? = null
-            var consecutivePartialMatches = 0
-            var utteranceHandled = false
 
-            SpeechToTextUtils.recognizedText.collect { update ->
-                if (update.isNewUtterance) {
-                    candidateDestination = null
-                    consecutivePartialMatches = 0
-                    utteranceHandled = false
-                    return@collect
-                }
+    /* Speech Recognition */
 
-                val recognizedText = update.text ?: return@collect
-                if (utteranceHandled) return@collect
+    var keepListening = true
+    private var speechRecognizer =
+        SpeechRecognizer.createSpeechRecognizer(context)
+    private val _recognizedText = MutableStateFlow("")
+    val recognizedText = _recognizedText.asStateFlow()
 
-                try {
-                    when (
-                        val result = getVoiceCommandDestination(
-                            recognizedText = recognizedText,
-                            isPartial = !update.isFinal
-                        )
-                    ) {
-                        is Result.Success -> {
-                            if (result.data != VoiceCommandDestination.UNKNOWN) {
-                                if (update.isFinal) {
-                                    _destinationChannel.send(result.data)
-                                    utteranceHandled = true
-                                } else {
-                                    if (candidateDestination == result.data) {
-                                        consecutivePartialMatches++
-                                    } else {
-                                        candidateDestination = result.data
-                                        consecutivePartialMatches = 1
-                                    }
-                                    if (consecutivePartialMatches >= REQUIRED_STABLE_PARTIALS) {
-                                        _destinationChannel.send(result.data)
-                                        utteranceHandled = true
-                                    }
-                                }
-                            } else if (!update.isFinal) {
-                                candidateDestination = null
-                                consecutivePartialMatches = 0
-                            }
-                        }
-                        is Result.Error -> {
-                            if (!update.isFinal) {
-                                candidateDestination = null
-                                consecutivePartialMatches = 0
-                            }
-                            Log.e(TAG, "Could not resolve the voice command: ${result.error.msg}")
-                        }
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    Log.e(TAG, "Could not process the recognized speech.", exception)
-                }
+
+    private val textToSpeech: TextToSpeech by lazy {
+        TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                textToSpeech.language = Locale.US
             }
         }
     }
+
+
+    init{
+        speechRecognizer.setRecognitionListener(object: RecognitionListener{
+            override fun onBeginningOfSpeech() {
+
+            }
+
+            override fun onBufferReceived(buffer: ByteArray?) {}
+
+            override fun onEndOfSpeech() {
+                /* When user stops speaking, then we will send recognized message to server. */
+
+            }
+
+            override fun onError(error: Int) {
+                _recognizedText.value = "Error: $error"
+                Log.e(TAG,"$error")
+                if(keepListening){
+                    startListening()
+                }
+            }
+
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+
+            override fun onPartialResults(partialResults: Bundle?) {}
+
+            override fun onReadyForSpeech(params: Bundle?) {}
+
+            override fun onResults(results: Bundle?) {
+                _recognizedText.value = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull().orEmpty()
+                Log.d(TAG, _recognizedText.value)
+
+                if(_recognizedText.value.isNotBlank()){
+                    launch {
+                        when (val result = sendMessageUseCase(SendMessageUseCase.Params(
+                            WebSocketMessage(
+                                event = EVENT_SENDING_MESSAGE,
+                                payload = """{"message": "${_recognizedText.value}"}""",
+                            )
+                        ))) {
+                            is Result.Error -> showError(result.error)
+                            is Result.Success ->
+                                _uiState.value = if (result.data) {
+                                    BaseUiState.Success(STATUS_OK, "Message sent", result.data)
+                                } else {
+                                    BaseUiState.Error(
+                                        STATUS_FAILED,
+                                        "Message not sent, the web socket is not connected",
+                                        result.data
+                                    )
+                                }
+                        }
+                    }
+                }
+                if(keepListening){
+                    startListening()
+                }
+            }
+
+            override fun onRmsChanged(rmsdB: Float) {}
+
+        })
+    }
+    /* Speech Recognition */
+
+//    init {
+//        viewModelScope.launch {
+//            var candidateDestination: VoiceCommandDestination? = null
+//            var consecutivePartialMatches = 0
+//            var utteranceHandled = false
+//
+//            SpeechToTextUtils.recognizedText.collect { update ->
+//                if (update.isNewUtterance) {
+//                    candidateDestination = null
+//                    consecutivePartialMatches = 0
+//                    utteranceHandled = false
+//                    return@collect
+//                }
+//
+//                val recognizedText = update.text ?: return@collect
+//                if (utteranceHandled) return@collect
+//
+//                try {
+//                    when (
+//                        val result = getVoiceCommandDestination(
+//                            recognizedText = recognizedText,
+//                            isPartial = !update.isFinal
+//                        )
+//                    ) {
+//                        is Result.Success -> {
+//                            if (result.data != VoiceCommandDestination.UNKNOWN) {
+//                                if (update.isFinal) {
+//                                    _destinationChannel.send(result.data)
+//                                    utteranceHandled = true
+//                                } else {
+//                                    if (candidateDestination == result.data) {
+//                                        consecutivePartialMatches++
+//                                    } else {
+//                                        candidateDestination = result.data
+//                                        consecutivePartialMatches = 1
+//                                    }
+//                                    if (consecutivePartialMatches >= REQUIRED_STABLE_PARTIALS) {
+//                                        _destinationChannel.send(result.data)
+//                                        utteranceHandled = true
+//                                    }
+//                                }
+//                            } else if (!update.isFinal) {
+//                                candidateDestination = null
+//                                consecutivePartialMatches = 0
+//                            }
+//                        }
+//                        is Result.Error -> {
+//                            if (!update.isFinal) {
+//                                candidateDestination = null
+//                                consecutivePartialMatches = 0
+//                            }
+//                            Log.e(TAG, "Could not resolve the voice command: ${result.error.msg}")
+//                        }
+//                    }
+//                } catch (exception: CancellationException) {
+//                    throw exception
+//                } catch (exception: Exception) {
+//                    Log.e(TAG, "Could not process the recognized speech.", exception)
+//                }
+//            }
+//        }
+//    }
 
     /* Web socket, shared by every screen through this activity-scoped ViewModel. */
 
@@ -126,7 +221,8 @@ class VoiceCommandViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<BaseUiState>(BaseUiState.Idle)
 
     /** Outcome of the last connect/disconnect/send action, for button feedback. */
-    val uiState: StateFlow<BaseUiState> = _uiState.asStateFlow()
+//    val uiState: StateFlow<BaseUiState> = _uiState.asStateFlow()
+
 
     private val _latestMessage = MutableStateFlow<WebSocketMessage?>(null)
 
@@ -157,24 +253,24 @@ class VoiceCommandViewModel @Inject constructor(
 
 
             // Overlay permission already granted
-            CsjRobot.authentication(
-                context,
-                "d4a61373-b07e-4de9-bc8e-e7d983d6a905",
-                "5113A3B3F36144D0FFC5AA835F824FCB",
-                object : OnAuthenticationListener {
-                    override fun success() {
-                        val robotInstance =  CsjRobot.getInstance()
-                        robotInstance?.let {
-                            Log.d("TAG", "Authorization succeeded!")
-//                            robotInstance.
-                        }
-                    }
-
-                    override fun error() {
-                        Log.d("TAG", "privilege grant failed!")
-                    }
-                }
-            )
+//            CsjRobot.authentication(
+//                context,
+//                "d4a61373-b07e-4de9-bc8e-e7d983d6a905",
+//                "5113A3B3F36144D0FFC5AA835F824FCB",
+//                object : OnAuthenticationListener {
+//                    override fun success() {
+//                        val robotInstance =  CsjRobot.getInstance()
+//                        robotInstance?.let {
+//                            Log.d("TAG", "Authorization succeeded!")
+////                            robotInstance.
+//                        }
+//                    }
+//
+//                    override fun error() {
+//                        Log.d("TAG", "privilege grant failed!")
+//                    }
+//                }
+//            )
 
 
 
@@ -197,6 +293,8 @@ class VoiceCommandViewModel @Inject constructor(
                     WebSocketConnectionState.Connected -> {
                         _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
                         // Start listening only once the connection is established.
+
+                        /* Microphone will be enabled if connection is successfully established. */
                         startCollectingMessages()
                         sendHelloMessage()
                     }
@@ -266,7 +364,11 @@ class VoiceCommandViewModel @Inject constructor(
                     .collect { message ->
                         Log.d(TAG, "Message received: $message")
                         _latestMessage.value = message
-                        message.toDestination()?.let { _destinationChannel.send(it) }
+                        speak(message.msg?:"")
+                        message.toDestination()?.let {
+                            Log.i(TAG,it.toString())
+                            _destinationChannel.send(it)
+                        }
                     }
             }
             is Result.Error -> Log.e(TAG, "Could not observe messages: ${result.error.msg}")
@@ -316,6 +418,7 @@ class VoiceCommandViewModel @Inject constructor(
         }
 
     private fun resolveFromScreenField(payload: String?): VoiceCommandDestination? {
+        Log.d(TAG,"Payload: ${payload.toString()}")
         val screen = runCatching { JSONObject(payload.orEmpty()).optString("screen") }
             .getOrDefault("")
         return when (screen.lowercase(Locale.ROOT)) {
@@ -351,5 +454,60 @@ class VoiceCommandViewModel @Inject constructor(
         const val EVENT_SENDING_MESSAGE = "Sending Message"
         const val EVENT_NAVIGATE = "NAVIGATE"
         const val EVENT_SERVER_MESSAGE = "SERVER_MESSAGE"
+    }
+
+
+
+
+    fun startListening(){
+        keepListening = true
+        launch {
+            try{
+                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+                    Log.e(TAG, "Speech recognition is unavailable")
+                    return@launch
+                }
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                    )
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                }
+                speechRecognizer.startListening(intent)
+//                RobotSDK.asr.startListening() //FIXME by uncommenting the code.
+//                if(
+//                    RobotSDK.speech.isInitialized
+//                ) {
+//                    RobotSDK.asr.startListening()
+//                }else {
+//
+//                }
+            }catch (e: Exception){
+                Log.e(TAG,"${e.message} ${e.cause}")
+            }
+        }
+    }
+
+    fun stopListening(){
+        keepListening = false
+        launch {
+            try {
+                speechRecognizer.stopListening()
+//                keepListening = false
+//                RobotSDK.asr.stopListening()//FIXME by uncommenting the code
+            }catch (e: Exception){
+                Log.e(TAG, "${e.message}")
+            }
+        }
+    }
+
+    private fun speak(message: String) {
+        textToSpeech.speak(
+            message,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "TTS_MESSAGE"
+        )
     }
 }

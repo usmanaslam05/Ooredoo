@@ -56,7 +56,7 @@ val Scrim = Color(0x80000000)                // (est.) dim behind sheets and dia
 val PromotionalBgColor = Color(0x12FFFFFF)
 val PromotionalBorderColor = Color(0x1AFFFFFF)
 
-val HomeBackgroundColor = Color(0xFF6F4F3)
+val HomeBackgroundColor = Color(0xFFF6F4F3)
 val CategoryTileColor = Color(0xFFFFFFFF)
 val labelColor = Color(0xFF6F6664)
 val BrandWhite = Color(0xFFFFFFFF)
