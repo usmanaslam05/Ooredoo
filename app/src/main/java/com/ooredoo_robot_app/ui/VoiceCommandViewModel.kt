@@ -3,7 +3,6 @@ package com.ooredoo_robot_app.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -19,9 +18,10 @@ import com.csjbot.sdk.core.RobotSDK
 //import com.csjbot.coshandler.listener.OnAuthenticationListener
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.base.BaseViewModel
-import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandDestination
 import com.ooredoo_robot_app.domain.remote.http.usecase.GetVoiceCommandDestinationUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandAction
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.WebSocketMessage
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ConnectUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.DisconnectUseCase
@@ -30,6 +30,24 @@ import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveMessag
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendMessageUseCase
 import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
+import com.ooredoo_robot_app.navigation.Screen
+import com.ooredoo_robot_app.ui.components.AppLanguages
+import com.ooredoo_robot_app.utils.LanguageManager
+import com.ooredoo_robot_app.utils.OoredooAppConstants
+import com.ooredoo_robot_app.utils.OoredooAppConstants.ACTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.ALL_SERVICES
+import com.ooredoo_robot_app.utils.OoredooAppConstants.CHANGE_LANGUAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ACTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_NAVIGATE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SENDING_MESSAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_MESSAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.HOME
+import com.ooredoo_robot_app.utils.OoredooAppConstants.LANGUAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN
+import com.ooredoo_robot_app.utils.OoredooAppConstants.PLANS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
+import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
 import com.ooredoo_robot_app.utils.SpeechToTextUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -66,6 +84,11 @@ class VoiceCommandViewModel @Inject constructor(
     /* Speech Recognition */
 
     var keepListening = true
+
+    /** True while the robot is listening. Shared by every screen so the footer stays in sync. */
+    private val _isListening = MutableStateFlow(false)
+    val isListening = _isListening.asStateFlow()
+
     private var speechRecognizer =
         SpeechRecognizer.createSpeechRecognizer(context)
     private val _recognizedText = MutableStateFlow("")
@@ -364,11 +387,96 @@ class VoiceCommandViewModel @Inject constructor(
                     .collect { message ->
                         Log.d(TAG, "Message received: $message")
                         _latestMessage.value = message
-                        speak(message.msg?:"")
-                        message.toDestination()?.let {
-                            Log.i(TAG,it.toString())
-                            _destinationChannel.send(it)
+                        /* Here when message is recieved we will check if it is out of the following
+                        * 1. Screen Navigation
+                        * 2. Just Simple Message to speak.
+                        * 3. Do any action.
+                        *  */
+
+                        when{
+                            message.event.equals(EVENT_NAVIGATE,ignoreCase = true) -> {
+                                /* Here we will extract payload and check for screen */
+                                speak(message.msg?:"")
+                                val screen = runCatching { JSONObject(message.payload.orEmpty()).optString(
+                                    SCREEN) }
+                                    .getOrDefault("")
+                                val dest = when (screen.lowercase(Locale.ROOT)) {
+                                    HOME -> VoiceCommandDestination.HOME
+//                                    "booth", "booths" -> VoiceCommandDestination.BOOTHS
+//                                    "schedule" -> VoiceCommandDestination.SCHEDULE
+                                    ALL_SERVICES -> VoiceCommandDestination.ALL_SERVICES
+                                    PLAN, PLANS -> VoiceCommandDestination.SERVICE_PLANS
+//                                    "welcome" -> VoiceCommandDestination.WELCOME
+                                    else -> {
+                                        Log.w(TAG, "NAVIGATE message with unknown screen: '$screen'")
+                                        null
+                                    }
+                                }
+                                dest?.let {
+                                    _destinationChannel.send(it)
+                                }
+                            }
+                            message.event.equals(EVENT_SERVER_MESSAGE,ignoreCase = true) -> {
+                                /* Here we will simply send the message on speaker */
+                                speak(message.msg?:"")
+                            }
+                            message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
+                                /* Here we will check for specific action to perform */
+                                Log.d(TAG, "Action Payload: ${message.payload.orEmpty()}")
+
+                                val action = runCatching {
+                                    JSONObject(message.payload.orEmpty()).optString(
+                                        ACTION)
+                                }.getOrDefault("")
+
+                                Log.d(TAG,"ACTION: $action")
+                                when (action.uppercase(Locale.ROOT)) {
+                                    CHANGE_LANGUAGE -> {
+                                        /* Here we will check for specific language to change. */
+                                        val language = runCatching {
+                                            JSONObject(message.payload.orEmpty()).optString(LANGUAGE)
+                                        }.getOrDefault("")
+
+                                        Log.d(TAG,"$CHANGE_LANGUAGE: $action")
+
+                                        speak(message.msg?:"")
+
+                                        when(language.lowercase(Locale.ROOT)){
+                                            "en" -> {
+                                                LanguageManager.changeLanguage(
+                                                    context, AppLanguages.English.languageTag
+                                                )
+                                            }
+                                            "ar" -> {
+                                                LanguageManager.changeLanguage(
+                                                    context, AppLanguages.Arabic.languageTag
+                                                )
+                                            }
+
+                                            else -> {
+                                                speak("I cannot convert that language.")
+                                            }
+                                        }
+//                                        VoiceCommandAction.CHANGE_LANGUAGE
+                                    }
+
+                                    else -> {
+                                        speak(
+                                            "Sorry, I cannot respond on this $action"
+                                        )
+                                        Log.w(TAG, "Unknown server action: '$action'")
+//                                        VoiceCommandAction.UNKNOWN
+                                    }
+                                }
+                            }
                         }
+
+
+
+//                        message.toDestination()?.let {
+//                            Log.i(TAG,it.toString())
+//                            _destinationChannel.send(it)
+//                        }
                     }
             }
             is Result.Error -> Log.e(TAG, "Could not observe messages: ${result.error.msg}")
@@ -384,7 +492,11 @@ class VoiceCommandViewModel @Inject constructor(
     private fun observeConnectionState() {
         viewModelScope.launch {
             when (val result = observeConnectionStateUseCase(ObserveConnectionStateUseCase.Params())) {
-                is Result.Success -> result.data.collect { _connectionState.value = it }
+                is Result.Success -> result.data.collect {
+                    _connectionState.value = it
+                    // socket dropped: stop listening on whatever screen is open
+                    if (it is WebSocketConnectionState.Disconnected) stopListening()
+                }
                 is Result.Error ->
                     Log.e(TAG, "Could not observe the connection state: ${result.error.msg}")
             }
@@ -398,40 +510,42 @@ class VoiceCommandViewModel @Inject constructor(
      * - NAVIGATE: {"event":"NAVIGATE","data":{"screen":"home"}} with home, booths or schedule.
      * Anything else is ignored.
      */
-    private suspend fun WebSocketMessage.toDestination(): VoiceCommandDestination? = when {
-        event.equals(EVENT_SERVER_MESSAGE, ignoreCase = true) -> msg?.let { resolveFromText(it) }
-        event.equals(EVENT_NAVIGATE, ignoreCase = true) -> resolveFromScreenField(payload)
-        else -> {
-            Log.d(TAG, "Not a navigation message, event='$event'")
-            null
-        }
-    }
-
-    private suspend fun resolveFromText(text: String): VoiceCommandDestination? =
-        when (val result = getVoiceCommandDestination(recognizedText = text, isPartial = false)) {
-            is Result.Success -> result.data.takeIf { it != VoiceCommandDestination.UNKNOWN }
-                .also { if (it == null) Log.d(TAG, "No screen matched in server message '$text'") }
-            is Result.Error -> {
-                Log.e(TAG, "Could not resolve server message '$text': ${result.error.msg}")
-                null
-            }
-        }
-
-    private fun resolveFromScreenField(payload: String?): VoiceCommandDestination? {
-        Log.d(TAG,"Payload: ${payload.toString()}")
-        val screen = runCatching { JSONObject(payload.orEmpty()).optString("screen") }
-            .getOrDefault("")
-        return when (screen.lowercase(Locale.ROOT)) {
-            "home" -> VoiceCommandDestination.HOME
-            "booth", "booths" -> VoiceCommandDestination.BOOTHS
-            "schedule" -> VoiceCommandDestination.SCHEDULE
-            "welcome" -> VoiceCommandDestination.WELCOME
-            else -> {
-                Log.w(TAG, "NAVIGATE message with unknown screen: '$screen'")
-                null
-            }
-        }
-    }
+//    private suspend fun WebSocketMessage.toDestination(): VoiceCommandDestination? = when {
+//        event.equals(EVENT_SERVER_MESSAGE, ignoreCase = true) -> msg?.let { resolveFromText(it) }
+//        event.equals(EVENT_NAVIGATE, ignoreCase = true) -> resolveFromScreenField(payload)
+//        else -> {
+//            Log.d(TAG, "Not a navigation message, event='$event'")
+//            null
+//        }
+//    }
+//
+//    private suspend fun resolveFromText(text: String): VoiceCommandDestination? =
+//        when (val result = getVoiceCommandDestination(recognizedText = text, isPartial = false)) {
+//            is Result.Success -> result.data.takeIf { it != VoiceCommandDestination.UNKNOWN }
+//                .also { if (it == null) Log.d(TAG, "No screen matched in server message '$text'") }
+//            is Result.Error -> {
+//                Log.e(TAG, "Could not resolve server message '$text': ${result.error.msg}")
+//                null
+//            }
+//        }
+//
+//    private fun resolveFromScreenField(payload: String?): VoiceCommandDestination? {
+//        Log.d(TAG,"Payload: ${payload.toString()}")
+//        val screen = runCatching { JSONObject(payload.orEmpty()).optString("screen") }
+//            .getOrDefault("")
+//        return when (screen.lowercase(Locale.ROOT)) {
+//            "home" -> VoiceCommandDestination.HOME
+//            "booth", "booths" -> VoiceCommandDestination.BOOTHS
+//            "schedule" -> VoiceCommandDestination.SCHEDULE
+//            "all_services" -> VoiceCommandDestination.ALL_SERVICES
+//            "plans","plan" -> VoiceCommandDestination.SERVICE_PLANS
+//            "welcome" -> VoiceCommandDestination.WELCOME
+//            else -> {
+//                Log.w(TAG, "NAVIGATE message with unknown screen: '$screen'")
+//                null
+//            }
+//        }
+//    }
 
     private fun showError(error: Errors) {
         _uiState.value = BaseUiState.Error(
@@ -449,11 +563,6 @@ class VoiceCommandViewModel @Inject constructor(
     private companion object {
         const val TAG = "VoiceCommandViewModel"
         const val REQUIRED_STABLE_PARTIALS = 2
-        const val STATUS_OK = 200
-        const val STATUS_FAILED = 100
-        const val EVENT_SENDING_MESSAGE = "Sending Message"
-        const val EVENT_NAVIGATE = "NAVIGATE"
-        const val EVENT_SERVER_MESSAGE = "SERVER_MESSAGE"
     }
 
 
@@ -461,6 +570,7 @@ class VoiceCommandViewModel @Inject constructor(
 
     fun startListening(){
         keepListening = true
+        _isListening.value = true
         launch {
             try{
                 if (!SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -491,6 +601,7 @@ class VoiceCommandViewModel @Inject constructor(
 
     fun stopListening(){
         keepListening = false
+        _isListening.value = false
         launch {
             try {
                 speechRecognizer.stopListening()

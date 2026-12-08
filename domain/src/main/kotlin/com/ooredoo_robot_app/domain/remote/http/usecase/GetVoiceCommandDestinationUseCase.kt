@@ -1,6 +1,6 @@
 package com.ooredoo_robot_app.domain.remote.http.usecase
 
-import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandDestination
 import com.ooredoo_robot_app.domain.remote.http.repository.VoiceCommandRepository
 import com.ooredoo_robot_app.domain.utils.Result
 import com.ooredoo_robot_app.domain.utils.Result.*

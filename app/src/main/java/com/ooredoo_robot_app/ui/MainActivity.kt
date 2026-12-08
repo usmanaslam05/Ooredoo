@@ -21,7 +21,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.compose.rememberNavController
-import com.ooredoo_robot_app.domain.remote.http.model.VoiceCommandDestination
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandDestination
 import com.ooredoo_robot_app.navigation.AppNavGraph
 import com.ooredoo_robot_app.navigation.Screen
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         hideSystemBars()
-        val commandViewModel = voiceCommandViewModel
+//        val commandViewModel = voiceCommandViewModel
 
         /* New Scene SDK */
 
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                     val navController = rememberNavController()
                     LaunchedEffect(navController) {
-                        commandViewModel.destinations.collect { destination ->
+                        voiceCommandViewModel.destinations.collect { destination ->
                             val route = when (destination) {
                                 VoiceCommandDestination.HOME ->
                                     Screen.Home.route
@@ -127,6 +127,13 @@ class MainActivity : ComponentActivity() {
                                     Screen.Welcome.route
                                 VoiceCommandDestination.UNKNOWN ->
                                     null
+
+                                VoiceCommandDestination.ALL_SERVICES -> {
+                                    Screen.AllServices.route
+                                }
+                                VoiceCommandDestination.SERVICE_PLANS -> {
+                                    Screen.Plans.createRoute("Home_Internet")
+                                }
                             }
                             if (route != null && navController.currentDestination?.route != route) {
                                 navController.navigate(route) {

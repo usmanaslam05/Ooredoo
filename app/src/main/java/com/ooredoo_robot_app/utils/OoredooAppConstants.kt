@@ -1,0 +1,19 @@
+package com.ooredoo_robot_app.utils
+
+object OoredooAppConstants {
+    const val EVENT_SENDING_MESSAGE = "Sending Message"
+    const val EVENT_NAVIGATE = "NAVIGATE"
+    const val EVENT_SERVER_MESSAGE = "SERVER_MESSAGE"
+    const val EVENT_ACTION = "EVENT_ACTION"
+    const val STATUS_OK = 200
+    const val STATUS_FAILED = 100
+    const val SCREEN = "screen"
+    const val ACTION = "action"
+    const val LANGUAGE = "language"
+    const val HOME = "home"
+    const val IDLE = "idle"
+    const val ALL_SERVICES = "all_services"
+    const val PLANS = "plans"
+    const val PLAN = "plan"
+    const val CHANGE_LANGUAGE = "CHANGE_LANGUAGE"
+}

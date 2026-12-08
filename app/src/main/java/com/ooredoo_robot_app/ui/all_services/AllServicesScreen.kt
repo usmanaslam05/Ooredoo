@@ -1,5 +1,10 @@
 package com.ooredoo_robot_app.ui.all_services
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,11 +30,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.R
@@ -39,6 +46,8 @@ import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServiceIcon
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServiceItem
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesContent
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
+import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.CategoryTile
 import com.ooredoo_robot_app.ui.components.CategoryTileStyle
 import com.ooredoo_robot_app.ui.components.AccountType
@@ -51,8 +60,32 @@ fun AllServicesScreen(
     onBack: () -> Unit = {},
     onOpenPlans: (AllServiceItem) -> Unit = {},
     onEndConversation: () -> Unit = {},
-    viewModel: AllServicesViewModel = hiltViewModel()
+    viewModel: AllServicesViewModel = hiltViewModel(),
+    // Activity-scoped: the same instance (socket + listening state) Home uses.
+    voiceCommandViewModel: VoiceCommandViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
+    val context = LocalContext.current
+    val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
+    val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) voiceCommandViewModel.startListening()
+    }
+
+    // Socket connected (here or on another screen) but not listening yet: start listening
+    LaunchedEffect(connectionState) {
+        if (connectionState is WebSocketConnectionState.Connected && !isListening) {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasPermission) voiceCommandViewModel.startListening()
+            else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
     val pageState by viewModel.uiState.collectAsStateWithLifecycle()
     val personalContent by viewModel.personalContent.collectAsStateWithLifecycle()
     val businessContent by viewModel.businessContent.collectAsStateWithLifecycle()
@@ -78,7 +111,11 @@ fun AllServicesScreen(
         onTabSelected = { selectedTab = it },
         onBack = onBack,
         onOpenPlans = onOpenPlans,
-        onEndConversation = onEndConversation
+        onEndConversation = onEndConversation,
+        connectionState = connectionState,
+        isListening = isListening,
+        onSpeakClick = { voiceCommandViewModel.establishWebSocketConnection() },
+        onStopClick = { voiceCommandViewModel.disconnectWebSocket() }
     )
 }
 
@@ -90,7 +127,11 @@ private fun AllServicesScreenContent(
     onTabSelected: (AccountType) -> Unit,
     onBack: () -> Unit,
     onOpenPlans: (AllServiceItem) -> Unit,
-    onEndConversation: () -> Unit
+    onEndConversation: () -> Unit,
+    connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
+    isListening: Boolean = false,
+    onSpeakClick: () -> Unit = {},
+    onStopClick: () -> Unit = {}
 ) {
     var isObotExpanded by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
@@ -110,8 +151,15 @@ private fun AllServicesScreenContent(
             R.string.all_services_subtitle
         ),
         backLabel = stringResource(R.string.header_home),
+        footerTitle = if (isListening) "Listening" else "Tap to speak",
+        footerSubtitle = if (isListening) "Tap to stop" else "Ask in english or arabic",
+        connectionState = connectionState,
+        isListening = isListening,
+        onSpeakClick = onSpeakClick,
+        onStopClick = onStopClick,
         isSwipeForMore = showSwipeForMore,
         onBack = onBack,
+        showRoundIcons = true,
         onEndConversation = onEndConversation,
         onObotExpandedChange = { isObotExpanded = it }
     ) { isObotExpanded ->

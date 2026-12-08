@@ -29,12 +29,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,10 +79,19 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import com.ooredoo_robot_app.R
+import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
+import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
+import com.ooredoo_robot_app.core.design_system.theme.PaperGray
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.blackBorder
+import com.ooredoo_robot_app.core.design_system.theme.darkGrayBg
 import com.ooredoo_robot_app.core.design_system.theme.designSize
 import kotlin.math.roundToInt
 
@@ -96,6 +111,7 @@ fun ObotChatScreen(
     endLabel: String = "End conversation",
     tryLabel: String = "Try:",
     isObotExpanded: Boolean = false,
+    showInputText: Boolean = true,
     suggestions: List<String> = listOf(
         "Best plan for travel?",
         "Compare Plans",
@@ -103,7 +119,6 @@ fun ObotChatScreen(
     ),
     messages: List<ChatMessage> = listOf(
         ChatMessage("Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.", isUser = false),
-        ChatMessage("Which of these plans has unlimited local data?", isUser = true)
     ),
     isBotTyping: Boolean = false,
     onExpandedChange: (Boolean) -> Unit = {},
@@ -170,7 +185,10 @@ fun ObotChatScreen(
     ) {
         val (divider, handle, avatar, name, statusRow, endButton, suggestionRow,
             dock, lastMessageRow,
-            chatScreenConstraint
+            chatScreenConstraint,
+            txtInputChatConstraint,
+            icMicConstraint,
+            icSendConstraint
         ) = createRefs()
 
         
@@ -307,8 +325,13 @@ fun ObotChatScreen(
                     width = Dimension.fillToConstraints
                 }
         ) {
+            /* We will pick last message and will check if that message is users or Obot. */
+            val lastMessage = messages.lastOrNull()
+
             LastMessageRow(
-                text = "You: ${messages.lastOrNull { it.isUser }?.text.orEmpty()}",
+                text = lastMessage?.let {
+                    if (it.isUser) "You: ${it.text}" else it.text
+                }.orEmpty(),
                 onViewChat = { onExpandedChange(true) },
                 modifier = Modifier.padding(top = spacing.md)
             )
@@ -372,6 +395,99 @@ fun ObotChatScreen(
                         color = colors.onBackground
                     )
                 }
+            }
+        }
+
+        if(showInputText){
+
+            IconButton(
+                onClick = {},
+                modifier = Modifier
+                    .constrainAs(icMicConstraint){
+                        end.linkTo(txtInputChatConstraint.start, margin = OoredooTheme.spacing.md)
+                        start.linkTo(parent.start, margin = OoredooTheme.spacing.md)
+                        top.linkTo(txtInputChatConstraint.top)
+                        bottom.linkTo(txtInputChatConstraint.bottom)
+                    }
+                    .clip(CircleShape)
+                    .background(color = BrandWhite)
+                    .padding(20.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_mic),
+                    contentDescription = ""
+                )
+            }
+
+
+            OutlinedTextField(
+                modifier = Modifier.fillMaxWidth()
+                    .border(
+                        width = 2.5.dp,
+                        color = blackBorder,
+                        shape = OoredooShapes.large
+                    )
+                    .constrainAs(txtInputChatConstraint){
+                        start.linkTo(icMicConstraint.end, margin = OoredooTheme.spacing.xs)
+                        end.linkTo(icSendConstraint.start, margin = OoredooTheme.spacing.xs)
+                        top.linkTo(suggestionRow.bottom, margin = OoredooTheme.spacing.sm)
+                        width = Dimension.fillToConstraints
+                    },
+                value = "",
+                onValueChange = {  },
+                enabled = true,
+                readOnly = false,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                label = null,
+                placeholder = {
+                    Text("Type your message...")
+                },
+                leadingIcon = null,
+                trailingIcon = null,
+                prefix = null,
+                suffix = null,
+                supportingText = null,
+                isError = false,
+                visualTransformation = VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = ImeAction.Send
+                ),
+                keyboardActions = KeyboardActions(
+                    onSend = {
+                        // Handle message submission
+                    }
+                ),
+                singleLine = true,
+                maxLines = 1,
+                minLines = 1,
+                interactionSource = null,
+                shape = RoundedCornerShape(OoredooTheme.radius.lg),
+                colors = OutlinedTextFieldDefaults.colors()
+            )
+
+
+            IconButton(
+                onClick = {},
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = darkGrayBg
+                ),
+                modifier = Modifier
+                    .constrainAs(icSendConstraint){
+                        start.linkTo(txtInputChatConstraint.end, margin = OoredooTheme.spacing.md)
+                        end.linkTo(parent.end, margin = OoredooTheme.spacing.md)
+                        top.linkTo(txtInputChatConstraint.top)
+                        bottom.linkTo(txtInputChatConstraint.bottom)
+                    }
+                    .clip(CircleShape)
+                    .background(color = darkGrayBg)
+                    .padding(20.dp),
+
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_send),
+                    contentDescription = "",
+                    tint = Color.Unspecified
+                )
             }
         }
 

@@ -42,12 +42,14 @@ import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.PaperGray
 import com.ooredoo_robot_app.core.design_system.theme.labelColor
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 @Composable
@@ -57,12 +59,22 @@ fun ProductServicesEnquiries(
     backLabel: String = "Home",
     isSwipeForMore: Boolean = false,
     onBack: () -> Unit = {},
+    showRoundIcons: Boolean = true,
     onEndConversation: () -> Unit = {},
     footerSubtitle: String = "Ask in English or Arabic", // small text under "Tap to speak"
+    footerTitle: String? = null, // null = footer's own "Tap to speak"
+    // voice footer state (defaults keep the old look for screens that are not wired yet)
+    connectionState: WebSocketConnectionState = WebSocketConnectionState.Failed(message = ""),
+    isListening: Boolean = false,
+    onSpeakClick: () -> Unit = {},
+    onStopClick: () -> Unit = {},
     onObotExpandedChange: (Boolean) -> Unit = {},
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ){
+
+    var showInputText by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier.fillMaxSize()
             .background(Paper)
@@ -91,6 +103,7 @@ fun ProductServicesEnquiries(
                 subtitle = subtitle,
                 backLabel = backLabel,
                 onBack = onBack,
+                showInputText = showInputText,
                 isSwipeForMore = isSwipeForMore,
                 onEndConversation = onEndConversation,
                 onObotExpandedChange = onObotExpandedChange,
@@ -107,6 +120,15 @@ fun ProductServicesEnquiries(
 
             /* Ooredoo Foooter */
             OoredooFooter(
+                connectionState = connectionState,
+                isListening = isListening,
+                onSpeakClick = onSpeakClick,
+                onStopClick = onStopClick,
+                speakTitle = footerTitle,
+                onTypeClick = {
+                    showInputText = !showInputText
+                },
+                showRoundButtons = showRoundIcons,
                 speakSubtitle = footerSubtitle,
                 modifier = Modifier
                     .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
@@ -127,6 +149,7 @@ fun ProductServicesEnquiriesContent(
     modifier: Modifier = Modifier,
     backLabel: String = "Home",
     isSwipeForMore: Boolean,
+    showInputText: Boolean,
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     onBack: () -> Unit = {},
@@ -308,6 +331,7 @@ fun ProductServicesEnquiriesContent(
             ObotChatScreen(
                 isObotExpanded = isObotExpanded,
                 onEndConversation = onEndConversation,
+                showInputText = showInputText,
                 onExpandedChange = {
                     isObotExpanded = it
                     onObotExpandedChange(it)

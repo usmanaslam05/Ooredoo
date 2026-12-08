@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.ui.home
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -96,7 +97,9 @@ import kotlin.math.sin
 @Composable
 fun HomeScreen(
     homeScreenViewModel: HomeScreenViewModel = hiltViewModel(),
-    voiceCommandViewModel: VoiceCommandViewModel = hiltViewModel(),
+    // Activity-scoped: must be the same instance MainActivity collects `destinations` from.
+    voiceCommandViewModel: VoiceCommandViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
     onOpenPlans: () -> Unit = {},
     onOpenAllServices: () -> Unit = {},
     onOpenBooths: () -> Unit = {},
@@ -109,7 +112,7 @@ fun HomeScreen(
     val categoriesLoader by homeScreenViewModel.categoriesLoader.collectAsStateWithLifecycle()
     val uiState by homeScreenViewModel.uiState.collectAsStateWithLifecycle()
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
-    var isListening by rememberSaveable { mutableStateOf(false) }
+    val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -117,7 +120,6 @@ fun HomeScreen(
 
         if (isGranted) {
             /* start listening with robot listening method */
-            isListening = true
             voiceCommandViewModel.startListening()
         }
     }
@@ -138,7 +140,6 @@ fun HomeScreen(
 
                 if (hasPermission) {
                     /* start listening with robot listening method */
-                    isListening = true
                     voiceCommandViewModel.startListening()
                 } else {
                     permissionLauncher.launch(
@@ -147,7 +148,6 @@ fun HomeScreen(
                 }
             }
             is WebSocketConnectionState.Disconnected -> {
-                isListening = false
                 voiceCommandViewModel.stopListening()
             }
             else -> {}
