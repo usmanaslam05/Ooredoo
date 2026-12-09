@@ -243,6 +243,7 @@ private fun HomeScreenLayout(
                 speakTitle = if(isListening) "Listening" else "Tap to speak",
                 speakSubtitle = if(isListening) "Tap to stop" else "Ask in english or arabic",
                 connectionState = connectionState,
+                showRoundButtons = false,
                 modifier = Modifier
                     .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
                     .constrainAs(footerRef) {

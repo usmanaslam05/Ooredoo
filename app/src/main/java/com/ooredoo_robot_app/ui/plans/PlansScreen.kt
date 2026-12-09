@@ -153,7 +153,8 @@ fun PlansScreen(
         onBack = onBack,
         onEndConversation = onEndConversation,
         subtitle = catalog?.subtitle ?: "Loading plans and products...",
-        onObotExpandedChange = { isObotExpanded = it }
+        onObotExpandedChange = { isObotExpanded = it },
+        chatMessages = emptyList()//FIXME add a proper chat message here as well.
     )
     { isObotExpanded ->
         // same structure as AllServicesScreen: tabs on top, content under them with an xl gap

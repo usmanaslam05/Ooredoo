@@ -8,6 +8,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import androidx.compose.runtime.mutableStateListOf
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,6 +33,7 @@ import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
 import com.ooredoo_robot_app.navigation.Screen
 import com.ooredoo_robot_app.ui.components.AppLanguages
+import com.ooredoo_robot_app.ui.components.ChatMessage
 import com.ooredoo_robot_app.utils.LanguageManager
 import com.ooredoo_robot_app.utils.OoredooAppConstants
 import com.ooredoo_robot_app.utils.OoredooAppConstants.ACTION
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -252,6 +255,10 @@ class VoiceCommandViewModel @Inject constructor(
     /** Most recent message received from the server, null until one arrives. */
     val latestMessage: StateFlow<WebSocketMessage?> = _latestMessage.asStateFlow()
 
+
+    private val _chatMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
+    val chatMessages = _chatMessages
+
     private var messagesJob: Job? = null
 
     init {
@@ -307,28 +314,71 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     fun establishWebSocketConnection() {
+        viewModelScope.launch { connectWebSocket() }
+    }
+
+    /** Connects and starts collecting server messages. Returns true when the socket is connected. */
+    private suspend fun connectWebSocket(): Boolean {
+        _uiState.value = BaseUiState.Loading
+
+        when (val result = connectUseCase(ConnectUseCase.Params())) {
+            is Result.Error -> showError(result.error)
+            is Result.Success -> when (val state = result.data) {
+                WebSocketConnectionState.Connected -> {
+                    _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
+                    // Start listening only once the connection is established.
+
+                    /* Microphone will be enabled if connection is successfully established. */
+                    startCollectingMessages()
+                    sendHelloMessage()
+                    return true
+                }
+                is WebSocketConnectionState.Failed ->
+                    _uiState.value = BaseUiState.Error(STATUS_FAILED, state.message, state)
+                WebSocketConnectionState.Connecting,
+                WebSocketConnectionState.Disconnected,
+                is WebSocketConnectionState.Disconnecting ->
+                    _uiState.value = BaseUiState.Error(
+                        STATUS_FAILED, "Could not connect, state: $state", state
+                    )
+            }
+        }
+        return false
+    }
+
+    /**
+     * Typed chat message: connects first when the socket is not connected, then sends the text.
+     * Nothing is sent when the connection fails.
+     */
+    fun sendTypedMessage(text: String) {
+        val message = text.trim()
+        if (message.isEmpty()) return
         viewModelScope.launch {
-            _uiState.value = BaseUiState.Loading
-
-            when (val result = connectUseCase(ConnectUseCase.Params())) {
+            if (_connectionState.value !is WebSocketConnectionState.Connected && !connectWebSocket()) {
+                Log.w(TAG, "Typed message not sent, could not connect to the web socket")
+                return@launch
+            }
+            val request = WebSocketMessage(
+                event = EVENT_SENDING_MESSAGE,
+                // JSONObject escapes quotes and new lines in the typed text
+                payload = JSONObject().put("message", message).toString()
+            )
+            when (val result = sendMessageUseCase(SendMessageUseCase.Params(request))) {
                 is Result.Error -> showError(result.error)
-                is Result.Success -> when (val state = result.data) {
-                    WebSocketConnectionState.Connected -> {
-                        _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
-                        // Start listening only once the connection is established.
-
-                        /* Microphone will be enabled if connection is successfully established. */
-                        startCollectingMessages()
-                        sendHelloMessage()
-                    }
-                    is WebSocketConnectionState.Failed ->
-                        _uiState.value = BaseUiState.Error(STATUS_FAILED, state.message, state)
-                    WebSocketConnectionState.Connecting,
-                    WebSocketConnectionState.Disconnected,
-                    is WebSocketConnectionState.Disconnecting ->
-                        _uiState.value = BaseUiState.Error(
-                            STATUS_FAILED, "Could not connect, state: $state", state
+                is Result.Success -> {
+                    _uiState.value = if (result.data) {
+                        setChatMessages(
+                            text, //FIXME by dealing with null and empty
+                            isUser = true
                         )
+                        BaseUiState.Success(STATUS_OK, "Message sent", result.data)
+                    } else {
+                        BaseUiState.Error(
+                            STATUS_FAILED,
+                            "Message not sent, the web socket is not connected",
+                            result.data
+                        )
+                    }
                 }
             }
         }
@@ -393,7 +443,10 @@ class VoiceCommandViewModel @Inject constructor(
                         * 3. Do any action.
                         *  */
 
+
+
                         when{
+                            /* Case 1: Screen Navigation */
                             message.event.equals(EVENT_NAVIGATE,ignoreCase = true) -> {
                                 /* Here we will extract payload and check for screen */
                                 speak(message.msg?:"")
@@ -416,10 +469,20 @@ class VoiceCommandViewModel @Inject constructor(
                                     _destinationChannel.send(it)
                                 }
                             }
+
+                            /* Case 2: Simple Message */
+
                             message.event.equals(EVENT_SERVER_MESSAGE,ignoreCase = true) -> {
                                 /* Here we will simply send the message on speaker */
+                                setChatMessages(
+                                    msg = message.msg ?: "",
+                                    isUser = false
+                                )
                                 speak(message.msg?:"")
                             }
+
+                            /* Case 3: Actions  */
+
                             message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
                                 /* Here we will check for specific action to perform */
                                 Log.d(TAG, "Action Payload: ${message.payload.orEmpty()}")
@@ -440,23 +503,25 @@ class VoiceCommandViewModel @Inject constructor(
                                         Log.d(TAG,"$CHANGE_LANGUAGE: $action")
 
                                         speak(message.msg?:"")
-
-                                        when(language.lowercase(Locale.ROOT)){
-                                            "en" -> {
-                                                LanguageManager.changeLanguage(
-                                                    context, AppLanguages.English.languageTag
-                                                )
-                                            }
-                                            "ar" -> {
-                                                LanguageManager.changeLanguage(
-                                                    context, AppLanguages.Arabic.languageTag
-                                                )
-                                            }
-
-                                            else -> {
-                                                speak("I cannot convert that language.")
-                                            }
-                                        }
+                                        LanguageManager.changeLanguage(
+                                            context, language.lowercase(Locale.ROOT)
+                                        )
+//                                        when(language.lowercase(Locale.ROOT)){
+//                                            "en" -> {
+//                                                LanguageManager.changeLanguage(
+//                                                    context, AppLanguages.English.languageTag
+//                                                )
+//                                            }
+//                                            "ar" -> {
+//                                                LanguageManager.changeLanguage(
+//                                                    context, AppLanguages.Arabic.languageTag
+//                                                )
+//                                            }
+//
+//                                            else -> {
+//                                                speak("I cannot convert that language.")
+//                                            }
+//                                        }
 //                                        VoiceCommandAction.CHANGE_LANGUAGE
                                     }
 
@@ -620,5 +685,14 @@ class VoiceCommandViewModel @Inject constructor(
             null,
             "TTS_MESSAGE"
         )
+    }
+
+    fun setChatMessages(msg: String, isUser: Boolean){
+        _chatMessages.update { currentMsg ->
+            currentMsg + ChatMessage(
+                text = msg,
+                isUser = isUser
+            )
+        }
     }
 }

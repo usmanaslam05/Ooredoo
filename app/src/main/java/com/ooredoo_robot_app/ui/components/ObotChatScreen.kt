@@ -28,6 +28,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +55,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,11 +127,13 @@ fun ObotChatScreen(
     ),
     messages: List<ChatMessage> = listOf(
         ChatMessage("Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.", isUser = false),
+        ChatMessage("I want to find out plans.", isUser = true),
     ),
     isBotTyping: Boolean = false,
     onExpandedChange: (Boolean) -> Unit = {},
     onEndConversation: () -> Unit = {},
     onSuggestionClick: (String) -> Unit = {},
+    onMessageSend: (String) -> Unit = {},
 ) {
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
@@ -144,6 +154,25 @@ fun ObotChatScreen(
     val maxExtraPx = (maxPanelHeightPx - collapsedHeightPx + previewHeightPx).coerceAtLeast(0f)
     val scope = rememberCoroutineScope()
     var isDragging by remember { mutableStateOf(false) }
+    var txtMsg by remember { mutableStateOf("") }
+    // Enter key and the send button: send the typed text, then clear the field
+    val submitMessage = {
+        if (txtMsg.isNotBlank()) {
+            onMessageSend(txtMsg.trim())
+            txtMsg = ""
+        }
+    }
+    val inputFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(showInputText) {
+        if (showInputText) {
+            inputFocusRequester.requestFocus()
+            keyboardController?.show()
+        } else {
+            keyboardController?.hide()
+        }
+    }
 
     // Animate the panel to its collapsed / expanded size.
     suspend fun settleTo(expanded: Boolean) {
@@ -163,6 +192,7 @@ fun ObotChatScreen(
     ConstraintLayout(
         modifier = Modifier
             .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
             .wrapContentHeight()
             .drawBehind {
                 val glowHeight = 48.dp.toPx()
@@ -226,19 +256,21 @@ fun ObotChatScreen(
                     }
                 )
                 .constrainAs(handle) {
-                top.linkTo(divider.top)
-                bottom.linkTo(divider.bottom)
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-            }
+                    top.linkTo(divider.top)
+                    bottom.linkTo(divider.bottom)
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                }
         )
 
 
         Box(
-            modifier = Modifier.size(designSize(76f)).constrainAs(avatar) {
-                start.linkTo(parent.start, margin = sideMargin)
-                top.linkTo(parent.top, OoredooTheme.spacing.lg)
-            }
+            modifier = Modifier
+                .size(designSize(76f))
+                .constrainAs(avatar) {
+                    start.linkTo(parent.start, margin = sideMargin)
+                    top.linkTo(parent.top, OoredooTheme.spacing.lg)
+                }
         ){
             ObotIcon()
         }
@@ -310,14 +342,23 @@ fun ObotChatScreen(
             modifier = Modifier
                 .clipToBounds()
                 .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-                    val fraction = if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f
+                    val placeable = measurable.measure(
+                        constraints.copy(
+                            minHeight = 0,
+                            maxHeight = Constraints.Infinity
+                        )
+                    )
+                    val fraction =
+                        if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f
                     val height = (placeable.height * (1f - fraction)).roundToInt()
                     previewShrinkPx[0] = placeable.height - height
                     previewFullPx[0] = placeable.height
                     layout(placeable.width, height) { placeable.place(0, 0) }
                 }
-                .graphicsLayer { alpha = 1f - (if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f) }
+                .graphicsLayer {
+                    alpha =
+                        1f - (if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f)
+                }
                 .constrainAs(lastMessageRow) {
                     start.linkTo(parent.start, margin = sideMargin)
                     end.linkTo(parent.end, margin = sideMargin)
@@ -330,7 +371,7 @@ fun ObotChatScreen(
 
             LastMessageRow(
                 text = lastMessage?.let {
-                    if (it.isUser) "You: ${it.text}" else it.text
+                    if (it.isUser) "You: ${it.text}" else "Obot: ${it.text}"
                 }.orEmpty(),
                 onViewChat = { onExpandedChange(true) },
                 modifier = Modifier.padding(top = spacing.md)
@@ -348,7 +389,7 @@ fun ObotChatScreen(
                     )
                     layout(placeable.width, height) { placeable.place(0, 0) }
                 }
-                .constrainAs(chatScreenConstraint){
+                .constrainAs(chatScreenConstraint) {
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     top.linkTo(lastMessageRow.bottom)
@@ -370,7 +411,7 @@ fun ObotChatScreen(
             modifier = Modifier.constrainAs(suggestionRow) {
                 start.linkTo(parent.start, margin = sideMargin)
                 top.linkTo(chatScreenConstraint.bottom, margin = spacing.md)
-                bottom.linkTo(parent.bottom, margin = spacing.lg)
+                bottom.linkTo(if(showInputText) txtInputChatConstraint.top else parent.bottom, margin = spacing.lg)
             }
         ) {
             Text(
@@ -386,7 +427,7 @@ fun ObotChatScreen(
                         .clip(CircleShape)
                         .background(Color.White)
                         .border(1.dp, colors.divider, CircleShape)
-                        .clickable { onSuggestionClick(suggestion) }
+                        .clickable { onMessageSend(suggestion) }
                         .padding(horizontal = spacing.xl)
                 ) {
                     Text(
@@ -403,7 +444,7 @@ fun ObotChatScreen(
             IconButton(
                 onClick = {},
                 modifier = Modifier
-                    .constrainAs(icMicConstraint){
+                    .constrainAs(icMicConstraint) {
                         end.linkTo(txtInputChatConstraint.start, margin = OoredooTheme.spacing.md)
                         start.linkTo(parent.start, margin = OoredooTheme.spacing.md)
                         top.linkTo(txtInputChatConstraint.top)
@@ -421,71 +462,75 @@ fun ObotChatScreen(
 
 
             OutlinedTextField(
-                modifier = Modifier.fillMaxWidth()
-                    .border(
-                        width = 2.5.dp,
-                        color = blackBorder,
-                        shape = OoredooShapes.large
-                    )
-                    .constrainAs(txtInputChatConstraint){
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(96.dp)
+                    .focusRequester(inputFocusRequester)
+                    .constrainAs(txtInputChatConstraint) {
                         start.linkTo(icMicConstraint.end, margin = OoredooTheme.spacing.xs)
                         end.linkTo(icSendConstraint.start, margin = OoredooTheme.spacing.xs)
                         top.linkTo(suggestionRow.bottom, margin = OoredooTheme.spacing.sm)
+                        bottom.linkTo(parent.bottom, margin = OoredooTheme.spacing.sm)
                         width = Dimension.fillToConstraints
                     },
-                value = "",
-                onValueChange = {  },
-                enabled = true,
-                readOnly = false,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                label = null,
-                placeholder = {
-                    Text("Type your message...")
+                value = txtMsg,
+                onValueChange = {
+                    txtMsg = it
                 },
-                leadingIcon = null,
-                trailingIcon = null,
-                prefix = null,
-                suffix = null,
-                supportingText = null,
-                isError = false,
-                visualTransformation = VisualTransformation.None,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                placeholder = {
+                    ConstraintLayout(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        val txtPlaceHolder = createRef()
+                        Text(
+                            modifier = Modifier.constrainAs(
+                                txtPlaceHolder
+                            ){
+                                start.linkTo(parent.start, margin = OoredooTheme.spacing.xl)
+//                                end.linkTo(parent.end)
+                                top.linkTo(parent.top)
+                                bottom.linkTo(parent.bottom)
+                            },
+                            text = "Type your question..."
+                        )
+                    }
+                },
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Send
                 ),
                 keyboardActions = KeyboardActions(
-                    onSend = {
-                        // Handle message submission
-                    }
+                    onSend = { submitMessage() }
                 ),
                 singleLine = true,
-                maxLines = 1,
-                minLines = 1,
-                interactionSource = null,
-                shape = RoundedCornerShape(OoredooTheme.radius.lg),
-                colors = OutlinedTextFieldDefaults.colors()
+                shape = OoredooShapes.large,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = BrandWhite,
+                    unfocusedContainerColor = BrandWhite,
+                    focusedBorderColor = blackBorder,
+                    unfocusedBorderColor = blackBorder,
+                    cursorColor = BrandRed
+                )
             )
 
 
             IconButton(
-                onClick = {},
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = darkGrayBg
-                ),
+                onClick = { submitMessage() },
+                enabled = txtMsg.isNotBlank(),
                 modifier = Modifier
-                    .constrainAs(icSendConstraint){
+                    .constrainAs(icSendConstraint) {
                         start.linkTo(txtInputChatConstraint.end, margin = OoredooTheme.spacing.md)
                         end.linkTo(parent.end, margin = OoredooTheme.spacing.md)
                         top.linkTo(txtInputChatConstraint.top)
                         bottom.linkTo(txtInputChatConstraint.bottom)
                     }
                     .clip(CircleShape)
-                    .background(color = darkGrayBg)
-                    .padding(20.dp),
-
+                    .background(color = if (txtMsg.isBlank()) darkGrayBg else BrandRed)
+                    .padding(20.dp)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_send),
-                    contentDescription = "",
+                    contentDescription = "Send message",
                     tint = Color.Unspecified
                 )
             }

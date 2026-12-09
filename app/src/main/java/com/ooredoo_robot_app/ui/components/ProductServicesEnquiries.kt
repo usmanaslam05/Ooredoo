@@ -66,8 +66,10 @@ fun ProductServicesEnquiries(
     // voice footer state (defaults keep the old look for screens that are not wired yet)
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Failed(message = ""),
     isListening: Boolean = false,
+    chatMessages: List<ChatMessage>,
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
+    onMessageSend: (String) -> Unit = {}, // typed chat message
     onObotExpandedChange: (Boolean) -> Unit = {},
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
@@ -103,7 +105,8 @@ fun ProductServicesEnquiries(
                 subtitle = subtitle,
                 backLabel = backLabel,
                 onBack = onBack,
-                showInputText = showInputText,
+                chatMessages = chatMessages,
+                showInputText = isListening && showInputText,
                 isSwipeForMore = isSwipeForMore,
                 onEndConversation = onEndConversation,
                 onObotExpandedChange = onObotExpandedChange,
@@ -115,7 +118,8 @@ fun ProductServicesEnquiries(
                     end.linkTo(parent.end)
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
-                }
+                },
+                onMessageSend = onMessageSend
             )
 
             /* Ooredoo Foooter */
@@ -150,12 +154,14 @@ fun ProductServicesEnquiriesContent(
     backLabel: String = "Home",
     isSwipeForMore: Boolean,
     showInputText: Boolean,
+    chatMessages : List<ChatMessage>,
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     onBack: () -> Unit = {},
     onEndConversation: () -> Unit = {},
     watchOnPhone: Boolean = false,
     onObotExpandedChange: (Boolean) -> Unit = {},
+    onMessageSend: (String) -> Unit = {},
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
     // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
@@ -332,9 +338,13 @@ fun ProductServicesEnquiriesContent(
                 isObotExpanded = isObotExpanded,
                 onEndConversation = onEndConversation,
                 showInputText = showInputText,
+                messages = chatMessages,
                 onExpandedChange = {
                     isObotExpanded = it
                     onObotExpandedChange(it)
+                },
+                onMessageSend = {
+                    onMessageSend(it)
                 }
             )
         }
@@ -353,7 +363,17 @@ fun ProductServicesEnquiriesPreview(){
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         ProductServicesEnquiries(
             title = "All Plans & Services",
-            subtitle = "Plans, devices and more — for you or your business."
+            subtitle = "Plans, devices and more — for you or your business.",
+            chatMessages = listOf(
+                ChatMessage(
+                    text = "Question",
+                    isUser = true
+                ),
+                ChatMessage(
+                    text = "Answer",
+                    isUser = false
+                )
+            )
         )
     }
 }

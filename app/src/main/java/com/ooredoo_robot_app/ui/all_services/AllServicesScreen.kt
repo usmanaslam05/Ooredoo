@@ -51,6 +51,7 @@ import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.CategoryTile
 import com.ooredoo_robot_app.ui.components.CategoryTileStyle
 import com.ooredoo_robot_app.ui.components.AccountType
+import com.ooredoo_robot_app.ui.components.ChatMessage
 import com.ooredoo_robot_app.ui.components.OoredooTabs
 import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
 import com.ooredoo_robot_app.utils.PreviewDimen
@@ -68,6 +69,8 @@ fun AllServicesScreen(
     val context = LocalContext.current
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+    val chatMessages by voiceCommandViewModel.chatMessages.collectAsStateWithLifecycle()
+
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -114,8 +117,10 @@ fun AllServicesScreen(
         onEndConversation = onEndConversation,
         connectionState = connectionState,
         isListening = isListening,
+        chatMessages = chatMessages,
         onSpeakClick = { voiceCommandViewModel.establishWebSocketConnection() },
-        onStopClick = { voiceCommandViewModel.disconnectWebSocket() }
+        onStopClick = { voiceCommandViewModel.disconnectWebSocket() },
+        onMessageSend = voiceCommandViewModel::sendTypedMessage
     )
 }
 
@@ -130,8 +135,10 @@ private fun AllServicesScreenContent(
     onEndConversation: () -> Unit,
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
+    chatMessages: List<ChatMessage>,
     onSpeakClick: () -> Unit = {},
-    onStopClick: () -> Unit = {}
+    onStopClick: () -> Unit = {},
+    onMessageSend: (String) -> Unit = {}
 ) {
     var isObotExpanded by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
@@ -155,11 +162,13 @@ private fun AllServicesScreenContent(
         footerSubtitle = if (isListening) "Tap to stop" else "Ask in english or arabic",
         connectionState = connectionState,
         isListening = isListening,
+        chatMessages = chatMessages,
         onSpeakClick = onSpeakClick,
         onStopClick = onStopClick,
+        onMessageSend = onMessageSend,
         isSwipeForMore = showSwipeForMore,
         onBack = onBack,
-        showRoundIcons = true,
+        showRoundIcons = isListening,
         onEndConversation = onEndConversation,
         onObotExpandedChange = { isObotExpanded = it }
     ) { isObotExpanded ->
@@ -392,7 +401,17 @@ private fun AllServicesScreenPreviewContent(
             onTabSelected = {},
             onBack = {},
             onOpenPlans = {},
-            onEndConversation = {}
+            onEndConversation = {},
+            chatMessages = listOf(
+                ChatMessage(
+                    text = "Question",
+                    isUser = true
+                ),
+                ChatMessage(
+                    text = "Question",
+                    isUser = true
+                )
+            )
         )
     }
 }
