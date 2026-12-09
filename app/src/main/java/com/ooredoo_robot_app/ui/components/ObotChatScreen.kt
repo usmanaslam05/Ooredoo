@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -94,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
+import com.ooredoo_robot_app.core.design_system.theme.GoldMedium
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.PaperGray
@@ -101,6 +103,7 @@ import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.core.design_system.theme.blackBorder
 import com.ooredoo_robot_app.core.design_system.theme.darkGrayBg
 import com.ooredoo_robot_app.core.design_system.theme.designSize
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import kotlin.math.roundToInt
 
 private const val FlingVelocity = 800f
@@ -118,6 +121,7 @@ fun ObotChatScreen(
     status: String = "Listening",
     endLabel: String = "End conversation",
     tryLabel: String = "Try:",
+    connectionStatus: WebSocketConnectionState = WebSocketConnectionState.Connected,
     isObotExpanded: Boolean = false,
     showInputText: Boolean = true,
     suggestions: List<String> = listOf(
@@ -305,77 +309,114 @@ fun ObotChatScreen(
                 modifier = Modifier
                     .size(12.dp)
                     .clip(CircleShape)
-                    .background(OnlineGreen)
+                    .background(when(connectionStatus){
+                        is WebSocketConnectionState.Connected -> {
+                            OnlineGreen
+                        }
+                        is WebSocketConnectionState.Connecting -> {
+                            GoldMedium
+                        }
+                        is WebSocketConnectionState.Disconnected -> {
+                            BrandRed
+                        }
+                        is WebSocketConnectionState.Disconnecting -> {
+                            GoldMedium
+                        }
+                        is WebSocketConnectionState.Failed -> {
+                            BrandRed
+                        }
+                    })
             )
             Text(
-                text = status,
+                text = when(connectionStatus){
+                    is WebSocketConnectionState.Connected -> {
+                        "Ready"
+                    }
+                    is WebSocketConnectionState.Connecting -> {
+                        "Connecting ..."
+                    }
+                    is WebSocketConnectionState.Disconnected -> {
+                        "Offline"
+                    }
+                    is WebSocketConnectionState.Disconnecting -> {
+                        "Disconnecting ..."
+                    }
+                    is WebSocketConnectionState.Failed -> {
+                        "Failed: ${connectionStatus.message}"
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onBackgroundMuted
             )
         }
 
-        // End conversation pill (231 x 72)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .height(OoredooTheme.sizes.button)
-                .clip(CircleShape)
-                .background(BrandRedTint)
-                .border(1.dp, BrandRed.copy(alpha = 0.12f), CircleShape)
-                .clickable(onClick = onEndConversation)
-                .padding(horizontal = spacing.xl)
-                .constrainAs(endButton) {
-                    end.linkTo(parent.end, margin = sideMargin)
-                    top.linkTo(avatar.top)
-                    bottom.linkTo(avatar.bottom)
-                }
-        ) {
-            Text(
-                text = endLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = BrandRed
-            )
+        if(connectionStatus == WebSocketConnectionState.Connected){
+            // End conversation pill (231 x 72)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .height(OoredooTheme.sizes.button)
+                    .clip(CircleShape)
+                    .background(BrandRedTint)
+                    .border(1.dp, BrandRed.copy(alpha = 0.12f), CircleShape)
+                    .clickable(onClick = onEndConversation)
+                    .padding(horizontal = spacing.xl)
+                    .constrainAs(endButton) {
+                        end.linkTo(parent.end, margin = sideMargin)
+                        top.linkTo(avatar.top)
+                        bottom.linkTo(avatar.bottom)
+                    }
+            ) {
+                Text(
+                    text = endLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BrandRed
+                )
+            }
         }
 
         /* Last user message + "View chat": shrinks and fades out while the panel is dragged up */
-        Box(
-            modifier = Modifier
-                .clipToBounds()
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(
-                        constraints.copy(
-                            minHeight = 0,
-                            maxHeight = Constraints.Infinity
+        if(messages.isNotEmpty()){
+            Box(
+                modifier = Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            constraints.copy(
+                                minHeight = 0,
+                                maxHeight = Constraints.Infinity
+                            )
                         )
-                    )
-                    val fraction =
-                        if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f
-                    val height = (placeable.height * (1f - fraction)).roundToInt()
-                    previewShrinkPx[0] = placeable.height - height
-                    previewFullPx[0] = placeable.height
-                    layout(placeable.width, height) { placeable.place(0, 0) }
-                }
-                .graphicsLayer {
-                    alpha =
-                        1f - (if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f)
-                }
-                .constrainAs(lastMessageRow) {
-                    start.linkTo(parent.start, margin = sideMargin)
-                    end.linkTo(parent.end, margin = sideMargin)
-                    top.linkTo(avatar.bottom)
-                    width = Dimension.fillToConstraints
-                }
-        ) {
-            /* We will pick last message and will check if that message is users or Obot. */
-            val lastMessage = messages.lastOrNull()
-
-            LastMessageRow(
-                text = lastMessage?.let {
-                    if (it.isUser) "You: ${it.text}" else "Obot: ${it.text}"
-                }.orEmpty(),
-                onViewChat = { onExpandedChange(true) },
-                modifier = Modifier.padding(top = spacing.md)
+                        val fraction =
+                            if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f
+                        val height = (placeable.height * (1f - fraction)).roundToInt()
+                        previewShrinkPx[0] = placeable.height - height
+                        previewFullPx[0] = placeable.height
+                        layout(placeable.width, height) { placeable.place(0, 0) }
+                    }
+                    .graphicsLayer {
+                        alpha =
+                            1f - (if (maxExtraPx > 0f) (extraPx / maxExtraPx).coerceIn(0f, 1f) else 0f)
+                    }
+                    .constrainAs(lastMessageRow) {
+                        start.linkTo(parent.start, margin = sideMargin)
+                        end.linkTo(parent.end, margin = sideMargin)
+                        top.linkTo(avatar.bottom)
+                        width = Dimension.fillToConstraints
+                    }
             )
+            {
+                /* We will pick last message and will check if that message is users or Obot. */
+                val lastMessage = messages.lastOrNull()
+
+                LastMessageRow(
+                    text = lastMessage?.let {
+                        if (it.isUser) "You: ${it.text}" else "Obot: ${it.text}"
+                    }.orEmpty(),
+                    onViewChat = { onExpandedChange(true) },
+                    modifier = Modifier.padding(top = spacing.md)
+                )
+            }
         }
 
         /* Chat Screen Section: height follows the drag, so it is hidden (0) when collapsed */
@@ -392,7 +433,7 @@ fun ObotChatScreen(
                 .constrainAs(chatScreenConstraint) {
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    top.linkTo(lastMessageRow.bottom)
+                    top.linkTo(if(messages.isNotEmpty()) lastMessageRow.bottom else avatar.bottom)
                     width = Dimension.fillToConstraints
                 }
         ){

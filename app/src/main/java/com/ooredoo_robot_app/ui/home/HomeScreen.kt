@@ -170,7 +170,9 @@ fun HomeScreen(
             voiceCommandViewModel.establishWebSocketConnection()
         },
         onStopClick = {
-            voiceCommandViewModel.disconnectWebSocket()
+            voiceCommandViewModel.disconnectWebSocket{ status, msg ->
+                //FIXME
+            }
         },
     )
 }

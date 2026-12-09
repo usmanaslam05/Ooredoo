@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui
 
+import android.content.res.Resources
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
@@ -108,6 +109,16 @@ class MainActivity : ComponentActivity() {
 
         /* New Scene SDK */
 
+
+        val metrics = Resources.getSystem().displayMetrics
+
+        Log.d("DeviceInfo", """
+            Width: ${metrics.widthPixels}
+            Height: ${metrics.heightPixels}
+            Density: ${metrics.density}
+            Density DPI: ${metrics.densityDpi}
+        """.trimIndent()
+        )
 
 
         setContent {

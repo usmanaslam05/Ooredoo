@@ -18,6 +18,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.ResponsiveScale
 import com.ooredoo_robot_app.core.design_system.theme.designSize
 import com.ooredoo_robot_app.utils.PreviewDimen
 
@@ -37,10 +38,14 @@ fun OoredooDialog(
         onDismissRequest = onDismissRequest,
         properties = properties
     ) {
-        OoredooDialogContent(
-            obotIconSize = obotIconSize,
-            content = content
-        )
+        // A Dialog is a new window and gets the real screen density again,
+        // so the responsive scale has to be applied inside it too.
+        ResponsiveScale {
+            OoredooDialogContent(
+                obotIconSize = obotIconSize,
+                content = content
+            )
+        }
     }
 }
 

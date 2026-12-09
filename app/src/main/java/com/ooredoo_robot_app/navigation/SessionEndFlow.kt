@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.navigation
 
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -14,10 +15,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.EndSessionContent
 import com.ooredoo_robot_app.ui.components.OoredooDialog
 import com.ooredoo_robot_app.ui.components.SessionRatingContent
 import com.ooredoo_robot_app.ui.components.ThanksForVisiting
+import com.ooredoo_robot_app.ui.components.ThanksForVisitingContent
+import com.ooredoo_robot_app.utils.OoredooAppConstants
 import kotlin.math.ceil
 
 /** Steps of "End conversation": confirm -> rating -> thanks (then the app goes back to the idle screen). */
@@ -34,7 +40,9 @@ private const val ThanksSeconds = 3
 fun SessionEndFlow(
     step: SessionEndStep,
     onStepChange: (SessionEndStep) -> Unit,
-    onFinished: () -> Unit
+    onFinished: () -> Unit,
+    voiceCommandViewModel: VoiceCommandViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
     when (step) {
         SessionEndStep.None -> Unit
@@ -42,7 +50,13 @@ fun SessionEndFlow(
         SessionEndStep.Confirm -> OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
             EndSessionContent(
                 onKeepChattingClick = { onStepChange(SessionEndStep.None) },
-                onEndSessionClick = { onStepChange(SessionEndStep.Rating) }
+                onEndSessionClick = {
+                    voiceCommandViewModel.disconnectWebSocket { status, msg ->
+                        if(status == OoredooAppConstants.STATUS_OK){
+                            onStepChange(SessionEndStep.Rating)
+                        }
+                    }
+                }
             )
         }
 
@@ -69,12 +83,19 @@ fun SessionEndFlow(
                 onFinished()
             }
             // full screen, swallows touches so nothing behind it can be tapped
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            ) {
-                ThanksForVisiting(
+//            Box(
+//                modifier = Modifier
+//                    .fillMaxSize()
+//                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+//            ) {
+//                ThanksForVisiting(
+//                    progress = progress.value,
+//                    secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
+//                )
+//            }
+
+            OoredooDialog {
+                ThanksForVisitingContent(
                     progress = progress.value,
                     secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
                 )

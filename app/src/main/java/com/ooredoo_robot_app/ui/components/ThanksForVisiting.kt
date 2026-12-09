@@ -227,8 +227,8 @@ fun ThanksForVisiting(
 
 @Preview(
     showSystemUi = true,
-    name = PreviewDimen.name,
-    device = PreviewDimen.device
+//    name = PreviewDimen.name,
+//    device = PreviewDimen.device
 )
 @Composable
 fun ThanksForVisitingPreview() {

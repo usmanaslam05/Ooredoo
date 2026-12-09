@@ -79,12 +79,12 @@ fun OoredooFooter(
     speakSubtitle: String? = null,
     typeLabel: String? = null,
     soundLabel: String? = null,
-    showRoundButtons: Boolean = false,
+    showRoundButtons: Boolean = true,
 //    displayedSpeakTitle: String = "Tap to speak",
 //    displayedSpeakSubtitle: String = "Ask in English or Arabic",
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
-    isListening: Boolean = true,
+    isListening: Boolean = false,
     onTypeClick: () -> Unit = {},
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
@@ -247,7 +247,8 @@ fun OoredooFooter(
                     !isListening
                 ){
 
-                    Box(
+                    IconButton (
+                        onClick = onSpeakClick,
                         modifier = Modifier
                             .constrainAs(icMicConstraint){
                                 start.linkTo(parent.start, margin = spacing.md)
@@ -259,23 +260,27 @@ fun OoredooFooter(
                             .aspectSquare()
                             .clip(CircleShape)
                             .background(BrandRedLight),
-                        contentAlignment = Alignment.Center
+//                        contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.background_glow),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                            alpha = 1.0f,
-                            colorFilter = ColorFilter.tint(
-                                Color.White
+                        Box(
+                            contentAlignment = Alignment.Center
+                        ){
+                            Image(
+                                painter = painterResource(R.drawable.background_glow),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                                alpha = 1.0f,
+                                colorFilter = ColorFilter.tint(
+                                    Color.White
+                                )
                             )
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.ic_mic),
-                            contentDescription = null,
-                            tint = BrandWhite
-                        )
+                            Icon(
+                                painter = painterResource(R.drawable.ic_mic),
+                                contentDescription = null,
+                                tint = BrandWhite
+                            )
+                        }
                     }
                 }
 

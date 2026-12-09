@@ -54,6 +54,7 @@ import com.ooredoo_robot_app.ui.components.AccountType
 import com.ooredoo_robot_app.ui.components.ChatMessage
 import com.ooredoo_robot_app.ui.components.OoredooTabs
 import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
+import com.ooredoo_robot_app.utils.OoredooAppConstants
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 @Composable
@@ -79,15 +80,15 @@ fun AllServicesScreen(
     }
 
     // Socket connected (here or on another screen) but not listening yet: start listening
-    LaunchedEffect(connectionState) {
-        if (connectionState is WebSocketConnectionState.Connected && !isListening) {
-            val hasPermission = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-            if (hasPermission) voiceCommandViewModel.startListening()
-            else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
+//    LaunchedEffect(connectionState) {
+//        if (connectionState is WebSocketConnectionState.Connected && !isListening) {
+//            val hasPermission = ContextCompat.checkSelfPermission(
+//                context, Manifest.permission.RECORD_AUDIO
+//            ) == PackageManager.PERMISSION_GRANTED
+//            if (hasPermission) voiceCommandViewModel.startListening()
+//            else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+//        }
+//    }
 
     val pageState by viewModel.uiState.collectAsStateWithLifecycle()
     val personalContent by viewModel.personalContent.collectAsStateWithLifecycle()
@@ -118,8 +119,10 @@ fun AllServicesScreen(
         connectionState = connectionState,
         isListening = isListening,
         chatMessages = chatMessages,
-        onSpeakClick = { voiceCommandViewModel.establishWebSocketConnection() },
-        onStopClick = { voiceCommandViewModel.disconnectWebSocket() },
+        onSpeakClick = voiceCommandViewModel::establishWebSocketConnection,
+        onStopClick = { voiceCommandViewModel.disconnectWebSocket{ status, msg ->
+
+        } },
         onMessageSend = voiceCommandViewModel::sendTypedMessage
     )
 }
@@ -168,7 +171,7 @@ private fun AllServicesScreenContent(
         onMessageSend = onMessageSend,
         isSwipeForMore = showSwipeForMore,
         onBack = onBack,
-        showRoundIcons = isListening,
+        showRoundIcons = true,
         onEndConversation = onEndConversation,
         onObotExpandedChange = { isObotExpanded = it }
     ) { isObotExpanded ->

@@ -64,7 +64,7 @@ fun ProductServicesEnquiries(
     footerSubtitle: String = "Ask in English or Arabic", // small text under "Tap to speak"
     footerTitle: String? = null, // null = footer's own "Tap to speak"
     // voice footer state (defaults keep the old look for screens that are not wired yet)
-    connectionState: WebSocketConnectionState = WebSocketConnectionState.Failed(message = ""),
+    connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
     chatMessages: List<ChatMessage>,
     onSpeakClick: () -> Unit = {},
@@ -105,8 +105,9 @@ fun ProductServicesEnquiries(
                 subtitle = subtitle,
                 backLabel = backLabel,
                 onBack = onBack,
+                connectionStatus = connectionState,
                 chatMessages = chatMessages,
-                showInputText = isListening && showInputText,
+                showInputText = showInputText,
                 isSwipeForMore = isSwipeForMore,
                 onEndConversation = onEndConversation,
                 onObotExpandedChange = onObotExpandedChange,
@@ -154,6 +155,7 @@ fun ProductServicesEnquiriesContent(
     backLabel: String = "Home",
     isSwipeForMore: Boolean,
     showInputText: Boolean,
+    connectionStatus: WebSocketConnectionState,
     chatMessages : List<ChatMessage>,
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
@@ -339,6 +341,7 @@ fun ProductServicesEnquiriesContent(
                 onEndConversation = onEndConversation,
                 showInputText = showInputText,
                 messages = chatMessages,
+                connectionStatus = connectionStatus,
                 onExpandedChange = {
                     isObotExpanded = it
                     onObotExpandedChange(it)

@@ -97,14 +97,10 @@ class VoiceCommandViewModel @Inject constructor(
     private val _recognizedText = MutableStateFlow("")
     val recognizedText = _recognizedText.asStateFlow()
 
+    var isTtsInit = false
+    private var pendingMessage: String? = null
 
-    private val textToSpeech: TextToSpeech by lazy {
-        TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                textToSpeech.language = Locale.US
-            }
-        }
-    }
+    private lateinit var textToSpeech: TextToSpeech
 
 
     init{
@@ -170,6 +166,8 @@ class VoiceCommandViewModel @Inject constructor(
             override fun onRmsChanged(rmsdB: Float) {}
 
         })
+
+        initTts()
     }
     /* Speech Recognition */
 
@@ -384,7 +382,12 @@ class VoiceCommandViewModel @Inject constructor(
         }
     }
 
-    fun disconnectWebSocket() {
+    fun disconnectWebSocket(
+        disconnectCallBack: (
+            status: Int,
+            msg: String
+        ) -> Unit
+    ) {
         viewModelScope.launch {
             _uiState.value = BaseUiState.Loading
             stopCollectingMessages()
@@ -392,8 +395,14 @@ class VoiceCommandViewModel @Inject constructor(
             when (val result = disconnectUseCase(DisconnectUseCase.Params())) {
                 is Result.Error -> showError(result.error)
                 is Result.Success -> when (val state = result.data) {
-                    WebSocketConnectionState.Disconnected ->
+                    WebSocketConnectionState.Disconnected -> {
+                        _chatMessages.value = emptyList()
+                        disconnectCallBack(
+                            STATUS_OK,
+                            "Disconnected"
+                        )
                         _uiState.value = BaseUiState.Success(STATUS_OK, "Disconnected", state)
+                    }
                     is WebSocketConnectionState.Failed ->
                         _uiState.value = BaseUiState.Error(STATUS_FAILED, state.message, state)
                     WebSocketConnectionState.Connecting,
@@ -449,7 +458,12 @@ class VoiceCommandViewModel @Inject constructor(
                             /* Case 1: Screen Navigation */
                             message.event.equals(EVENT_NAVIGATE,ignoreCase = true) -> {
                                 /* Here we will extract payload and check for screen */
-                                speak(message.msg?:"")
+                                if(!isTtsInit){
+                                    pendingMessage = message.msg ?: ""
+                                    initTts()
+                                } else {
+                                    speak(message.msg?:"")
+                                }
                                 val screen = runCatching { JSONObject(message.payload.orEmpty()).optString(
                                     SCREEN) }
                                     .getOrDefault("")
@@ -478,7 +492,15 @@ class VoiceCommandViewModel @Inject constructor(
                                     msg = message.msg ?: "",
                                     isUser = false
                                 )
-                                speak(message.msg?:"")
+
+                                if(!isTtsInit){
+                                    /* Init first and then speak. */
+                                    pendingMessage = message.msg ?: ""
+                                    initTts()
+
+                                } else {
+                                    speak(message.msg?:"")
+                                }
                             }
 
                             /* Case 3: Actions  */
@@ -502,7 +524,12 @@ class VoiceCommandViewModel @Inject constructor(
 
                                         Log.d(TAG,"$CHANGE_LANGUAGE: $action")
 
-                                        speak(message.msg?:"")
+                                        if(!isTtsInit){
+                                            pendingMessage = message.msg ?: ""
+                                            initTts()
+                                        } else {
+                                            speak(message.msg?:"")
+                                        }
                                         LanguageManager.changeLanguage(
                                             context, language.lowercase(Locale.ROOT)
                                         )
@@ -526,9 +553,14 @@ class VoiceCommandViewModel @Inject constructor(
                                     }
 
                                     else -> {
-                                        speak(
-                                            "Sorry, I cannot respond on this $action"
-                                        )
+                                        if(!isTtsInit){
+                                            pendingMessage = "Sorry, I cannot respond on this $action"
+                                            initTts()
+                                        } else {
+                                            speak(
+                                                "Sorry, I cannot respond on this $action"
+                                            )
+                                        }
                                         Log.w(TAG, "Unknown server action: '$action'")
 //                                        VoiceCommandAction.UNKNOWN
                                     }
@@ -678,7 +710,30 @@ class VoiceCommandViewModel @Inject constructor(
         }
     }
 
+    private fun initTts(){
+        textToSpeech = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val result = textToSpeech.setLanguage(Locale.US)
+
+                isTtsInit =
+                    result != TextToSpeech.LANG_MISSING_DATA &&
+                            result != TextToSpeech.LANG_NOT_SUPPORTED
+
+                if (isTtsInit) {
+                    pendingMessage?.let {
+                        speak(it)
+                        pendingMessage = null
+                    }
+                }
+            }
+        }
+    }
+
     private fun speak(message: String) {
+        if (!isTtsInit) {
+            pendingMessage = message
+            return
+        }
         textToSpeech.speak(
             message,
             TextToSpeech.QUEUE_FLUSH,
