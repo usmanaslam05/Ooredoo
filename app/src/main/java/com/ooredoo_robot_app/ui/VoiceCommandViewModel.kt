@@ -1,14 +1,20 @@
 package com.ooredoo_robot_app.ui
 
+import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
+//import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+//import android.os.Bundle
+//import android.speech.RecognitionListener
+//import android.speech.RecognizerIntent
+//import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
+import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +34,8 @@ import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ConnectUseCas
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.DisconnectUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveConnectionStateUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveMessagesUseCase
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendAudioUseCase
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendAudioUseCase.*
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendMessageUseCase
 import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
@@ -43,6 +51,12 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ACTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_NAVIGATE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SENDING_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_MESSAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_STATUS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS
+import android.os.SystemClock
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import com.ooredoo_robot_app.utils.OoredooAppConstants.HOME
 import com.ooredoo_robot_app.utils.OoredooAppConstants.LANGUAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN
@@ -51,12 +65,14 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
 import com.ooredoo_robot_app.utils.SpeechToTextUtils
+import com.ooredoo_robot_app.utils.extensions.toPcmByteArray
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,8 +80,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import kotlin.math.sqrt
 
 @HiltViewModel
 class VoiceCommandViewModel @Inject constructor(
@@ -74,165 +92,24 @@ class VoiceCommandViewModel @Inject constructor(
     private val connectUseCase: ConnectUseCase,
     private val disconnectUseCase: DisconnectUseCase,
     private val sendMessageUseCase: SendMessageUseCase,
+    private val sendAudioUseCase: SendAudioUseCase,
     private val observeConnectionStateUseCase: ObserveConnectionStateUseCase,
     private val observeMessagesUseCase: ObserveMessagesUseCase
 ) : BaseViewModel<BaseUiState>(){
 
+    // =====================================================================
+    // State exposed to the screens
+    // =====================================================================
 
     override fun createInitialState() = BaseUiState.Idle
     private val _destinationChannel = Channel<VoiceCommandDestination>(Channel.BUFFERED)
     val destinations = _destinationChannel.receiveAsFlow()
 
+    /* Audio listening state (microphone service, see "Audio listening service" below) */
 
-    /* Speech Recognition */
-
-    var keepListening = true
-
-    /** True while the robot is listening. Shared by every screen so the footer stays in sync. */
+    /** True while the microphone service is running. Shared by every screen so the footer stays in sync. */
     private val _isListening = MutableStateFlow(false)
     val isListening = _isListening.asStateFlow()
-
-    private var speechRecognizer =
-        SpeechRecognizer.createSpeechRecognizer(context)
-    private val _recognizedText = MutableStateFlow("")
-    val recognizedText = _recognizedText.asStateFlow()
-
-    var isTtsInit = false
-    private var pendingMessage: String? = null
-
-    private lateinit var textToSpeech: TextToSpeech
-
-
-    init{
-        speechRecognizer.setRecognitionListener(object: RecognitionListener{
-            override fun onBeginningOfSpeech() {
-
-            }
-
-            override fun onBufferReceived(buffer: ByteArray?) {}
-
-            override fun onEndOfSpeech() {
-                /* When user stops speaking, then we will send recognized message to server. */
-
-            }
-
-            override fun onError(error: Int) {
-                _recognizedText.value = "Error: $error"
-                Log.e(TAG,"$error")
-                if(keepListening){
-                    startListening()
-                }
-            }
-
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-
-            override fun onPartialResults(partialResults: Bundle?) {}
-
-            override fun onReadyForSpeech(params: Bundle?) {}
-
-            override fun onResults(results: Bundle?) {
-                _recognizedText.value = results
-                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    ?.firstOrNull().orEmpty()
-                Log.d(TAG, _recognizedText.value)
-
-                if(_recognizedText.value.isNotBlank()){
-                    launch {
-                        when (val result = sendMessageUseCase(SendMessageUseCase.Params(
-                            WebSocketMessage(
-                                event = EVENT_SENDING_MESSAGE,
-                                payload = """{"message": "${_recognizedText.value}"}""",
-                            )
-                        ))) {
-                            is Result.Error -> showError(result.error)
-                            is Result.Success ->
-                                _uiState.value = if (result.data) {
-                                    BaseUiState.Success(STATUS_OK, "Message sent", result.data)
-                                } else {
-                                    BaseUiState.Error(
-                                        STATUS_FAILED,
-                                        "Message not sent, the web socket is not connected",
-                                        result.data
-                                    )
-                                }
-                        }
-                    }
-                }
-                if(keepListening){
-                    startListening()
-                }
-            }
-
-            override fun onRmsChanged(rmsdB: Float) {}
-
-        })
-
-        initTts()
-    }
-    /* Speech Recognition */
-
-//    init {
-//        viewModelScope.launch {
-//            var candidateDestination: VoiceCommandDestination? = null
-//            var consecutivePartialMatches = 0
-//            var utteranceHandled = false
-//
-//            SpeechToTextUtils.recognizedText.collect { update ->
-//                if (update.isNewUtterance) {
-//                    candidateDestination = null
-//                    consecutivePartialMatches = 0
-//                    utteranceHandled = false
-//                    return@collect
-//                }
-//
-//                val recognizedText = update.text ?: return@collect
-//                if (utteranceHandled) return@collect
-//
-//                try {
-//                    when (
-//                        val result = getVoiceCommandDestination(
-//                            recognizedText = recognizedText,
-//                            isPartial = !update.isFinal
-//                        )
-//                    ) {
-//                        is Result.Success -> {
-//                            if (result.data != VoiceCommandDestination.UNKNOWN) {
-//                                if (update.isFinal) {
-//                                    _destinationChannel.send(result.data)
-//                                    utteranceHandled = true
-//                                } else {
-//                                    if (candidateDestination == result.data) {
-//                                        consecutivePartialMatches++
-//                                    } else {
-//                                        candidateDestination = result.data
-//                                        consecutivePartialMatches = 1
-//                                    }
-//                                    if (consecutivePartialMatches >= REQUIRED_STABLE_PARTIALS) {
-//                                        _destinationChannel.send(result.data)
-//                                        utteranceHandled = true
-//                                    }
-//                                }
-//                            } else if (!update.isFinal) {
-//                                candidateDestination = null
-//                                consecutivePartialMatches = 0
-//                            }
-//                        }
-//                        is Result.Error -> {
-//                            if (!update.isFinal) {
-//                                candidateDestination = null
-//                                consecutivePartialMatches = 0
-//                            }
-//                            Log.e(TAG, "Could not resolve the voice command: ${result.error.msg}")
-//                        }
-//                    }
-//                } catch (exception: CancellationException) {
-//                    throw exception
-//                } catch (exception: Exception) {
-//                    Log.e(TAG, "Could not process the recognized speech.", exception)
-//                }
-//            }
-//        }
-//    }
 
     /* Web socket, shared by every screen through this activity-scoped ViewModel. */
 
@@ -259,9 +136,66 @@ class VoiceCommandViewModel @Inject constructor(
 
     private var messagesJob: Job? = null
 
+
+    // =====================================================================
+    // Text to speech state
+    // =====================================================================
+
+    /* Text to speech */
+
+    var isTtsInit = false
+    private var pendingMessage: String? = null
+
+    private lateinit var textToSpeech: TextToSpeech
+
+
+    // =====================================================================
+    // Audio listening state (microphone service)
+    // =====================================================================
+
+    private var audioRecord: AudioRecord? = null
+    private var listeningOwner: Any? = null
+
+    /** Status the server last sent (SERVER_STATUS), Ready when none / after a disconnect. */
+    private val _serverStatus = MutableStateFlow(BotStatus.Ready)
+
+    /** True while the microphone hears a voice, stays on shortly after the voice stops. */
+    private val _isVoiceDetected = MutableStateFlow(false)
+
+    /**
+     * What the chat screen shows: Listening while a voice is heard, otherwise the status the server
+     * sent (Ready, Thinking, Speaking ...).
+     */
+    val botStatus = combine(_isVoiceDetected, _serverStatus) { voice, server ->
+        if (voice) BotStatus.Listening else server
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, BotStatus.Ready)
+
+    /** Microphone loudness from 0 (silence) to 1 (loud), drives the footer waveform. */
+    private val _audioLevel = MutableStateFlow(0f)
+    val audioLevel = _audioLevel.asStateFlow()
+    private var listeningJob: Job? = null
+
+    private val sampleRate = 16_000
+    private val bufferSize = 2048
+    private val voiceThreshold = 900.0
+
+
+    // =====================================================================
+    // Init
+    // =====================================================================
+
+    init {
+        initTts()
+    }
+
     init {
         observeConnectionState()
     }
+
+
+    // =====================================================================
+    // Web socket: connect, send, disconnect
+    // =====================================================================
 
     /** Connect button: disconnects when connected, otherwise connects. */
     fun onConnectionButtonClicked() {
@@ -316,19 +250,22 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     /** Connects and starts collecting server messages. Returns true when the socket is connected. */
-    private suspend fun connectWebSocket(): Boolean {
-        _uiState.value = BaseUiState.Loading
+    private suspend fun connectWebSocket(
+        onResult: (Boolean) -> Unit = {}
+    ): Boolean {
+//        _uiState.value = BaseUiState.Loading
 
         when (val result = connectUseCase(ConnectUseCase.Params())) {
             is Result.Error -> showError(result.error)
             is Result.Success -> when (val state = result.data) {
                 WebSocketConnectionState.Connected -> {
-                    _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
+//                    _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
                     // Start listening only once the connection is established.
 
                     /* Microphone will be enabled if connection is successfully established. */
                     startCollectingMessages()
                     sendHelloMessage()
+                    onResult(true)
                     return true
                 }
                 is WebSocketConnectionState.Failed ->
@@ -438,101 +375,123 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     private suspend fun startCollectingMessages() {
-        messagesJob?.cancel()
-        when (val result = observeMessagesUseCase(ObserveMessagesUseCase.Params())) {
-            is Result.Success -> messagesJob = viewModelScope.launch {
-                result.data
-                    .catch { Log.e(TAG, "Message stream failed", it) }
-                    .collect { message ->
-                        Log.d(TAG, "Message received: $message")
-                        _latestMessage.value = message
-                        /* Here when message is recieved we will check if it is out of the following
-                        * 1. Screen Navigation
-                        * 2. Just Simple Message to speak.
-                        * 3. Do any action.
-                        *  */
+        launch {
+
+            messagesJob?.cancel()
+            when (val result = observeMessagesUseCase(ObserveMessagesUseCase.Params())) {
+                is Result.Success -> messagesJob = viewModelScope.launch {
+                    result.data
+                        .catch { Log.e(TAG, "Message stream failed", it) }
+                        .collect { message ->
+                            Log.d(TAG, "Message received: $message")
+                            _latestMessage.value = message
+                            /* Here when message is recieved we will check if it is out of the following
+                            * 1. Screen Navigation
+                            * 2. Just Simple Message to speak.
+                            * 3. Do any action.
+                            *  */
 
 
 
-                        when{
-                            /* Case 1: Screen Navigation */
-                            message.event.equals(EVENT_NAVIGATE,ignoreCase = true) -> {
-                                /* Here we will extract payload and check for screen */
-                                if(!isTtsInit){
-                                    pendingMessage = message.msg ?: ""
-                                    initTts()
-                                } else {
-                                    speak(message.msg?:"")
+                            when{
+                                /* Status of the server: {"event":"SERVER_STATUS","data":{"status":"THINKING"}} */
+                                message.event.equals(EVENT_SERVER_STATUS, ignoreCase = true) -> {
+                                    val status = runCatching {
+                                        JSONObject(message.payload.orEmpty()).optString(STATUS)
+                                    }.getOrDefault("")
+                                    _serverStatus.value = BotStatus.fromServer(status)
                                 }
-                                val screen = runCatching { JSONObject(message.payload.orEmpty()).optString(
-                                    SCREEN) }
-                                    .getOrDefault("")
-                                val dest = when (screen.lowercase(Locale.ROOT)) {
-                                    HOME -> VoiceCommandDestination.HOME
+
+                                /* Case 1: Screen Navigation */
+                                message.event.equals(EVENT_NAVIGATE,ignoreCase = true) -> {
+                                    /* Here we will extract payload and check for screen */
+                                    if(!isTtsInit){
+                                        pendingMessage = message.msg ?: ""
+                                        initTts()
+                                    } else {
+                                        speak(message.msg?:"")
+                                    }
+                                    val screen = runCatching { JSONObject(message.payload.orEmpty()).optString(
+                                        SCREEN) }
+                                        .getOrDefault("")
+                                    val dest = when (screen.lowercase(Locale.ROOT)) {
+                                        HOME -> {
+                                            // The microphone service is shared by Idle, Home and All services,
+                                            // so navigating no longer stops it.
+//                                        stopIdleListening()
+                                            stopAudioListening(
+                                                onResult = { isStopped ->
+                                                    if(isStopped) _destinationChannel.trySend(
+                                                        VoiceCommandDestination.HOME
+                                                    )
+                                                }
+                                            )
+                                            null
+                                        }
 //                                    "booth", "booths" -> VoiceCommandDestination.BOOTHS
 //                                    "schedule" -> VoiceCommandDestination.SCHEDULE
-                                    ALL_SERVICES -> VoiceCommandDestination.ALL_SERVICES
-                                    PLAN, PLANS -> VoiceCommandDestination.SERVICE_PLANS
+                                        ALL_SERVICES -> VoiceCommandDestination.ALL_SERVICES
+                                        PLAN, PLANS -> VoiceCommandDestination.SERVICE_PLANS
 //                                    "welcome" -> VoiceCommandDestination.WELCOME
-                                    else -> {
-                                        Log.w(TAG, "NAVIGATE message with unknown screen: '$screen'")
-                                        null
+                                        else -> {
+                                            Log.w(TAG, "NAVIGATE message with unknown screen: '$screen'")
+                                            null
+                                        }
+                                    }
+                                    dest?.let {
+                                        _destinationChannel.send(it)
                                     }
                                 }
-                                dest?.let {
-                                    _destinationChannel.send(it)
+
+                                /* Case 2: Simple Message */
+
+                                message.event.equals(EVENT_SERVER_MESSAGE,ignoreCase = true) -> {
+                                    /* Here we will simply send the message on speaker */
+                                    setChatMessages(
+                                        msg = message.msg ?: "",
+                                        isUser = false
+                                    )
+
+                                    if(!isTtsInit){
+                                        /* Init first and then speak. */
+                                        pendingMessage = message.msg ?: ""
+                                        initTts()
+
+                                    } else {
+                                        speak(message.msg?:"")
+                                    }
                                 }
-                            }
 
-                            /* Case 2: Simple Message */
+                                /* Case 3: Actions  */
 
-                            message.event.equals(EVENT_SERVER_MESSAGE,ignoreCase = true) -> {
-                                /* Here we will simply send the message on speaker */
-                                setChatMessages(
-                                    msg = message.msg ?: "",
-                                    isUser = false
-                                )
+                                message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
+                                    /* Here we will check for specific action to perform */
+                                    Log.d(TAG, "Action Payload: ${message.payload.orEmpty()}")
 
-                                if(!isTtsInit){
-                                    /* Init first and then speak. */
-                                    pendingMessage = message.msg ?: ""
-                                    initTts()
+                                    val action = runCatching {
+                                        JSONObject(message.payload.orEmpty()).optString(
+                                            ACTION)
+                                    }.getOrDefault("")
 
-                                } else {
-                                    speak(message.msg?:"")
-                                }
-                            }
+                                    Log.d(TAG,"ACTION: $action")
+                                    when (action.uppercase(Locale.ROOT)) {
+                                        CHANGE_LANGUAGE -> {
+                                            /* Here we will check for specific language to change. */
+                                            val language = runCatching {
+                                                JSONObject(message.payload.orEmpty()).optString(LANGUAGE)
+                                            }.getOrDefault("")
 
-                            /* Case 3: Actions  */
+                                            Log.d(TAG,"$CHANGE_LANGUAGE: $action")
 
-                            message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
-                                /* Here we will check for specific action to perform */
-                                Log.d(TAG, "Action Payload: ${message.payload.orEmpty()}")
-
-                                val action = runCatching {
-                                    JSONObject(message.payload.orEmpty()).optString(
-                                        ACTION)
-                                }.getOrDefault("")
-
-                                Log.d(TAG,"ACTION: $action")
-                                when (action.uppercase(Locale.ROOT)) {
-                                    CHANGE_LANGUAGE -> {
-                                        /* Here we will check for specific language to change. */
-                                        val language = runCatching {
-                                            JSONObject(message.payload.orEmpty()).optString(LANGUAGE)
-                                        }.getOrDefault("")
-
-                                        Log.d(TAG,"$CHANGE_LANGUAGE: $action")
-
-                                        if(!isTtsInit){
-                                            pendingMessage = message.msg ?: ""
-                                            initTts()
-                                        } else {
-                                            speak(message.msg?:"")
-                                        }
-                                        LanguageManager.changeLanguage(
-                                            context, language.lowercase(Locale.ROOT)
-                                        )
+                                            if(!isTtsInit){
+                                                pendingMessage = message.msg ?: ""
+                                                initTts()
+                                            } else {
+                                                speak(message.msg?:"")
+                                            }
+                                            LanguageManager.changeLanguage(
+                                                context, language.lowercase(Locale.ROOT)
+                                            )
 //                                        when(language.lowercase(Locale.ROOT)){
 //                                            "en" -> {
 //                                                LanguageManager.changeLanguage(
@@ -550,23 +509,23 @@ class VoiceCommandViewModel @Inject constructor(
 //                                            }
 //                                        }
 //                                        VoiceCommandAction.CHANGE_LANGUAGE
-                                    }
-
-                                    else -> {
-                                        if(!isTtsInit){
-                                            pendingMessage = "Sorry, I cannot respond on this $action"
-                                            initTts()
-                                        } else {
-                                            speak(
-                                                "Sorry, I cannot respond on this $action"
-                                            )
                                         }
-                                        Log.w(TAG, "Unknown server action: '$action'")
+
+                                        else -> {
+                                            if(!isTtsInit){
+                                                pendingMessage = "Sorry, I cannot respond on this $action"
+                                                initTts()
+                                            } else {
+                                                speak(
+                                                    "Sorry, I cannot respond on this $action"
+                                                )
+                                            }
+                                            Log.w(TAG, "Unknown server action: '$action'")
 //                                        VoiceCommandAction.UNKNOWN
+                                        }
                                     }
                                 }
                             }
-                        }
 
 
 
@@ -574,9 +533,10 @@ class VoiceCommandViewModel @Inject constructor(
 //                            Log.i(TAG,it.toString())
 //                            _destinationChannel.send(it)
 //                        }
-                    }
+                        }
+                }
+                is Result.Error -> Log.e(TAG, "Could not observe messages: ${result.error.msg}")
             }
-            is Result.Error -> Log.e(TAG, "Could not observe messages: ${result.error.msg}")
         }
     }
 
@@ -584,6 +544,7 @@ class VoiceCommandViewModel @Inject constructor(
         messagesJob?.cancel()
         messagesJob = null
         _latestMessage.value = null
+        _serverStatus.value = BotStatus.Ready
     }
 
     private fun observeConnectionState() {
@@ -591,8 +552,10 @@ class VoiceCommandViewModel @Inject constructor(
             when (val result = observeConnectionStateUseCase(ObserveConnectionStateUseCase.Params())) {
                 is Result.Success -> result.data.collect {
                     _connectionState.value = it
-                    // socket dropped: stop listening on whatever screen is open
-                    if (it is WebSocketConnectionState.Disconnected) stopListening()
+                    // The microphone service keeps running when the socket drops, it reconnects
+                    // when the next voice is detected.
+//                    // socket dropped: stop listening on whatever screen is open
+//                    if (it is WebSocketConnectionState.Disconnected) stopListening()
                 }
                 is Result.Error ->
                     Log.e(TAG, "Could not observe the connection state: ${result.error.msg}")
@@ -652,63 +615,24 @@ class VoiceCommandViewModel @Inject constructor(
         )
     }
 
-    override fun onCleared() {
-        messagesJob?.cancel()
-        super.onCleared()
-    }
 
-    private companion object {
-        const val TAG = "VoiceCommandViewModel"
-        const val REQUIRED_STABLE_PARTIALS = 2
-    }
+    // =====================================================================
+    // Chat messages
+    // =====================================================================
 
-
-
-
-    fun startListening(){
-        keepListening = true
-        _isListening.value = true
-        launch {
-            try{
-                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-                    Log.e(TAG, "Speech recognition is unavailable")
-                    return@launch
-                }
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(
-                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                    )
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                }
-                speechRecognizer.startListening(intent)
-//                RobotSDK.asr.startListening() //FIXME by uncommenting the code.
-//                if(
-//                    RobotSDK.speech.isInitialized
-//                ) {
-//                    RobotSDK.asr.startListening()
-//                }else {
-//
-//                }
-            }catch (e: Exception){
-                Log.e(TAG,"${e.message} ${e.cause}")
-            }
+    fun setChatMessages(msg: String, isUser: Boolean){
+        _chatMessages.update { currentMsg ->
+            currentMsg + ChatMessage(
+                text = msg,
+                isUser = isUser
+            )
         }
     }
 
-    fun stopListening(){
-        keepListening = false
-        _isListening.value = false
-        launch {
-            try {
-                speechRecognizer.stopListening()
-//                keepListening = false
-//                RobotSDK.asr.stopListening()//FIXME by uncommenting the code
-            }catch (e: Exception){
-                Log.e(TAG, "${e.message}")
-            }
-        }
-    }
+
+    // =====================================================================
+    // Text to speech
+    // =====================================================================
 
     private fun initTts(){
         textToSpeech = TextToSpeech(context) { status ->
@@ -742,12 +666,504 @@ class VoiceCommandViewModel @Inject constructor(
         )
     }
 
-    fun setChatMessages(msg: String, isUser: Boolean){
-        _chatMessages.update { currentMsg ->
-            currentMsg + ChatMessage(
-                text = msg,
-                isUser = isUser
+
+    // =====================================================================
+    // Audio listening service (Idle, Home, All services)
+    // Records the microphone, opens the web socket when a voice is detected and streams the audio.
+    // =====================================================================
+
+    /**
+     * @param owner the screen starting the service. A screen leaving later only stops the microphone
+     * when it is still the owner, so it cannot stop the one the next screen has just started.
+     */
+    fun startAudioListening(owner: Any? = null) {
+        listeningOwner = owner
+        /* 1. Recording will be started */
+        /* 2. if voice detected, then open web socket connection */
+        /* 3. If already connected, then just send audio stream */
+
+        // Already listening (for example started on Idle and now Home is open): nothing to do.
+        if (listeningJob?.isActive == true) return
+
+        listeningJob = viewModelScope.launch(Dispatchers.IO) {
+
+            val minBuffer = AudioRecord.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
             )
+
+            if (minBuffer <= 0) return@launch
+
+            val recorder = if (ActivityCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+            ) {
+                // If permission is there, then only we record audio.
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    maxOf(bufferSize, minBuffer)
+                )
+            } else {
+                return@launch
+            }
+
+
+            audioRecord = recorder
+
+            try {
+                recorder.startRecording()
+                _isListening.value = true
+
+                val buffer = ShortArray(bufferSize)
+                var lastVoiceTime = 0L
+                while (isActive) {
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    Log.d(TAG,"buffer: $buffer")
+                    if (read > 0) {
+                        val rms = calculateRms(buffer, read)
+                        _audioLevel.value = rmsToLevel(rms)
+
+                        // voice detected -> Listening; back to the server status a moment after it stops
+                        if (rms > voiceThreshold) {
+                            lastVoiceTime = SystemClock.elapsedRealtime()
+                            _isVoiceDetected.value = true
+                        } else if (SystemClock.elapsedRealtime() - lastVoiceTime > VOICE_HOLD_MS) {
+                            _isVoiceDetected.value = false
+                        }
+
+                        if (rms > voiceThreshold) {
+                            // Voice detected.
+                            // Process or send this audio here.
+                            Log.d("AudioCapture", "Voice detected: $rms")
+
+                            // Here we check for connection
+                            when(_connectionState.value){
+                                is WebSocketConnectionState.Connected -> {
+                                    // Send audio stream via web socket.
+                                    sendAudioStream(buffer.toPcmByteArray(read))
+                                }
+                                is WebSocketConnectionState.Disconnected -> {
+                                    // Open the connection first, then send the audio stream
+                                    connectWebSocket(
+                                        onResult = { isConnectionOpen ->
+                                            if(isConnectionOpen){
+                                                sendAudioStream(buffer.toPcmByteArray(read))
+                                            }
+                                        }
+                                    )
+                                }
+                                else -> {
+                                    Log.d(TAG, "Web Socket has some error.")
+                                }
+                            }
+//                            if(_connectionState.value != WebSocketConnectionState.Connected){
+//                                connectWebSocket(
+//                                    onResult = { status ->
+//                                        if(status){
+////                                            sendTypedMessage(buffer.toString())
+//                                            sendAudioStream(buffer.toPcmByteArray(read))
+//                                        }
+//                                    }
+//                                )
+//                            } else {
+////                                sendTypedMessage(buffer.toString())
+//                                sendAudioStream(buffer.toPcmByteArray(read))
+//                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("AudioCapture", "Recording error", e)
+            } finally {
+                if (recorder.state == AudioRecord.STATE_INITIALIZED) {
+                    if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                        recorder.stop()
+                    }
+                    recorder.release()
+                }
+
+                // only reset when a newer recorder has not been started in the meantime
+                if (audioRecord === recorder) {
+                    audioRecord = null
+                    _isListening.value = false
+                    _audioLevel.value = 0f
+                    _isVoiceDetected.value = false
+                }
+            }
         }
     }
+
+    /**
+     * Listening started by the user (tap): opens the web socket first when it is not connected, so the
+     * chat also receives the server replies, then starts the microphone. Chat typing does not need this,
+     * [sendTypedMessage] connects on its own.
+     */
+    fun connectAndStartListening(owner: Any? = null) {
+        viewModelScope.launch {
+            if (_connectionState.value !is WebSocketConnectionState.Connected && !connectWebSocket()) {
+                Log.w(TAG, "Listening not started, could not connect to the web socket")
+                return@launch
+            }
+            startAudioListening(owner)
+        }
+    }
+
+    /**
+     * Stops only the microphone, the web socket stays as it is. Used when a screen is left.
+     * When [owner] is given, nothing happens if another screen has taken over the service.
+     */
+    fun stopMicrophone(owner: Any? = null) {
+        if (owner != null && owner !== listeningOwner) return
+        listeningJob?.cancel()
+        listeningJob = null
+        _isListening.value = false
+        _audioLevel.value = 0f
+        _isVoiceDetected.value = false
+
+        // Unblock AudioRecord.read() so the recording coroutine can finish.
+        audioRecord?.let { recorder ->
+            try {
+                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    recorder.stop()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error stopping recorder", e)
+            }
+        }
+    }
+
+    /** Stops the microphone first (so it never keeps running), then closes the web socket. */
+    fun stopAudioListening(
+        onResult: (Boolean) -> Unit
+    ) {
+        stopMicrophone()
+
+        disconnectWebSocket(
+            disconnectCallBack = { status, msg ->
+                onResult(status == STATUS_OK)
+            }
+        )
+    }
+
+    /* Old version: the microphone was stopped only after the socket was disconnected successfully. */
+//    fun stopIdleListening(){
+//        /* Stop listening and close web socket connection */
+
+//        disconnectWebSocket(
+//            disconnectCallBack = { status, msg ->
+//                if(status == STATUS_OK){
+//                    listeningJob?.cancel()
+//                    listeningJob = null
+
+//                    audioRecord?.let { recorder ->
+//                        try {
+//                            if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+//                                recorder.stop()
+
+//                            }
+//                        } catch (e: Exception) {
+//                            Log.e(TAG, "Error stopping recorder", e)
+//                        }
+//                    }
+//                }
+//            }
+//        )
+
+//    }
+
+    /**
+     * RMS (0..32767) to a 0..1 level for the waveform. Normal speech is roughly 500..5000, so 5000 is
+     * treated as full scale; the square root makes quiet speech visible too.
+     */
+    private fun rmsToLevel(rms: Double): Float =
+        sqrt((rms / 5000.0).coerceIn(0.0, 1.0)).toFloat()
+
+    private fun calculateRms(buffer: ShortArray, size: Int): Double {
+        if (size <= 0) return 0.0
+
+        var sum = 0.0
+
+        for (i in 0 until size) {
+            val sample = buffer[i].toDouble()
+            sum += sample * sample
+        }
+
+        return sqrt(sum / size)
+    }
+
+    fun sendAudioStream(bytes: ByteArray){
+        val audio = bytes
+        if (audio.isEmpty()) return
+        viewModelScope.launch {
+            when(
+                val result = sendAudioUseCase(
+                    Params(
+                        audio = WebSocketMessage(
+                            msg = "Android speech",
+                            event = "SENDING_MSG_IDLE",
+                            payload = JSONObject().put("audio", bytes).toString()
+                        )
+                    )
+                )
+            ){
+                is Result.Error -> {
+                    Log.e(TAG,"Some Error: ${result.error}")
+                }
+                is Result.Success<*> -> {
+                    Log.d(TAG,"Success: ${result.data}")
+                }
+            }
+        }
+//        viewModelScope.launch {
+//            if (_connectionState.value !is WebSocketConnectionState.Connected && !connectWebSocket()) {
+//                Log.w(TAG, "Typed message not sent, could not connect to the web socket")
+//                return@launch
+//            }
+//            val request = WebSocketMessage(
+//                event = EVENT_SENDING_MESSAGE,
+//                // JSONObject escapes quotes and new lines in the typed text
+//                payload = JSONObject().put("audio", audio).toString()
+//            )
+//            when (val result = sendMessageUseCase(SendMessageUseCase.Params(request))) {
+//                is Result.Error -> showError(result.error)
+//                is Result.Success -> {
+//                    _uiState.value = if (result.data) {
+//                        setChatMessages(
+//                            text, //FIXME by dealing with null and empty
+//                            isUser = true
+//                        )
+//                        BaseUiState.Success(STATUS_OK, "Message sent", result.data)
+//                    } else {
+//                        BaseUiState.Error(
+//                            STATUS_FAILED,
+//                            "Message not sent, the web socket is not connected",
+//                            result.data
+//                        )
+//                    }
+//                }
+//            }
+//        }
+    }
+
+    // =====================================================================
+    // Lifecycle and constants
+    // =====================================================================
+
+    override fun onCleared() {
+        messagesJob?.cancel()
+        super.onCleared()
+    }
+
+    private companion object {
+        const val TAG = "VoiceCommandViewModel"
+        const val REQUIRED_STABLE_PARTIALS = 2
+        const val VOICE_HOLD_MS = 800L
+    }
+
+
+    // =====================================================================
+    // Legacy code, kept for reference (SpeechRecognizer based listening)
+    // =====================================================================
+
+    /* ---------------- Old SpeechRecognizer implementation, replaced by the audio service ---------------- */
+//    /* Speech Recognition */
+
+//    var keepListening = true
+
+//    /** True while the robot is listening. Shared by every screen so the footer stays in sync. */
+//    private val _isListening = MutableStateFlow(false)
+//    val isListening = _isListening.asStateFlow()
+
+//    private var speechRecognizer =
+//        SpeechRecognizer.createSpeechRecognizer(context)
+//    private val _recognizedText = MutableStateFlow("")
+//    val recognizedText = _recognizedText.asStateFlow()
+
+//    var isTtsInit = false
+//    private var pendingMessage: String? = null
+
+//    private lateinit var textToSpeech: TextToSpeech
+
+
+//    init{
+//        speechRecognizer.setRecognitionListener(object: RecognitionListener{
+//            override fun onBeginningOfSpeech() {
+
+//            }
+
+//            override fun onBufferReceived(buffer: ByteArray?) {}
+
+//            override fun onEndOfSpeech() {
+//                /* When user stops speaking, then we will send recognized message to server. */
+
+//            }
+
+//            override fun onError(error: Int) {
+//                _recognizedText.value = "Error: $error"
+//                Log.e(TAG,"$error")
+//                if(keepListening){
+//                    startListening()
+//                }
+//            }
+
+//            override fun onEvent(eventType: Int, params: Bundle?) {}
+
+//            override fun onPartialResults(partialResults: Bundle?) {}
+
+//            override fun onReadyForSpeech(params: Bundle?) {}
+
+//            override fun onResults(results: Bundle?) {
+//                _recognizedText.value = results
+//                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+//                    ?.firstOrNull().orEmpty()
+//                Log.d(TAG, _recognizedText.value)
+
+//                if(_recognizedText.value.isNotBlank()){
+//                    launch {
+//                        when (val result = sendMessageUseCase(SendMessageUseCase.Params(
+//                            WebSocketMessage(
+//                                event = EVENT_SENDING_MESSAGE,
+//                                payload = """{"message": "${_recognizedText.value}"}""",
+//                            )
+//                        ))) {
+//                            is Result.Error -> showError(result.error)
+//                            is Result.Success ->
+//                                _uiState.value = if (result.data) {
+//                                    BaseUiState.Success(STATUS_OK, "Message sent", result.data)
+//                                } else {
+//                                    BaseUiState.Error(
+//                                        STATUS_FAILED,
+//                                        "Message not sent, the web socket is not connected",
+//                                        result.data
+//                                    )
+//                                }
+//                        }
+//                    }
+//                }
+//                if(keepListening){
+//                    startListening()
+//                }
+//            }
+
+//            override fun onRmsChanged(rmsdB: Float) {}
+
+//        })
+
+//        initTts()
+//    }
+    /* Speech Recognition */
+
+//    init {
+//        viewModelScope.launch {
+//            var candidateDestination: VoiceCommandDestination? = null
+//            var consecutivePartialMatches = 0
+//            var utteranceHandled = false
+//
+//            SpeechToTextUtils.recognizedText.collect { update ->
+//                if (update.isNewUtterance) {
+//                    candidateDestination = null
+//                    consecutivePartialMatches = 0
+//                    utteranceHandled = false
+//                    return@collect
+//                }
+//
+//                val recognizedText = update.text ?: return@collect
+//                if (utteranceHandled) return@collect
+//
+//                try {
+//                    when (
+//                        val result = getVoiceCommandDestination(
+//                            recognizedText = recognizedText,
+//                            isPartial = !update.isFinal
+//                        )
+//                    ) {
+//                        is Result.Success -> {
+//                            if (result.data != VoiceCommandDestination.UNKNOWN) {
+//                                if (update.isFinal) {
+//                                    _destinationChannel.send(result.data)
+//                                    utteranceHandled = true
+//                                } else {
+//                                    if (candidateDestination == result.data) {
+//                                        consecutivePartialMatches++
+//                                    } else {
+//                                        candidateDestination = result.data
+//                                        consecutivePartialMatches = 1
+//                                    }
+//                                    if (consecutivePartialMatches >= REQUIRED_STABLE_PARTIALS) {
+//                                        _destinationChannel.send(result.data)
+//                                        utteranceHandled = true
+//                                    }
+//                                }
+//                            } else if (!update.isFinal) {
+//                                candidateDestination = null
+//                                consecutivePartialMatches = 0
+//                            }
+//                        }
+//                        is Result.Error -> {
+//                            if (!update.isFinal) {
+//                                candidateDestination = null
+//                                consecutivePartialMatches = 0
+//                            }
+//                            Log.e(TAG, "Could not resolve the voice command: ${result.error.msg}")
+//                        }
+//                    }
+//                } catch (exception: CancellationException) {
+//                    throw exception
+//                } catch (exception: Exception) {
+//                    Log.e(TAG, "Could not process the recognized speech.", exception)
+//                }
+//            }
+//        }
+//    }
+
+    /* Old SpeechRecognizer start / stop, replaced by startAudioListening / stopAudioListening */
+//    fun startListening(){
+//        keepListening = true
+//        _isListening.value = true
+//        launch {
+//            try{
+//                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+//                    Log.e(TAG, "Speech recognition is unavailable")
+//                    return@launch
+//                }
+//                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+//                    putExtra(
+//                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+//                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+//                    )
+//                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+//                }
+//                speechRecognizer.startListening(intent)
+////                RobotSDK.asr.startListening() //FIXME by uncommenting the code.
+////                if(
+////                    RobotSDK.speech.isInitialized
+////                ) {
+////                    RobotSDK.asr.startListening()
+////                }else {
+////
+////                }
+//            }catch (e: Exception){
+//                Log.e(TAG,"${e.message} ${e.cause}")
+//            }
+//        }
+//    }
+
+//    fun stopListening(){
+//        keepListening = false
+//        _isListening.value = false
+//        launch {
+//            try {
+//                speechRecognizer.stopListening()
+////                keepListening = false
+////                RobotSDK.asr.stopListening()//FIXME by uncommenting the code
+//            }catch (e: Exception){
+//                Log.e(TAG, "${e.message}")
+//            }
+//        }
+//    }
 }

@@ -104,6 +104,7 @@ import com.ooredoo_robot_app.core.design_system.theme.blackBorder
 import com.ooredoo_robot_app.core.design_system.theme.darkGrayBg
 import com.ooredoo_robot_app.core.design_system.theme.designSize
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
+import com.ooredoo_robot_app.ui.BotStatus
 import kotlin.math.roundToInt
 
 private const val FlingVelocity = 800f
@@ -118,7 +119,8 @@ data class ChatMessage(val text: String, val isUser: Boolean)
 @Composable
 fun ObotChatScreen(
     botName: String = "obot",
-    status: String = "Listening",
+    status: String = "Ready", // shown while connected: Ready, Listening, Thinking ...
+    statusColor: Color = OnlineGreen, // shown while connected: Ready, Listening, Thinking ...
     endLabel: String = "End conversation",
     tryLabel: String = "Try:",
     connectionStatus: WebSocketConnectionState = WebSocketConnectionState.Connected,
@@ -311,7 +313,7 @@ fun ObotChatScreen(
                     .clip(CircleShape)
                     .background(when(connectionStatus){
                         is WebSocketConnectionState.Connected -> {
-                            OnlineGreen
+                            statusColor
                         }
                         is WebSocketConnectionState.Connecting -> {
                             GoldMedium
@@ -330,7 +332,7 @@ fun ObotChatScreen(
             Text(
                 text = when(connectionStatus){
                     is WebSocketConnectionState.Connected -> {
-                        "Ready"
+                        status
                     }
                     is WebSocketConnectionState.Connecting -> {
                         "Connecting ..."

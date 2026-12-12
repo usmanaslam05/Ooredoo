@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.ui.BotStatus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,8 @@ fun ProductServicesEnquiries(
     // voice footer state (defaults keep the old look for screens that are not wired yet)
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
+    botStatus: BotStatus = BotStatus.Ready,
+    audioLevel: (() -> Float)? = null,
     chatMessages: List<ChatMessage>,
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
@@ -106,6 +109,7 @@ fun ProductServicesEnquiries(
                 backLabel = backLabel,
                 onBack = onBack,
                 connectionStatus = connectionState,
+                botStatus = botStatus,
                 chatMessages = chatMessages,
                 showInputText = showInputText,
                 isSwipeForMore = isSwipeForMore,
@@ -127,6 +131,7 @@ fun ProductServicesEnquiries(
             OoredooFooter(
                 connectionState = connectionState,
                 isListening = isListening,
+                audioLevel = audioLevel,
                 onSpeakClick = onSpeakClick,
                 onStopClick = onStopClick,
                 speakTitle = footerTitle,
@@ -156,6 +161,7 @@ fun ProductServicesEnquiriesContent(
     isSwipeForMore: Boolean,
     showInputText: Boolean,
     connectionStatus: WebSocketConnectionState,
+    botStatus: BotStatus = BotStatus.Ready,
     chatMessages : List<ChatMessage>,
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
@@ -342,6 +348,8 @@ fun ProductServicesEnquiriesContent(
                 showInputText = showInputText,
                 messages = chatMessages,
                 connectionStatus = connectionStatus,
+                status = botStatus.label,
+                statusColor = botStatus.color,
                 onExpandedChange = {
                     isObotExpanded = it
                     onObotExpandedChange(it)

@@ -85,6 +85,7 @@ fun OoredooFooter(
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
     isListening: Boolean = false,
+    audioLevel: (() -> Float)? = null, // microphone loudness 0..1 for the waveform, null = self animated
     onTypeClick: () -> Unit = {},
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
@@ -149,7 +150,8 @@ fun OoredooFooter(
                 .clickable(onClick = {
                     /* Here we will make the background image to have
                     * some wave form animations after the click */
-                    onSpeakClick()
+                    // "Tap to stop" while listening, otherwise "Tap to speak"
+                    if (isListening) onStopClick() else onSpeakClick()
                 })
         ){
             // Sound-wave art stays at logical end; the fade keeps logical start readable.
@@ -248,7 +250,9 @@ fun OoredooFooter(
                 ){
 
                     IconButton (
-                        onClick = onSpeakClick,
+                        onClick = {
+                            onSpeakClick()
+                        },
                         modifier = Modifier
                             .constrainAs(icMicConstraint){
                                 start.linkTo(parent.start, margin = spacing.md)
@@ -303,7 +307,8 @@ fun OoredooFooter(
                         }
                     ){
                         AnimatedWaveform(
-                            isAnimating = (/*connectionState == WebSocketConnectionState.Connected &&*/ isListening)
+                            isAnimating = (/*connectionState == WebSocketConnectionState.Connected &&*/ isListening),
+                            level = audioLevel
                         )
                     }
                 }

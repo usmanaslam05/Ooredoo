@@ -3,6 +3,8 @@ package com.ooredoo_robot_app.ui.all_services
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import com.ooredoo_robot_app.ui.BotStatus
+import com.ooredoo_robot_app.ui.rememberAudioListening
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -70,14 +72,22 @@ fun AllServicesScreen(
     val context = LocalContext.current
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+    // read lazily so only the waveform redraws when the level changes
+    val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
+    val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     val chatMessages by voiceCommandViewModel.chatMessages.collectAsStateWithLifecycle()
 
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) voiceCommandViewModel.startListening()
-    }
+    /* Microphone service, started by tap. Listening opens the socket (chat shares it); the chat itself
+     * connects on its own when a message is typed. */
+    val startAudioListening = rememberAudioListening(voiceCommandViewModel, connectOnStart = true)
+
+    /* Old SpeechRecognizer based start, replaced by the audio service above */
+//    val permissionLauncher = rememberLauncherForActivityResult(
+//        ActivityResultContracts.RequestPermission()
+//    ) { isGranted ->
+//        if (isGranted) voiceCommandViewModel.startListening()
+//    }
 
     // Socket connected (here or on another screen) but not listening yet: start listening
 //    LaunchedEffect(connectionState) {
@@ -118,11 +128,23 @@ fun AllServicesScreen(
         onEndConversation = onEndConversation,
         connectionState = connectionState,
         isListening = isListening,
+        audioLevel = { audioLevel.value },
+        botStatus = botStatus,
         chatMessages = chatMessages,
-        onSpeakClick = voiceCommandViewModel::establishWebSocketConnection,
-        onStopClick = { voiceCommandViewModel.disconnectWebSocket{ status, msg ->
-
-        } },
+        onSpeakClick = startAudioListening,
+        // Stop only stops listening, the web socket stays open for the chat.
+        onStopClick = voiceCommandViewModel::stopMicrophone,
+//        onStopClick = {
+//            voiceCommandViewModel.stopAudioListening(
+//                onResult = { isStopped ->
+//
+//                }
+//            )
+//        },
+//        onSpeakClick = voiceCommandViewModel::establishWebSocketConnection,
+//        onStopClick = { voiceCommandViewModel.disconnectWebSocket{ status, msg ->
+//
+//        } },
         onMessageSend = voiceCommandViewModel::sendTypedMessage
     )
 }
@@ -138,6 +160,8 @@ private fun AllServicesScreenContent(
     onEndConversation: () -> Unit,
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
+    audioLevel: (() -> Float)? = null,
+    botStatus: BotStatus = BotStatus.Ready,
     chatMessages: List<ChatMessage>,
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
@@ -165,6 +189,8 @@ private fun AllServicesScreenContent(
         footerSubtitle = if (isListening) "Tap to stop" else "Ask in english or arabic",
         connectionState = connectionState,
         isListening = isListening,
+        audioLevel = audioLevel,
+        botStatus = botStatus,
         chatMessages = chatMessages,
         onSpeakClick = onSpeakClick,
         onStopClick = onStopClick,

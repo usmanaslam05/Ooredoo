@@ -1,10 +1,13 @@
 package com.ooredoo_robot_app.ui.idle
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.VideoView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -29,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
@@ -61,8 +67,10 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
+import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.IdleScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.OoredooHeader
+import kotlinx.coroutines.Job
 
 private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
 private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
@@ -70,20 +78,60 @@ private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
 @Composable
 fun IdleScreen(
     onStart: () -> Unit = {},
-    screenViewModel: IdleScreenViewModel = hiltViewModel()
+    screenViewModel: IdleScreenViewModel = hiltViewModel(),
+    voiceCommandViewModel: VoiceCommandViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
     val context = LocalContext.current
+    // identifies this screen, so leaving it cannot stop the microphone another screen started
+    val owner = remember { Any() }
+//    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
     val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
 
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        hasAudioPermission = isGranted
+
+        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
+    }
+
+
     LaunchedEffect(Unit) {
         screenViewModel.fetchPromotionData()
+
+        /* check for audio record permission */
+        if(!hasAudioPermission){
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            voiceCommandViewModel.startAudioListening(owner)
+        }
+        /* check for audio record permission */
+    }
+
+    // leaving Idle: listening does not carry over to the next screen
+    DisposableEffect(Unit) {
+        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
     }
 
     IdleScreenLayout(
         state = uiState,
         promotions = promotions,
-        onStart = onStart
+        onStart = {
+            voiceCommandViewModel.stopAudioListening(
+                onResult = {
+                    if(it) onStart()
+                }
+            )
+        }
     )
 }
 

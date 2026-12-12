@@ -5,6 +5,7 @@ import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ConnectUseCas
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.DisconnectUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveConnectionStateUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveMessagesUseCase
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendAudioUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendMessageUseCase
 import com.ooredoo_robot_app.domain.utils.UseCaseLogger
 import dagger.Module
@@ -37,6 +38,13 @@ object WebSocketCopyUseCaseModule {
         repository: WebSocketRepositoryCopy,
         logger: UseCaseLogger
     ): SendMessageUseCase = SendMessageUseCase(repository, logger)
+
+    @Provides
+    @Singleton
+    fun provideSendAudioUseCase(
+        repository: WebSocketRepositoryCopy,
+        logger: UseCaseLogger
+    ): SendAudioUseCase = SendAudioUseCase(repository, logger)
 
     @Provides
     @Singleton

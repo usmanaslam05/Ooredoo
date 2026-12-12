@@ -3,6 +3,7 @@ package com.ooredoo_robot_app.ui.home
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import com.ooredoo_robot_app.ui.rememberAudioListening
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -113,16 +114,22 @@ fun HomeScreen(
     val uiState by homeScreenViewModel.uiState.collectAsStateWithLifecycle()
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+    // read lazily so only the waveform redraws when the level changes
+    val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+    /* Microphone service (same as Idle): starts when Home opens, footer buttons start / stop it */
+    val startAudioListening = rememberAudioListening(voiceCommandViewModel)
 
-        if (isGranted) {
-            /* start listening with robot listening method */
-            voiceCommandViewModel.startListening()
-        }
-    }
+    /* Old SpeechRecognizer based start, replaced by the audio service above */
+//    val permissionLauncher = rememberLauncherForActivityResult(
+//        contract = ActivityResultContracts.RequestPermission()
+//    ) { isGranted ->
+
+//        if (isGranted) {
+//            /* start listening with robot listening method */
+//            voiceCommandViewModel.startListening()
+//        }
+//    }
 
     LaunchedEffect(Unit) {
         homeScreenViewModel.getAllHomePromotions()
@@ -130,29 +137,29 @@ fun HomeScreen(
     }
 
 
-    LaunchedEffect(connectionState) {
-        when(connectionState){
-            is WebSocketConnectionState.Connected -> {
-                val hasPermission = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
+//    LaunchedEffect(connectionState) {
+//        when(connectionState){
+//            is WebSocketConnectionState.Connected -> {
+//                val hasPermission = ContextCompat.checkSelfPermission(
+//                    context,
+//                    Manifest.permission.RECORD_AUDIO
+//                ) == PackageManager.PERMISSION_GRANTED
 
-                if (hasPermission) {
-                    /* start listening with robot listening method */
-                    voiceCommandViewModel.startListening()
-                } else {
-                    permissionLauncher.launch(
-                        Manifest.permission.RECORD_AUDIO
-                    )
-                }
-            }
-            is WebSocketConnectionState.Disconnected -> {
-                voiceCommandViewModel.stopListening()
-            }
-            else -> {}
-        }
-    }
+//                if (hasPermission) {
+//                    /* start listening with robot listening method */
+//                    voiceCommandViewModel.startListening()
+//                } else {
+//                    permissionLauncher.launch(
+//                        Manifest.permission.RECORD_AUDIO
+//                    )
+//                }
+//            }
+//            is WebSocketConnectionState.Disconnected -> {
+//                voiceCommandViewModel.stopListening()
+//            }
+//            else -> {}
+//        }
+//    }
 
     HomeScreenLayout(
         uiState = uiState,
@@ -160,20 +167,29 @@ fun HomeScreen(
         promotions = homePromotions,
         categories = homeCategories,
         isListening = isListening,
+        audioLevel = { audioLevel.value },
         promotionsLoader = promotionsLoader,
         categoriesLoader = categoriesLoader,
         onOpenPlans = onOpenPlans,
         onOpenAllServices = onOpenAllServices,
         onOpenBooths = onOpenBooths,
         onHomeClick = onHomeClick,
-        onSpeakClick = {
-            voiceCommandViewModel.establishWebSocketConnection()
-        },
+        onSpeakClick = startAudioListening,
         onStopClick = {
-            voiceCommandViewModel.disconnectWebSocket{ status, msg ->
-                //FIXME
-            }
+            voiceCommandViewModel.stopAudioListening(
+                onResult = {
+
+                }
+            )
         },
+//        onSpeakClick = {
+//            voiceCommandViewModel.establishWebSocketConnection()
+//        },
+//        onStopClick = {
+//            voiceCommandViewModel.disconnectWebSocket{ status, msg ->
+//                //FIXME
+//            }
+//        },
     )
 }
 
@@ -186,6 +202,7 @@ private fun HomeScreenLayout(
     promotionsLoader: Boolean,
     categoriesLoader: Boolean,
     isListening: Boolean,
+    audioLevel: (() -> Float)? = null,
     onOpenPlans: () -> Unit,
     onOpenAllServices: () -> Unit,
     onOpenBooths: () -> Unit,
@@ -240,8 +257,11 @@ private fun HomeScreenLayout(
 
             OoredooFooter(
                 isListening = isListening,
+                audioLevel = audioLevel,
                 onStopClick = onStopClick,
-                onSpeakClick = onSpeakClick,
+                onSpeakClick = {
+                    onSpeakClick()
+                },
                 speakTitle = if(isListening) "Listening" else "Tap to speak",
                 speakSubtitle = if(isListening) "Tap to stop" else "Ask in english or arabic",
                 connectionState = connectionState,

@@ -3,6 +3,7 @@ package com.ooredoo_robot_app.ui.components
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -29,6 +30,8 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun AnimatedWaveform(
     isAnimating: Boolean = true,
+    // microphone loudness 0..1; null = the bars move on their own (previews, no audio service)
+    level: (() -> Float)? = null,
     barCount: Int = 11,
     barWidth: Dp = 5.dp,
     barSpacing: Dp = 8.dp,
@@ -37,6 +40,13 @@ fun AnimatedWaveform(
 ) {
     val transition = rememberInfiniteTransition(
         label = "waveform"
+    )
+
+    // smoothed so the bars rise quickly with the voice and fall back gently
+    val animatedLevel by animateFloatAsState(
+        targetValue = level?.invoke() ?: 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "waveform_level"
     )
 
     val heights = (0 until barCount).map { index ->
@@ -63,7 +73,8 @@ fun AnimatedWaveform(
             label = "bar_$index"
         )
 
-        if (isAnimating) animatedHeight else 0.15f
+        // each bar keeps its own motion, scaled by how loud the voice is (silence = small bars)
+        if (isAnimating) (0.15f + (animatedHeight - 0.15f) * animatedLevel) else 0.15f
     }
 
     Canvas(

@@ -34,6 +34,14 @@ class WebSocketRepositoryImpl @Inject constructor(
         return dataSource.sendMessage(json)
     }
 
+    override fun sendAudio(audio: WebSocketMessage): Boolean {
+        Log.d("WEB_SOCKET_AUDIO",audio.toString())
+        val requestDto = audio.toRequestDto()
+        val json = gson.toJson(requestDto)
+
+        return dataSource.sendMessage(json)
+    }
+
     override fun observeConnectionState() =
         dataSource.observeConnectionState()
 

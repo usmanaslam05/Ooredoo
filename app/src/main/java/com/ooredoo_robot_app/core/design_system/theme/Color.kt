@@ -64,6 +64,8 @@ val BrandWhite = Color(0xFFFFFFFF)
 val blackBorder = Color(0xFF141414)
 val darkGrayBg = Color(0xFFE2DCDA)
 
+val BrandOrange = Color(0xFFF79009)
+
 /*
  * Legacy names used by OoredooHeader.kt. NOTE: these four values were overwritten while the
  * design system was written and are re-created here as best guesses mapped to the new tokens.

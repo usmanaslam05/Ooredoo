@@ -1,8 +1,8 @@
 package com.ooredoo_robot_app.ui.home
 
 import android.content.Context
-import android.util.Log
-import com.csjbot.sdk.core.RobotSDK
+//import android.util.Log
+//import com.csjbot.sdk.core.RobotSDK
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.base.BaseViewModel
@@ -10,7 +10,7 @@ import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
 import com.ooredoo_robot_app.domain.remote.http.usecase.home.GetHomeCategoriesDataUseCase
 import com.ooredoo_robot_app.domain.remote.http.usecase.home.GetHomePromotionsDataUseCase
-import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ConnectUseCase
+//import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ConnectUseCase
 import com.ooredoo_robot_app.domain.utils.Result
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,6 +30,8 @@ class HomeScreenViewModel @Inject constructor(
     private val getHomeCategoriesDataUseCase: GetHomeCategoriesDataUseCase
 ) : BaseViewModel<HomeScreenState>() {
 
+    // ---------------- State ----------------
+
     private val TAG = HomeScreenViewModel::class.java.simpleName
     private val _homePromotions = MutableStateFlow<List<HomePromotion>>(emptyList())
     val homePromotions = _homePromotions.asStateFlow()
@@ -44,6 +46,8 @@ class HomeScreenViewModel @Inject constructor(
     val categoriesLoader = _categoriesLoader.asStateFlow()
 
     override fun createInitialState() = HomeScreenState()
+
+    // ---------------- Promotions ----------------
 
     fun getAllHomePromotions() {
         launch {
@@ -83,6 +87,8 @@ class HomeScreenViewModel @Inject constructor(
         }
     }
 
+    // ---------------- Categories ----------------
+
     fun getAllHomeCategories() {
         launch {
             _categoriesLoader.value = true
@@ -120,4 +126,7 @@ class HomeScreenViewModel @Inject constructor(
             }
         }
     }
+
+    // The listening (microphone) service is not part of this ViewModel: HomeScreen uses the shared
+    // VoiceCommandViewModel (startAudioListening / stopAudioListening), same as Idle and All services.
 }

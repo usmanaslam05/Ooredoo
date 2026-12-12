@@ -51,6 +51,8 @@ fun SessionEndFlow(
             EndSessionContent(
                 onKeepChattingClick = { onStepChange(SessionEndStep.None) },
                 onEndSessionClick = {
+                    // stop listening first, otherwise a detected voice would reopen the socket
+                    voiceCommandViewModel.stopMicrophone()
                     voiceCommandViewModel.disconnectWebSocket { status, msg ->
                         if(status == OoredooAppConstants.STATUS_OK){
                             onStepChange(SessionEndStep.Rating)

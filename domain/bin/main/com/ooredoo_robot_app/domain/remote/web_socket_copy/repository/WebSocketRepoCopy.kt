@@ -12,6 +12,7 @@ interface WebSocketRepositoryCopy {
     fun disconnect()
 
     fun sendMessage(message: WebSocketMessage): Boolean
+    fun sendAudio(audio: WebSocketMessage): Boolean
 
     fun observeConnectionState(): StateFlow<WebSocketConnectionState>
 
