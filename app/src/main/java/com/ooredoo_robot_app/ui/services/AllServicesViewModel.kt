@@ -1,4 +1,4 @@
-package com.ooredoo_robot_app.ui.all_services
+package com.ooredoo_robot_app.ui.services
 
 import android.content.Context
 import com.ooredoo_robot_app.R

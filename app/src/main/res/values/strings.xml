@@ -79,6 +79,7 @@
     <string name="all_services_personal_tab">Personal</string>
     <string name="all_services_business_tab">Business</string>
     <string name="all_services_load_success">Success</string>
+    <string name="all_services_empty">No services available right now</string>
     <string name="all_services_load_error">Unable to load plans and services</string>
 
     <!-- Header -->

@@ -10,11 +10,10 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
-import com.ooredoo_robot_app.ui.all_services.AllServicesScreen
+import com.ooredoo_robot_app.ui.services.ServicesScreen
 import com.ooredoo_robot_app.ui.booths.BoothsScreen
 import com.ooredoo_robot_app.ui.home.HomeScreen
 import com.ooredoo_robot_app.ui.idle.IdleScreen
-import com.ooredoo_robot_app.ui.plans.PlansScreen
 import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
 
 /*
@@ -43,12 +42,11 @@ fun AppNavGraph(
                 onOpenBooths = { navController.navigate(Screen.Booths.route) }
             )
         }
+        // One screen for both: the services list, and the plans once a service is tapped.
+        // (AllServicesScreen and PlansScreen are not used anymore.)
         composable(Screen.AllServices.route) {
-            AllServicesScreen(
+            ServicesScreen(
                 onBack = { navController.popBackStack() },
-                onOpenPlans = { service ->
-                    navController.navigate(Screen.Plans.createRoute(service.id))
-                },
                 onEndConversation = endConversation
             )
         }
@@ -56,8 +54,8 @@ fun AppNavGraph(
             route = Screen.Plans.route,
             arguments = listOf(navArgument(Screen.Plans.serviceIdArg) { type = NavType.StringType })
         ) { backStackEntry ->
-            PlansScreen(
-                serviceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
+            ServicesScreen(
+                initialServiceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
                 onBack = { navController.popBackStack() },
                 onEndConversation = endConversation
             )

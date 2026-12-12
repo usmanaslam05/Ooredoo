@@ -79,6 +79,7 @@
     <string name="all_services_personal_tab">الأفراد</string>
     <string name="all_services_business_tab">الأعمال</string>
     <string name="all_services_load_success">تم بنجاح</string>
+    <string name="all_services_empty">لا تتوفر أي خدمات في الوقت الحالي</string>
     <string name="all_services_load_error">تعذر تحميل الخطط والخدمات</string>
 
     <!-- Header -->

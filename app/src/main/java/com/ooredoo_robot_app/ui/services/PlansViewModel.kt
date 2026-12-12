@@ -1,4 +1,4 @@
-package com.ooredoo_robot_app.ui.plans
+package com.ooredoo_robot_app.ui.services
 
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.base.BaseViewModel
