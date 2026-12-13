@@ -24,9 +24,25 @@ val OutfitFamily = FontFamily(
     Font(R.font.outfit_extrabold, FontWeight.ExtraBold)
 )
 
+val RubikFamily = FontFamily(
+    Font(R.font.rubik_light, FontWeight.Light),
+    Font(R.font.rubik_regular, FontWeight.Normal),
+    Font(R.font.rubik_medium, FontWeight.Medium),
+    Font(R.font.rubik_semi_bold, FontWeight.SemiBold),
+    Font(R.font.rubik_bold, FontWeight.Bold),
+    Font(R.font.rubik_extra_bold, FontWeight.ExtraBold)
+)
+
 private fun style(size: Int, lineHeight: Int, weight: FontWeight, letterSpacing: Double = 0.0) =
+//    TextStyle(
+//        fontFamily = OutfitFamily,
+//        fontWeight = weight,
+//        fontSize = size.sp,
+//        lineHeight = lineHeight.sp,
+//        letterSpacing = letterSpacing.sp
+//    )
     TextStyle(
-        fontFamily = OutfitFamily,
+        fontFamily = RubikFamily,
         fontWeight = weight,
         fontSize = size.sp,
         lineHeight = lineHeight.sp,

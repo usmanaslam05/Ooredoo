@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +35,12 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
+import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
+import com.ooredoo_robot_app.core.design_system.theme.LineGrey
 import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
+import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 
 /** Tall "Mobile plans" tile (309 x 360 in Figma). */
 @Composable
@@ -52,18 +56,24 @@ fun MobilePlans(
 
     Box(
         modifier = modifier
+            .clip(OoredooShapes.large)
+            .background(BrandWhite)
+            .border(
+                width = 1.dp,
+                color = LineGrey,
+                shape = OoredooShapes.large
+            )
             .height(360.dp)
-            .clip(OoredooShapes.extraLarge)
             .clickable(onClick = onClick)
     ) {
 
-        // Background Image
-        Image(
-            painter = painterResource(R.drawable.mobile_plans_bg),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+//        // Background Image
+//        Image(
+//            painter = painterResource(R.drawable.mobile_plans_bg),
+//            contentDescription = null,
+//            modifier = Modifier.fillMaxSize(),
+//            contentScale = ContentScale.Crop
+//        )
 
         ConstraintLayout(
             modifier = Modifier
@@ -80,37 +90,47 @@ fun MobilePlans(
             ) = createRefs()
 
             // Big faded "5G" watermark
-            Text(
-                text = stringResource(R.string.home_mobile_plans_network_mark),
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 150.sp,
-                    lineHeight = 150.sp
-                ),
-                color = Color.White.copy(alpha = 0.15f),
-                modifier = Modifier.constrainAs(watermark) {
-                    centerTo(parent)
-                    top.linkTo(parent.top, margin = spacing.xxl)
-                }
-            )
+//            Text(
+//                text = stringResource(R.string.home_mobile_plans_network_mark),
+//                style = MaterialTheme.typography.displayLarge.copy(
+//                    fontSize = 150.sp,
+//                    lineHeight = 150.sp
+//                ),
+//                color = Color.White.copy(alpha = 0.15f),
+//                modifier = Modifier.constrainAs(watermark) {
+//                    centerTo(parent)
+//                    top.linkTo(parent.top, margin = spacing.xxl)
+//                }
+//            )
 
             // Signal chip
-            Box(
+//            Box(
+//                modifier = Modifier.constrainAs(signalChip) {
+//                    top.linkTo(parent.top)
+//                    start.linkTo(parent.start)
+//                }
+//            ){
+//                SignalChip()
+//            }
+
+            Icon(
                 modifier = Modifier.constrainAs(signalChip) {
                     top.linkTo(parent.top)
                     start.linkTo(parent.start)
-                }
-            ){
-                SignalChip()
-            }
+                },
+                painter = painterResource(R.drawable.ic_sim),
+                contentDescription = "",
+                tint = Color.Unspecified
+            )
 
             // Arrow button
             Box(
                 modifier = Modifier
                     .size(OoredooTheme.sizes.iconButtonSmall)
-                    .clip(CircleShape)
-                    .background(Color.White)
+//                    .clip(CircleShape)
+//                    .background(Color.White)
                     .constrainAs(arrowButton) {
-                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
                         end.linkTo(parent.end)
                     },
                 contentAlignment = Alignment.Center
@@ -118,7 +138,7 @@ fun MobilePlans(
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = null,
-                    tint = Color.Unspecified
+                    tint = Color.Black
                 )
             }
 
@@ -126,25 +146,25 @@ fun MobilePlans(
             Text(
                 text = displayedTitle,
                 style = MaterialTheme.typography.headlineLarge,
-                color = Color.White,
+                color = Color.Black,
                 modifier = Modifier.constrainAs(titleText) {
                     start.linkTo(parent.start, margin = spacing.xs)
                     end.linkTo(parent.end)
-                    bottom.linkTo(subtitleText.top, margin = spacing.xs)
+                    bottom.linkTo(parent.bottom, margin = spacing.xs)
                     width = Dimension.fillToConstraints
                 }
             )
 
-            // Subtitle
-            Text(
-                text = displayedSubtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.constrainAs(subtitleText) {
-                    start.linkTo(parent.start, margin = spacing.xs)
-                    bottom.linkTo(parent.bottom, margin = spacing.xs)
-                }
-            )
+//            // Subtitle
+//            Text(
+//                text = displayedSubtitle,
+//                style = MaterialTheme.typography.bodySmall,
+//                color = Color.White.copy(alpha = 0.8f),
+//                modifier = Modifier.constrainAs(subtitleText) {
+//                    start.linkTo(parent.start, margin = spacing.xs)
+//                    bottom.linkTo(parent.bottom, margin = spacing.xs)
+//                }
+//            )
         }
     }
 }

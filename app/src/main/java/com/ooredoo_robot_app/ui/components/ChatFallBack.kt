@@ -149,14 +149,14 @@ fun ChatFallBack(
         )
     }
 
-    /* Sad obot: its centre is on the card's bottom-left corner (icon is 2 x face size) */
-    ObotSadIcon(
-        faceSize = sadFaceSize,
-        modifier = Modifier.constrainAs(sadObotRef) {
-            start.linkTo(parent.start)
-            bottom.linkTo(cardRef.bottom, margin = -sadFaceSize)
-        }
-    )
+        /* Sad obot: its centre is on the card's bottom-left corner (icon is 2 x face size) */
+        ObotSadIcon(
+            faceSize = sadFaceSize,
+            modifier = Modifier.constrainAs(sadObotRef) {
+                start.linkTo(parent.start)
+                bottom.linkTo(cardRef.bottom, margin = -sadFaceSize)
+            }
+        )
     }
 }
 

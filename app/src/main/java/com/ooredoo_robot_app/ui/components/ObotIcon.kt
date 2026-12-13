@@ -20,7 +20,7 @@ fun ObotIcon(
 ){
     Icon(
         modifier = modifier.fillMaxSize(),
-        painter = painterResource(R.drawable.ic_obot),
+        painter = painterResource(R.drawable.ic_obot_1),
         contentDescription = "",
         tint = Color.Unspecified
     )

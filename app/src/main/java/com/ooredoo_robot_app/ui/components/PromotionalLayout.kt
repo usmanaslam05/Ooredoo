@@ -166,11 +166,11 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
                     baseFontSize * scale
                 }
 
-                Image(
-                    painter = painterResource(R.drawable.promotional_bg),
-                    contentDescription = promotion.imageDescription,
-                    modifier = Modifier.align(Alignment.Center)
-                )
+//                Image(
+//                    painter = painterResource(R.drawable.promotional_bg),
+//                    contentDescription = promotion.imageDescription,
+//                    modifier = Modifier.align(Alignment.Center)
+//                )
 
                 Text(
                     text = promotion.numeral,

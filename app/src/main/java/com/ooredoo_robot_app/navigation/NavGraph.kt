@@ -73,6 +73,9 @@ fun AppNavGraph(
         }
     }
 
+    /* Server said I_DONT_KNOW: fallback card on top of whatever screen is open */
+    ChatFallBackFlow(onFindBooth = { navController.navigate(Screen.Booths.route) })
+
     /* End session dialogs: on top of whatever screen is open */
     SessionEndFlow(
         step = sessionStep,

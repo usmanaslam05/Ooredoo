@@ -2,7 +2,7 @@
     <string name="app_name">OBot</string>
 
     <!-- Idle screen -->
-    <string name="idle_greeting_prefix">Hello, I\'m </string>
+    <string name="idle_greeting_prefix">HELLO, I\'M </string>
     <string name="idle_greeting_name">obot.</string>
     <string name="idle_subtitle">Your guide to Web Summit Qatar — booths, talks, plans and more.</string>
     <string name="idle_promo_badge">NEW</string>
@@ -87,6 +87,6 @@
     <string name="header_accessibility_description">Accessibility</string>
     <string name="header_summit_location">Web Summit Qatar · Doha</string>
     <string name="header_language_en">EN</string>
-    <string name="header_language_ar">ع</string>
+    <string name="header_language_ar">عربي</string>
     <string name="header_home">Home</string>
 </resources>

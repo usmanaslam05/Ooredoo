@@ -6,6 +6,7 @@ object OoredooAppConstants {
     const val EVENT_SERVER_MESSAGE = "SERVER_MESSAGE"
     const val EVENT_ACTION = "EVENT_ACTION"
     const val EVENT_SERVER_STATUS = "SERVER_STATUS"
+    const val EVENT_I_DONT_KNOW = "I_DONT_KNOW"
     const val STATUS = "status"
     const val STATUS_OK = 200
     const val STATUS_FAILED = 100

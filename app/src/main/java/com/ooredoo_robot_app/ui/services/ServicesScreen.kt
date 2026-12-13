@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.ui.services
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesAudience
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +71,7 @@ import com.ooredoo_robot_app.ui.components.ComparePlansDetailsContent
 import com.ooredoo_robot_app.ui.components.CompareRow
 import com.ooredoo_robot_app.ui.components.CompareValue
 import com.ooredoo_robot_app.ui.components.CompareValueType
+import com.ooredoo_robot_app.ui.components.Loader
 import com.ooredoo_robot_app.ui.components.OoredooTabs
 import com.ooredoo_robot_app.ui.components.PlanCardGrid
 import com.ooredoo_robot_app.ui.components.PlanDetailsContent
@@ -78,6 +80,7 @@ import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
 import com.ooredoo_robot_app.ui.components.QRCodeScanner
 import com.ooredoo_robot_app.ui.components.SheetFeature
 import com.ooredoo_robot_app.ui.components.SheetTerm
+import com.ooredoo_robot_app.ui.components.UnableToLoad
 import com.ooredoo_robot_app.ui.rememberAudioListening
 import com.ooredoo_robot_app.utils.extensions.toQrCode
 import kotlinx.coroutines.launch
@@ -108,7 +111,7 @@ fun ServicesScreen(
     val startAudioListening = rememberAudioListening(voiceCommandViewModel, connectOnStart = true)
 
     /* Which content is shown: null = services list, an id = the plans of that service */
-    var selectedServiceId by rememberSaveable { mutableStateOf(initialServiceId) }
+    var selectedServiceId by rememberSaveable { mutableStateOf(initialServiceId?.let(::categoryOfServiceId)) }
     var selectedTab by rememberSaveable { mutableStateOf(AccountType.Personal) }
     var isObotExpanded by remember { mutableStateOf(false) }
     val lazyListState = rememberLazyListState()
@@ -120,7 +123,18 @@ fun ServicesScreen(
 
     // services are fetched on every landing
     LaunchedEffect(Unit) { allServicesViewModel.fetchAllServices() }
-    LaunchedEffect(selectedServiceId) { selectedServiceId?.let(plansViewModel::loadPlans) }
+    // selectedServiceId is the category name; the tab says personal (B2C) or business (B2B)
+    LaunchedEffect(selectedServiceId) {
+        selectedServiceId?.let {
+            plansViewModel.loadPlans(
+                category = it,
+                audience = when (selectedTab) {
+                    AccountType.Personal -> AllServicesAudience.Personal
+                    AccountType.Business -> AllServicesAudience.Business
+                }
+            )
+        }
+    }
 
     val openedFromList = initialServiceId == null
     // back from the plans goes to the list when the plans were opened from it
@@ -163,7 +177,8 @@ fun ServicesScreen(
         botStatus = botStatus,
         chatMessages = chatMessages,
         onSpeakClick = startAudioListening,
-        onStopClick = voiceCommandViewModel::stopMicrophone,
+        // explicit stop: stops the microphone and closes the web socket
+        onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) },
         onMessageSend = voiceCommandViewModel::sendTypedMessage,
         isSwipeForMore = showSwipeForMore,
         onBack = { if (showPlans && openedFromList) selectedServiceId = null else onBack() },
@@ -183,7 +198,10 @@ fun ServicesScreen(
                 onTabSelected = { selectedTab = it },
                 isObotExpanded = expanded,
                 lazyListState = lazyListState,
-                onOpenPlans = { selectedServiceId = it.id }
+                onOpenPlans = { selectedServiceId = it.title }, // title = the API category
+                onRetry = {
+                    allServicesViewModel.fetchAllServices()
+                }
             )
         } else {
             // a new service starts with fresh plan tabs and sheets
@@ -202,7 +220,8 @@ private fun AllServicesBody(
     onTabSelected: (AccountType) -> Unit,
     isObotExpanded: Boolean,
     lazyListState: LazyListState,
-    onOpenPlans: (AllServiceItem) -> Unit
+    onOpenPlans: (AllServiceItem) -> Unit,
+    onRetry: () -> Unit
 ) {
         ConstraintLayout(
             modifier = Modifier.fillMaxSize()
@@ -239,7 +258,8 @@ private fun AllServicesBody(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        Loader()
+//                        CircularProgressIndicator()
                     }
                     is BaseUiState.Success<*> -> if (content?.services.isNullOrEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -259,11 +279,15 @@ private fun AllServicesBody(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = uiState.msg,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = OoredooTheme.colors.onBackground
+                        UnableToLoad(
+                            message = uiState.msg,
+                            onRetryClick = onRetry
                         )
+//                        Text(
+//                            text = uiState.msg,
+//                            style = MaterialTheme.typography.titleMedium,
+//                            color = OoredooTheme.colors.onBackground
+//                        )
                     }
                 }
             }
@@ -680,6 +704,18 @@ private fun PlansContent(
         }
     }
     /* QR Code Scanning  */
+}
+
+// FIXME: Home shortcuts and voice navigation still pass the old service ids; map them to the API category.
+private fun categoryOfServiceId(id: String): String = when (id.lowercase()) {
+    "home_internet" -> "Home+ Plans"
+    "devices" -> "Devices"
+    "postpaid" -> "Mobile Plans"
+    "prepaid" -> "Prepaid Mobile"
+    "family_plans" -> "Mobile plans for Family"
+    "data_sim" -> "Data SIM plans"
+    "nojoom" -> "Nojoom"
+    else -> id
 }
 
 private fun planCategories(catalog: PlansCatalog?): List<String> =

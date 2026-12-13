@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.ooredoo_robot_app.R
@@ -32,6 +32,7 @@ import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
+import com.ooredoo_robot_app.core.design_system.theme.LineGrey
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
@@ -94,7 +95,7 @@ private fun tileColors(style: CategoryTileStyle): TileColors {
 fun CategoryTile(
     title: String? = null,
     icon: Int = R.drawable.ic_home,
-    style: CategoryTileStyle = CategoryTileStyle.Dark,
+    style: CategoryTileStyle = CategoryTileStyle.Light,
     showSubtitle: Boolean = false,
     subtitle: String = "",
     modifier: Modifier = Modifier.size(width = 289.dp, height = 170.dp),
@@ -109,7 +110,7 @@ fun CategoryTile(
         modifier = modifier
             .clip(shape)
             .background(c.background)
-            .border(1.dp, c.border, shape)
+            .border(1.5.dp, LineGrey, shape)
             .clickable(onClick = onClick)
             .padding(spacing.lg),
         verticalArrangement = Arrangement.SpaceBetween
@@ -123,8 +124,8 @@ fun CategoryTile(
             Box(
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(OoredooTheme.radius.sm))
-                    .background(c.chip),
+                    .clip(RoundedCornerShape(OoredooTheme.radius.sm)),
+//                    .background(c.chip),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -135,38 +136,62 @@ fun CategoryTile(
                 )
             }
 
-            // Arrow chip
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundShape)
-                    .background(c.arrowChip),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = c.arrow,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+//            // Arrow chip
+//            Box(
+//                modifier = Modifier
+//                    .size(44.dp)
+//                    .clip(RoundShape)
+//                    .background(c.arrowChip),
+//                contentAlignment = Alignment.Center
+//            ) {
+//                Icon(
+//                    Icons.AutoMirrored.Filled.ArrowForward,
+//                    contentDescription = null,
+//                    tint = c.arrow,
+//                    modifier = Modifier.size(20.dp)
+//                )
+//            }
         }
 
-        Column {
-            Text(
-                text = displayedTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = c.text
-            )
-
-            // Optional second line, e.g. "From QR 304/month"
-            if (showSubtitle) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ){
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.subtitle
+                    text = displayedTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.text,
+                    modifier = Modifier.weight(1f)
                 )
+
+                // Arrow chip
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundShape),
+//                        .background(c.arrowChip),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = c.arrow,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
+
+//            // Optional second line, e.g. "From QR 304/month"
+//            if (showSubtitle) {
+//                Text(
+//                    text = subtitle,
+//                    style = MaterialTheme.typography.bodySmall,
+//                    color = c.subtitle
+//                )
+//            }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ fun rememberAudioListening(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) start(voiceCommandViewModel, connectOnStart, owner)
+        else Toast.makeText(context, "Microphone permission is required.", Toast.LENGTH_SHORT).show()
     }
 
     val startListening = remember {
@@ -48,10 +50,10 @@ fun rememberAudioListening(
         }
     }
 
-    // Listening is never carried over to the next screen, the user taps to start it again.
-    DisposableEffect(Unit) {
-        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
-    }
+    // Leaving the screen does not stop listening or close the web socket, only an explicit stop does.
+//    DisposableEffect(Unit) {
+//        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
+//    }
 
     if (autoStart) {
         LaunchedEffect(Unit) { startListening() }

@@ -1,6 +1,8 @@
 package com.ooredoo_robot_app.data.remote.http.mapper.plans
 
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanOfferData
+import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanPricingData
+import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanProductData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlansCatalogData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanDetailTabData
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanDetailTab
@@ -34,3 +36,59 @@ private fun PlanDetailTabData.toDomain() = PlanDetailTab(
     title = title,
     features = features
 )
+
+/** Products of one category (GET /api/product-plans/category/...) -> the catalog the plans screen shows. */
+fun List<PlanProductData>.toPlansCatalog(category: String) = PlansCatalog(
+    serviceId = category,
+    title = category,
+    subtitle = "$size plans and products from Ooredoo.",
+    footerSubtitle = "Ask about $category",
+    plans = map { it.toDomain() }
+)
+
+private fun PlanProductData.toDomain(): PlanOffer {
+    val a = allowances
+    val features = listOfNotNull(
+        a?.localDataGB?.let { "$it GB local data" },
+        a?.localData?.let { "$it local data" },
+        a?.data,
+        a?.localMinutes?.let { "$it local minutes" },
+        a?.localCallsSMS?.let { "$it local calls/SMS" },
+        a?.perMainLine,
+        a?.perMainLineData,
+        a?.sharedInternational,
+        a?.roamingDataGB?.let { "$it GB roaming data" },
+        a?.speed,
+        lines?.total?.let { "$it lines (${lines.main ?: 0} main, ${lines.secondary ?: 0} secondary)" }
+    ).filter { it.isNotBlank() }
+    val benefitList = benefits.clean()
+    val entertainment = entertainmentOptions.clean()
+    return PlanOffer(
+        id = id.orEmpty(),
+        category = subCategory ?: category.orEmpty(),
+        name = name.orEmpty(),
+        price = pricing.toPrice(),
+        pricePeriod = if (pricing?.billingPeriod.equals("month", ignoreCase = true)) "/month" else "",
+        features = features,
+        tabs = listOf(
+            PlanDetailTab("Benefits", benefitList),
+            PlanDetailTab(
+                entertainmentChoiceCount?.let { "Entertainment (choose $it)" } ?: "Entertainment",
+                entertainment
+            )
+        ).filter { it.features.isNotEmpty() },
+        terms = terms.clean(),
+        description = benefitList.take(2).joinToString(" · "),
+        link = sourceUrl ?: "https://www.ooredoo.qa/web/en/"
+    )
+}
+
+// promo price when there is one, else the regular price: "QR 400"
+private fun PlanPricingData?.toPrice(): String {
+    val amount = this?.promo?.price ?: this?.regular ?: return ""
+    val currency = if (this?.currency.equals("QAR", ignoreCase = true)) "QR" else this?.currency.orEmpty()
+    val value = if (amount % 1.0 == 0.0) amount.toLong().toString() else amount.toString()
+    return "$currency $value".trim()
+}
+
+private fun List<String?>?.clean() = this.orEmpty().filterNotNull().filter { it.isNotBlank() }

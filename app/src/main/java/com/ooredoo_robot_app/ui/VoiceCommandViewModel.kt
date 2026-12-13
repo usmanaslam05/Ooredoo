@@ -48,6 +48,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.ACTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.ALL_SERVICES
 import com.ooredoo_robot_app.utils.OoredooAppConstants.CHANGE_LANGUAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ACTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_I_DONT_KNOW
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_NAVIGATE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SENDING_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_MESSAGE
@@ -74,7 +75,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -105,6 +110,14 @@ class VoiceCommandViewModel @Inject constructor(
     private val _destinationChannel = Channel<VoiceCommandDestination>(Channel.BUFFERED)
     val destinations = _destinationChannel.receiveAsFlow()
 
+    /* I_DONT_KNOW: the server could not answer. The text is the visitor's question, null = no fallback card. */
+    private val _fallbackQuestion = MutableStateFlow<String?>(null)
+    val fallbackQuestion = _fallbackQuestion.asStateFlow()
+
+    fun dismissFallback() {
+        _fallbackQuestion.value = null
+    }
+
     /* Audio listening state (microphone service, see "Audio listening service" below) */
 
     /** True while the microphone service is running. Shared by every screen so the footer stays in sync. */
@@ -118,6 +131,11 @@ class VoiceCommandViewModel @Inject constructor(
 
     /** Live web socket connection state, also reflects drops after connecting. */
     val connectionState: StateFlow<WebSocketConnectionState> = _connectionState.asStateFlow()
+
+    /** Voice failures the screen shows to the user (connect failed, microphone could not start). */
+    private val _voiceError = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val voiceError: SharedFlow<String> = _voiceError.asSharedFlow()
+    private var connectJob: Job? = null
 
     private val _uiState = MutableStateFlow<BaseUiState>(BaseUiState.Idle)
 
@@ -462,6 +480,12 @@ class VoiceCommandViewModel @Inject constructor(
                                     }
                                 }
 
+                                /* Case 2b: the server does not know the answer, show the fallback card */
+
+                                message.event.equals(EVENT_I_DONT_KNOW, ignoreCase = true) -> {
+                                    _fallbackQuestion.value = message.msg.orEmpty()
+                                }
+
                                 /* Case 3: Actions  */
 
                                 message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
@@ -693,7 +717,10 @@ class VoiceCommandViewModel @Inject constructor(
                 AudioFormat.ENCODING_PCM_16BIT
             )
 
-            if (minBuffer <= 0) return@launch
+            if (minBuffer <= 0) {
+                _voiceError.tryEmit("Microphone is not available.")
+                return@launch
+            }
 
             val recorder = if (ActivityCompat.checkSelfPermission(
                     context,
@@ -709,6 +736,7 @@ class VoiceCommandViewModel @Inject constructor(
                     maxOf(bufferSize, minBuffer)
                 )
             } else {
+                _voiceError.tryEmit("Microphone permission is required.")
                 return@launch
             }
 
@@ -779,6 +807,9 @@ class VoiceCommandViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e("AudioCapture", "Recording error", e)
+                if (e !is CancellationException) {
+                    _voiceError.tryEmit("Could not start the microphone.")
+                }
             } finally {
                 if (recorder.state == AudioRecord.STATE_INITIALIZED) {
                     if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
@@ -804,12 +835,22 @@ class VoiceCommandViewModel @Inject constructor(
      * [sendTypedMessage] connects on its own.
      */
     fun connectAndStartListening(owner: Any? = null) {
-        viewModelScope.launch {
+        // a second tap while connecting must not open another connection
+        if (connectJob?.isActive == true) return
+        connectJob = viewModelScope.launch {
             if (_connectionState.value !is WebSocketConnectionState.Connected && !connectWebSocket()) {
                 Log.w(TAG, "Listening not started, could not connect to the web socket")
+                _voiceError.tryEmit("Could not connect to the server. Please try again.")
                 return@launch
             }
             startAudioListening(owner)
+
+            // connection lost while listening: stop the microphone so the UI does not keep "Listening"
+            _connectionState.first { it !is WebSocketConnectionState.Connected }
+            if (_isListening.value) {
+                stopMicrophone()
+                _voiceError.tryEmit("Connection lost. Please try again.")
+            }
         }
     }
 
@@ -819,6 +860,7 @@ class VoiceCommandViewModel @Inject constructor(
      */
     fun stopMicrophone(owner: Any? = null) {
         if (owner != null && owner !== listeningOwner) return
+        connectJob?.cancel()
         listeningJob?.cancel()
         listeningJob = null
         _isListening.value = false

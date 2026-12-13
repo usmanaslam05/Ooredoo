@@ -167,10 +167,10 @@ fun IdleScreen(
         /* check for audio record permission */
     }
 
-    // leaving Idle: listening does not carry over to the next screen
-    DisposableEffect(Unit) {
-        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
-    }
+    // leaving Idle does not stop listening, only an explicit stop does
+//    DisposableEffect(Unit) {
+//        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
+//    }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -223,6 +223,7 @@ fun IdleScreen(
             state = uiState,
             promotions = promotions,
             onStart = {
+                // leaving Idle for Home: stop the microphone and close the web socket
                 voiceCommandViewModel.stopAudioListening(
                     onResult = {
                         if(it) onStart()

@@ -3,6 +3,7 @@ package com.ooredoo_robot_app.ui.home
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import android.widget.Toast
 import com.ooredoo_robot_app.ui.rememberAudioListening
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -118,7 +119,7 @@ fun HomeScreen(
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
 
     /* Microphone service (same as Idle): starts when Home opens, footer buttons start / stop it */
-    val startAudioListening = rememberAudioListening(voiceCommandViewModel)
+    val startAudioListening = rememberAudioListening(voiceCommandViewModel, connectOnStart = true)
 
     /* Old SpeechRecognizer based start, replaced by the audio service above */
 //    val permissionLauncher = rememberLauncherForActivityResult(
@@ -130,6 +131,13 @@ fun HomeScreen(
 //            voiceCommandViewModel.startListening()
 //        }
 //    }
+
+    // connection / microphone failures
+    LaunchedEffect(Unit) {
+        voiceCommandViewModel.voiceError.collect {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         homeScreenViewModel.getAllHomePromotions()
@@ -175,13 +183,8 @@ fun HomeScreen(
         onOpenBooths = onOpenBooths,
         onHomeClick = onHomeClick,
         onSpeakClick = startAudioListening,
-        onStopClick = {
-            voiceCommandViewModel.stopAudioListening(
-                onResult = {
-
-                }
-            )
-        },
+        // explicit stop: stops the microphone and closes the web socket
+        onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) },
 //        onSpeakClick = {
 //            voiceCommandViewModel.establishWebSocketConnection()
 //        },
@@ -223,7 +226,7 @@ private fun HomeScreenLayout(
             val (headerRef, contentRef, footerRef) = createRefs()
 
             OoredooHeader(
-                showVenue = false,
+                showVenue = true,
                 showHomeButton = true,
                 onHomeClick = onHomeClick,
                 modifier = Modifier.constrainAs(headerRef) {
@@ -231,7 +234,8 @@ private fun HomeScreenLayout(
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     width = Dimension.fillToConstraints
-                }
+                },
+                clockColor = Color.Black
             )
 
             // Fills the space between the header and the footer
@@ -297,11 +301,11 @@ private fun HomeCategoryTile(
             "business" -> R.drawable.ic_bag
             else -> error("Unsupported home category icon: ${category.iconKey}")
         },
-        style = when (category.style) {
+        /*style = when (category.style) {
             HomeCategory.Style.Dark -> CategoryTileStyle.Dark
             HomeCategory.Style.Tinted -> CategoryTileStyle.Tinted
             HomeCategory.Style.Light -> CategoryTileStyle.Light
-        }
+        }*/
     )
 }
 
@@ -664,7 +668,7 @@ private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
                 id = "business",
                 title = stringResource(R.string.home_category_business),
                 iconKey = "business",
-                style = HomeCategory.Style.Tinted
+                style = HomeCategory.Style.Light
             )
         )
         val promotionsState = when (loadState) {
