@@ -67,6 +67,8 @@ val darkGrayBg = Color(0xFFE2DCDA)
 val BrandOrange = Color(0xFFF79009)
 
 val LoaderBackground = Color(0x8C141414)
+val TabColor = Color(0xFFE5EFFF)
+val TabTextColor = Color(0xFF0047BB)
 
 /*
  * Legacy names used by OoredooHeader.kt. NOTE: these four values were overwritten while the

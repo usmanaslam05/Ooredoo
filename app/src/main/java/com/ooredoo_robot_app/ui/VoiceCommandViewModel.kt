@@ -55,6 +55,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_STATUS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS
 import android.os.SystemClock
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_REPEATED_SPEECH
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -114,8 +115,13 @@ class VoiceCommandViewModel @Inject constructor(
     private val _fallbackQuestion = MutableStateFlow<String?>(null)
     val fallbackQuestion = _fallbackQuestion.asStateFlow()
 
+    /* EVENT_REPEATED_SPEECH: the server could not recognise the speech again and again (same card slot, other content). */
+    private val _isRepeatedSpeech = MutableStateFlow(false)
+    val isRepeatedSpeech = _isRepeatedSpeech.asStateFlow()
+
     fun dismissFallback() {
         _fallbackQuestion.value = null
+        _isRepeatedSpeech.value = false
     }
 
     /* Audio listening state (microphone service, see "Audio listening service" below) */
@@ -483,6 +489,12 @@ class VoiceCommandViewModel @Inject constructor(
                                 /* Case 2b: the server does not know the answer, show the fallback card */
 
                                 message.event.equals(EVENT_I_DONT_KNOW, ignoreCase = true) -> {
+                                    _isRepeatedSpeech.value = false
+                                    _fallbackQuestion.value = message.msg.orEmpty()
+                                }
+
+                                message.event.equals(EVENT_REPEATED_SPEECH, ignoreCase = true) -> {
+                                    _isRepeatedSpeech.value = true
                                     _fallbackQuestion.value = message.msg.orEmpty()
                                 }
 

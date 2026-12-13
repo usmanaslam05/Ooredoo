@@ -165,7 +165,8 @@ fun ServicesScreen(
             openedFromList -> "All categories"
             else -> stringResource(R.string.header_home)
         },
-        footerTitle = if (isListening) "Listening" else "Tap to speak",
+        // same status as the chat: Ready, Listening, Thinking ..., Speaking ...
+        footerTitle = if (isListening) botStatus.label else "Tap to speak",
         footerSubtitle = when {
             isListening -> "Tap to stop"
             showPlans -> catalog?.footerSubtitle ?: "Ask about plans and services"

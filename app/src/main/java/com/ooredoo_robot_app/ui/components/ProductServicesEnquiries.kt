@@ -131,6 +131,7 @@ fun ProductServicesEnquiries(
             OoredooFooter(
                 connectionState = connectionState,
                 isListening = isListening,
+                botStatus = botStatus,
                 audioLevel = audioLevel,
                 onSpeakClick = onSpeakClick,
                 onStopClick = onStopClick,
@@ -348,6 +349,7 @@ fun ProductServicesEnquiriesContent(
                 showInputText = showInputText,
                 messages = chatMessages,
                 connectionStatus = connectionStatus,
+                isBotThinking = botStatus == BotStatus.Thinking,
                 status = botStatus.label,
                 statusColor = botStatus.color,
                 onExpandedChange = {

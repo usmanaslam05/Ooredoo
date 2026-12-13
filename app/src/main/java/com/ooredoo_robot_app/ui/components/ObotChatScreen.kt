@@ -1,6 +1,11 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,6 +141,7 @@ fun ObotChatScreen(
         ChatMessage("I want to find out plans.", isUser = true),
     ),
     isBotTyping: Boolean = false,
+    isBotThinking: Boolean = false, // collapsed view shows "obot is thinking" with dots instead of the last message
     onExpandedChange: (Boolean) -> Unit = {},
     onEndConversation: () -> Unit = {},
     onSuggestionClick: (String) -> Unit = {},
@@ -359,8 +365,8 @@ fun ObotChatScreen(
                 modifier = Modifier
                     .height(OoredooTheme.sizes.button)
                     .clip(CircleShape)
-                    .background(BrandRedTint)
-                    .border(1.dp, BrandRed.copy(alpha = 0.12f), CircleShape)
+                    .background(BrandWhite)
+                    .border(2.dp, BrandRed, CircleShape)
                     .clickable(onClick = onEndConversation)
                     .padding(horizontal = spacing.xl)
                     .constrainAs(endButton) {
@@ -415,6 +421,7 @@ fun ObotChatScreen(
                     text = lastMessage?.let {
                         if (it.isUser) "You: ${it.text}" else "Obot: ${it.text}"
                     }.orEmpty(),
+                    isThinking = isBotThinking,
                     onViewChat = { onExpandedChange(true) },
                     modifier = Modifier.padding(top = spacing.md)
                 )
@@ -593,11 +600,16 @@ fun ObotChatScreen(
 
 /** White pill shown when the chat is collapsed: "You: <last question>" and a red "View chat ^" button. */
 @Composable
-private fun LastMessageRow(text: String, onViewChat: () -> Unit, modifier: Modifier = Modifier) {
+private fun LastMessageRow(
+    text: String,
+    onViewChat: () -> Unit,
+    modifier: Modifier = Modifier,
+    isThinking: Boolean = false
+) {
     val spacing = OoredooTheme.spacing
 
     ConstraintLayout(modifier = modifier.fillMaxWidth()) {
-        val (pill, textRef, viewChat, arrow) = createRefs()
+        val (pill, textRef, viewChat, arrow, thinkingRef) = createRefs()
 
         Box(
             modifier = Modifier
@@ -641,7 +653,28 @@ private fun LastMessageRow(text: String, onViewChat: () -> Unit, modifier: Modif
                 }
         )
 
-        Text(
+        if (isThinking) {
+            // three dots + text, side by side at the start of the row
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(vertical = spacing.md)
+                    .constrainAs(thinkingRef) {
+                        start.linkTo(parent.start, margin = spacing.lg)
+                        top.linkTo(parent.top)
+                        bottom.linkTo(parent.bottom)
+                    }
+            ) {
+                ThinkingDots()
+                Text(
+                    text = "obot is thinking",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = OoredooTheme.colors.onBackgroundMuted,
+                    maxLines = 1
+                )
+            }
+        } else Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             color = OoredooTheme.colors.onBackgroundMuted,
@@ -710,6 +743,31 @@ private fun ChatBubble(message: ChatMessage) {
                 .background(if (message.isUser) Ink else Color.White)
                 .padding(horizontal = 36.dp, vertical = 32.dp)
         )
+    }
+}
+
+/** Three red dots that pulse one after the other (obot is thinking). */
+@Composable
+private fun ThinkingDots() {
+    val transition = rememberInfiniteTransition(label = "thinking_dots")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { index ->
+            val alpha by transition.animateFloat(
+                initialValue = 0.3f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 600, delayMillis = index * 200),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "dot_$index"
+            )
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(BrandRed.copy(alpha = alpha))
+            )
+        }
     }
 }
 

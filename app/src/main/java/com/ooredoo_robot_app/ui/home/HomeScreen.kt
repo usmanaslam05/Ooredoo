@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import android.widget.Toast
+import com.ooredoo_robot_app.ui.BotStatus
 import com.ooredoo_robot_app.ui.rememberAudioListening
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -115,6 +116,7 @@ fun HomeScreen(
     val uiState by homeScreenViewModel.uiState.collectAsStateWithLifecycle()
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+    val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     // read lazily so only the waveform redraws when the level changes
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
 
@@ -175,6 +177,7 @@ fun HomeScreen(
         promotions = homePromotions,
         categories = homeCategories,
         isListening = isListening,
+        botStatus = botStatus,
         audioLevel = { audioLevel.value },
         promotionsLoader = promotionsLoader,
         categoriesLoader = categoriesLoader,
@@ -205,6 +208,7 @@ private fun HomeScreenLayout(
     promotionsLoader: Boolean,
     categoriesLoader: Boolean,
     isListening: Boolean,
+    botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     onOpenPlans: () -> Unit,
     onOpenAllServices: () -> Unit,
@@ -261,12 +265,14 @@ private fun HomeScreenLayout(
 
             OoredooFooter(
                 isListening = isListening,
+                botStatus = botStatus,
                 audioLevel = audioLevel,
                 onStopClick = onStopClick,
                 onSpeakClick = {
                     onSpeakClick()
                 },
-                speakTitle = if(isListening) "Listening" else "Tap to speak",
+                // same status as the chat: Ready, Listening, Thinking ..., Speaking ...
+                speakTitle = if(isListening) botStatus.label else "Tap to speak",
                 speakSubtitle = if(isListening) "Tap to stop" else "Ask in english or arabic",
                 connectionState = connectionState,
                 showRoundButtons = false,

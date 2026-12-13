@@ -27,6 +27,7 @@ fun ChatFallBackFlow(
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
     val question by voiceCommandViewModel.fallbackQuestion.collectAsStateWithLifecycle()
+    val isRepeatedSpeech by voiceCommandViewModel.isRepeatedSpeech.collectAsStateWithLifecycle()
     val dismiss = voiceCommandViewModel::dismissFallback
 
     question?.let {
@@ -45,7 +46,15 @@ fun ChatFallBackFlow(
                         onFindBooth()
                     },
                     // FIXME: there is no selfie screen yet, it only closes the card
-                    onSelfieClick = dismiss
+                    onSelfieClick = dismiss,
+                    isRepeatedSpeech = isRepeatedSpeech,
+                    // listen again (does nothing when the microphone is still running)
+                    onTryAgainClick = {
+                        dismiss()
+                        voiceCommandViewModel.connectAndStartListening()
+                    },
+                    // FIXME: no typing screen to open from here, it only closes the card (chat screens have the input)
+                    onTypeInsteadClick = dismiss
                 )
             }
         }

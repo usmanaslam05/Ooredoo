@@ -78,7 +78,7 @@ fun AnimatedWaveform(
     }
 
     Canvas(
-        modifier = Modifier.wrapContentWidth()
+        modifier = Modifier.fillMaxWidth()
             .height(maxHeight)
     ) {
         val barWidthPx = barWidth.toPx()

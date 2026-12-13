@@ -64,6 +64,7 @@ import com.ooredoo_robot_app.core.design_system.theme.Night
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
+import com.ooredoo_robot_app.ui.BotStatus
 
 // Light, faint shadow (default shadow colour is solid black and looks heavy at the bottom)
 private val SoftShadow = Color.Black.copy(alpha = 0.12f)
@@ -85,12 +86,13 @@ fun OoredooFooter(
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
     isListening: Boolean = false,
+    botStatus: BotStatus? = null, // Thinking hides the waveform, Speaking shows it moving on its own
     audioLevel: (() -> Float)? = null, // microphone loudness 0..1 for the waveform, null = self animated
     onTypeClick: () -> Unit = {},
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
     onSoundClick: () -> Unit = {}
-) {
+){
     val context = LocalContext.current
     val spacing = OoredooTheme.spacing
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -99,6 +101,15 @@ fun OoredooFooter(
     val displayedTypeLabel = typeLabel ?: stringResource(R.string.footer_type_label)
     val displayedSoundLabel = soundLabel ?: stringResource(R.string.footer_sound_label)
 //    var isListening by remember { mutableStateOf(false) }
+
+    // What the pill shows per bot status (while listening):
+    // Listening -> wave + text + stop, Thinking -> mic + text, Speaking -> mic + wave (mic end to parent end). Not listening -> mic + text.
+    val isThinking = isListening && botStatus == BotStatus.Thinking
+    val isSpeaking = isListening && botStatus == BotStatus.Speaking
+    val showMic = !isListening || isThinking || isSpeaking
+    val showWaveform = isListening && !isThinking
+    val showText = !isSpeaking
+    val showStop = isListening && !isThinking && !isSpeaking
 
     val infiniteTransition = rememberInfiniteTransition(label = "SoundWave")
 
@@ -246,12 +257,12 @@ fun OoredooFooter(
                 if(/*connectionState == WebSocketConnectionState.Disconnected ||
                     connectionState == WebSocketConnectionState.Connecting ||
                     connectionState == WebSocketConnectionState.Failed(message = "")*/
-                    !isListening
+                    showMic
                 ){
 
                     IconButton (
                         onClick = {
-                            onSpeakClick()
+                            if (isListening) onStopClick() else onSpeakClick()
                         },
                         modifier = Modifier
                             .constrainAs(icMicConstraint){
@@ -291,35 +302,49 @@ fun OoredooFooter(
 
                 if(
 //                    connectionState == WebSocketConnectionState.Connected &&
-                    isListening
+                    showWaveform
                 ){
                     Box(
                         modifier = Modifier
-                            .wrapContentSize()
+                            .then(
+                                if (isSpeaking) {
+                                    Modifier.fillMaxWidth()
+                                } else {
+                                    Modifier.wrapContentSize()
+                                }
+                            )
                             .constrainAs(
                             boxWaveCOnstraint
                         ){
                             top.linkTo(parent.top)
                             bottom.linkTo(parent.bottom)
-                            start.linkTo(parent.start)
-                            end.linkTo(icTextColConstraint.start, margin = 20.dp)
+                            if(isSpeaking){
+                                start.linkTo(icMicConstraint.end, margin = spacing.md)
+                            } else {
+                                start.linkTo(parent.start)
+                            }
+                            if (showText) end.linkTo(icTextColConstraint.start, margin = 20.dp)
+                            else if(isSpeaking) end.linkTo(parent.end)
+                            else end.linkTo(parent.end, margin = spacing.md)
                             width = Dimension.fillToConstraints
                         }
                     ){
                         AnimatedWaveform(
                             isAnimating = (/*connectionState == WebSocketConnectionState.Connected &&*/ isListening),
-                            level = audioLevel
+                            // the microphone is quiet while obot speaks, so the waveform moves on its own
+                            level = if (botStatus == BotStatus.Speaking) null else audioLevel
                         )
                     }
                 }
 
-                Column(
+                if (showText) Column(
                     modifier = Modifier
                         .constrainAs(icTextColConstraint){
-                            if(!isListening){
+                            if(showMic){
                                 start.linkTo(icMicConstraint.end, margin = spacing.md)
                                 top.linkTo(icMicConstraint.top)
                                 bottom.linkTo(icMicConstraint.bottom)
+                                if (isThinking) end.linkTo(parent.end, margin = spacing.md)
                             } else {
                                 end.linkTo(icStopConstraint.start, margin = spacing.md)
                                 start.linkTo(boxWaveCOnstraint.end, margin = spacing.md)
@@ -363,7 +388,7 @@ fun OoredooFooter(
                 }
 
 
-                if(isListening) {
+                if(showStop) {
                     IconButton (
                         onClick = onStopClick,
                         modifier = Modifier
@@ -376,7 +401,7 @@ fun OoredooFooter(
                             .fillMaxHeight()
                             .aspectSquare()
                             .clip(CircleShape)
-                            .background(LineGrey),
+                            .background(BrandWhite),
 //                        contentAlignment = Alignment.Center
                     ) {
                         Icon(

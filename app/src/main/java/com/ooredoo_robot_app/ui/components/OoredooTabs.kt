@@ -29,6 +29,8 @@ import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.TabColor
+import com.ooredoo_robot_app.core.design_system.theme.TabTextColor
 
 enum class AccountType {
     Personal,
@@ -65,7 +67,7 @@ fun OoredooTabs(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(PillShape)
-                    .background(if (isSelected) colors.surfaceStrong else Color.Transparent)
+                    .background(if (isSelected) TabColor else Color.Transparent)
                     .selectable(
                         selected = isSelected,
                         role = Role.Tab,
@@ -81,7 +83,7 @@ fun OoredooTabs(
                         }
                     ),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = if (isSelected) colors.onSurfaceStrong else colors.onBackgroundMuted
+                    color = if (isSelected) TabTextColor else colors.onBackgroundMuted
                 )
             }
         }
