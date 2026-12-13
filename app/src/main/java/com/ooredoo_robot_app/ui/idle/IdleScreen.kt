@@ -49,10 +49,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
@@ -62,6 +66,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
+import com.ooredoo_robot_app.core.design_system.theme.BrandRed
+import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
@@ -95,81 +101,6 @@ fun IdleScreen(
                     PackageManager.PERMISSION_GRANTED
         )
     }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        hasAudioPermission = isGranted
-
-        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
-    }
-
-
-    LaunchedEffect(Unit) {
-        screenViewModel.fetchPromotionData()
-
-        /* check for audio record permission */
-        if(!hasAudioPermission){
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        } else {
-            voiceCommandViewModel.startAudioListening(owner)
-        }
-        /* check for audio record permission */
-    }
-
-    // leaving Idle: listening does not carry over to the next screen
-    DisposableEffect(Unit) {
-        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
-    }
-
-    IdleScreenLayout(
-        state = uiState,
-        promotions = promotions,
-        onStart = {
-            voiceCommandViewModel.stopAudioListening(
-                onResult = {
-                    if(it) onStart()
-                }
-            )
-        }
-    )
-}
-
-@Composable
-private fun IdleScreenLayout(
-    state: BaseUiState,
-    promotions: List<IdlePromotion>,
-    onStart: () -> Unit
-) {
-    val context = LocalContext.current
-
-    Ooredoo_Robot_AppTheme(darkTheme = true) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(OoredooTheme.colors.background)
-                // "Tap anywhere to start": a tap on any part of the screen starts the session
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onStart)
-                .padding(top = OoredooTheme.spacing.lg)
-        ) {
-            OoredooHeader(context)
-            IdleScreenContent(
-                context = context,
-                state = state,
-                promotions = promotions,
-                onStart = onStart
-            )
-        }
-    }
-}
-
-@Composable
-private fun IdleScreenContent(
-    context: Context,
-    state: BaseUiState = BaseUiState.Loading,
-    promotions: List<IdlePromotion>,
-    onStart: () -> Unit = {}
-){
 
     val isPreview = LocalInspectionMode.current
     val preferences = remember(context) {
@@ -215,13 +146,142 @@ private fun IdleScreenContent(
         }
     }
 
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        hasAudioPermission = isGranted
+
+        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
+    }
+
+
+    LaunchedEffect(Unit) {
+        screenViewModel.fetchPromotionData()
+
+        /* check for audio record permission */
+        if(!hasAudioPermission){
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            voiceCommandViewModel.startAudioListening(owner)
+        }
+        /* check for audio record permission */
+    }
+
+    // leaving Idle: listening does not carry over to the next screen
+    DisposableEffect(Unit) {
+        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ){
+
+        AndroidView(
+            factory = { context ->
+                VideoView(context).apply {
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    setOnPreparedListener { player ->
+                        player.isLooping = true
+                        player.setVolume(0f,0f)
+                        player.start()
+                    }
+                    tag = selectedVideoUri
+                    selectedVideoUri?.let { setVideoURI(it) }
+                }
+            },
+            modifier = Modifier
+                .fillMaxSize(),
+//                    .constrainAs(videoFrame) {
+//                        start.linkTo(parent.start, margin = sideMargin)
+//                        end.linkTo(parent.end, margin = sideMargin)
+//                        top.linkTo(parent.top, margin = topMargin)
+//                        width = Dimension.fillToConstraints
+//                    }
+//                .clip(shape = OoredooShapes.extraLarge),
+            update = { view ->
+                val uri = selectedVideoUri
+                if (view.tag != uri) {
+                    view.tag = uri
+                    if (uri == null) {
+                        view.stopPlayback()
+                    } else {
+                        view.setVideoURI(uri)
+                    }
+                }
+            }
+        )
+
+        // 2. Dark overlay ABOVE the video
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.68f))
+        )
+
+
+        IdleScreenLayout(
+            state = uiState,
+            promotions = promotions,
+            onStart = {
+                voiceCommandViewModel.stopAudioListening(
+                    onResult = {
+                        if(it) onStart()
+                    }
+                )
+            }
+        )
+    }
+
+}
+
+@Composable
+private fun IdleScreenLayout(
+    state: BaseUiState,
+    promotions: List<IdlePromotion>,
+    onStart: () -> Unit
+) {
+    val context = LocalContext.current
+
+    Ooredoo_Robot_AppTheme(darkTheme = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+//                .background(OoredooTheme.colors.background)
+                // "Tap anywhere to start": a tap on any part of the screen starts the session
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onStart)
+                .padding(top = OoredooTheme.spacing.lg)
+        ) {
+            OoredooHeader(context)
+            IdleScreenContent(
+                context = context,
+                state = state,
+                promotions = promotions,
+                onStart = onStart
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdleScreenContent(
+    context: Context,
+    state: BaseUiState = BaseUiState.Loading,
+    promotions: List<IdlePromotion>,
+    onStart: () -> Unit = {}
+){
+
+
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ){
-        Image(painter = painterResource(R.drawable.background_glow),
-            contentDescription = stringResource(R.string.idle_background_description),
-            modifier = Modifier.align(Alignment.Center)
-        )
+//        Image(painter = painterResource(R.drawable.background_glow),
+//            contentDescription = stringResource(R.string.idle_background_description),
+//            modifier = Modifier.align(Alignment.Center)
+//        )
+
+
+
 
         ConstraintLayout(modifier = Modifier
             .fillMaxSize()
@@ -232,49 +292,73 @@ private fun IdleScreenContent(
                 divider,
                 accessbilityConstraint,
                 txtPrivacyConstraint,
-                txtKioskConstraint
+                txtKioskConstraint,
+                txtAiGuideConstraint
             ) = createRefs()
             val sideMargin = OoredooTheme.spacing.screenHorizontal
             val topMargin = OoredooTheme.spacing.screenVertical
             val headLineMargin = OoredooTheme.spacing.xxl
 
-            AndroidView(
-                factory = { context ->
-                    VideoView(context).apply {
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        setOnPreparedListener { player ->
-                            player.isLooping = true
-                            player.setVolume(0f,0f)
-                            player.start()
-                        }
-                        tag = selectedVideoUri
-                        selectedVideoUri?.let { setVideoURI(it) }
-                    }
-                },
-                modifier = Modifier
-                    .size(
-                        width = 900.dp,
-                        height = 500.dp
-                    )
-                    .constrainAs(videoFrame) {
-                        start.linkTo(parent.start, margin = sideMargin)
-                        end.linkTo(parent.end, margin = sideMargin)
-                        top.linkTo(parent.top, margin = topMargin)
-                        width = Dimension.fillToConstraints
-                    }
-                    .clip(shape = OoredooShapes.extraLarge),
-                update = { view ->
-                    val uri = selectedVideoUri
-                    if (view.tag != uri) {
-                        view.tag = uri
-                        if (uri == null) {
-                            view.stopPlayback()
-                        } else {
-                            view.setVideoURI(uri)
-                        }
-                    }
+//            AndroidView(
+//                factory = { context ->
+//                    VideoView(context).apply {
+//                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+//                        setOnPreparedListener { player ->
+//                            player.isLooping = true
+//                            player.setVolume(0f,0f)
+//                            player.start()
+//                        }
+//                        tag = selectedVideoUri
+//                        selectedVideoUri?.let { setVideoURI(it) }
+//                    }
+//                },
+//                modifier = Modifier
+//                    .size(
+//                        width = 900.dp,
+//                        height = 500.dp
+//                    )
+//                    .constrainAs(videoFrame) {
+//                        start.linkTo(parent.start, margin = sideMargin)
+//                        end.linkTo(parent.end, margin = sideMargin)
+//                        top.linkTo(parent.top, margin = topMargin)
+//                        width = Dimension.fillToConstraints
+//                    }
+//                    .clip(shape = OoredooShapes.extraLarge),
+//                update = { view ->
+//                    val uri = selectedVideoUri
+//                    if (view.tag != uri) {
+//                        view.tag = uri
+//                        if (uri == null) {
+//                            view.stopPlayback()
+//                        } else {
+//                            view.setVideoURI(uri)
+//                        }
+//                    }
+//                }
+//            )
+
+
+            /* Heading */
+            Text(
+                text = "YOUR AI GUIDE AT THE SUMMIT",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFamily = FontFamily(Font(R.font.rubik_semi_bold)),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 24.sp,
+                    lineHeight = 24.sp,
+                    letterSpacing = 3.sp
+                ),
+                color = BrandRed,
+//                textAlign = TextAlign.Center,
+                modifier = Modifier.constrainAs(txtAiGuideConstraint) {
+//                    top.linkTo(parent.top, margin = headLineMargin)
+                    bottom.linkTo(headline.top, margin = 20.dp)
+                    start.linkTo(headline.start)
+//                    width = Dimension.fillToConstraints
                 }
             )
+
+            /* Heading */
 
             /* Headline */
 
@@ -284,19 +368,33 @@ private fun IdleScreenContent(
 
                     withStyle(
                         style = SpanStyle(
-                            color = OoredooTheme.colors.accent
+                            color = BrandRed
                         )
                     ) {
-                        append(stringResource(R.string.idle_greeting_name))
+                       append(" o")
+                    }
+
+                    withStyle(
+                        style = SpanStyle(
+                            color = BrandWhite
+                        )
+                    ) {
+                        append("bot")
                     }
                 },
-                style = MaterialTheme.typography.displayLarge,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFamily = FontFamily(Font(R.font.outfit_bold)),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 100.sp,
+                    lineHeight = 104.sp,
+                    letterSpacing = (-4).sp
+                ),
                 color = OoredooTheme.colors.onBackground,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.constrainAs(headline) {
-                    top.linkTo(videoFrame.bottom, margin = headLineMargin)
+                    top.linkTo(parent.top, margin = headLineMargin)
+                    bottom.linkTo(parent.bottom, margin = headLineMargin)
                     start.linkTo(parent.start, margin = sideMargin)
-                    end.linkTo(parent.end, margin = sideMargin)
                     width = Dimension.fillToConstraints
                 }
             )
@@ -307,14 +405,18 @@ private fun IdleScreenContent(
 
             Text(
                 text = stringResource(R.string.idle_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = OoredooTheme.colors.onBackgroundMuted,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontFamily = FontFamily(Font(R.font.outfit_regular)),
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 30.sp,
+                    lineHeight = 42.sp, // 140% of 30sp
+                    letterSpacing = 0.sp
+                ),
+                color = Color(0xFFB2FFFFFF),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.constrainAs(subtitle) {
                     top.linkTo(headline.bottom, margin = 24.dp)
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    width = Dimension.value(651.dp)
+                    start.linkTo(headline.start)
                 }
             )
 
@@ -328,7 +430,7 @@ private fun IdleScreenContent(
                 ){
                     start.linkTo(parent.start, margin = sideMargin)
                     end.linkTo(parent.end, margin = sideMargin)
-                    top.linkTo(subtitle.bottom, margin = 215.dp)
+                    top.linkTo(voiceStartButton.bottom, margin = 56.dp)
                     width = Dimension.fillToConstraints
                 },
                 contentAlignment = Alignment.Center
@@ -365,7 +467,7 @@ private fun IdleScreenContent(
                     .constrainAs(startButton) {
                         start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
                         end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
-                        top.linkTo(promotionalLayout.bottom, margin = OoredooTheme.spacing.xxl)
+                        top.linkTo(subtitle.bottom, margin = OoredooTheme.spacing.xxl)
                         width = Dimension.fillToConstraints
                     }
             ){
@@ -380,8 +482,8 @@ private fun IdleScreenContent(
             /*Voice Start Button*/
             Box(
                 modifier = Modifier.constrainAs(voiceStartButton) {
-                    start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
-                    end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                    start.linkTo(startButton.start, margin = OoredooTheme.spacing.screenHorizontal)
+                    end.linkTo(startButton.end, margin = OoredooTheme.spacing.screenHorizontal)
                     top.linkTo(startButton.bottom, margin = OoredooTheme.spacing.xxl)
                     width = Dimension.fillToConstraints
                 }
@@ -398,7 +500,7 @@ private fun IdleScreenContent(
                         end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
                         // floats in the free space between the buttons and the footer (bias 0.5),
                         // so the footer stays at the bottom on taller / shorter screens
-                        top.linkTo(voiceStartButton.bottom, margin = OoredooTheme.spacing.huge)
+                        top.linkTo(promotionalLayout.bottom, margin = OoredooTheme.spacing.huge)
                         bottom.linkTo(accessbilityConstraint.top, margin = OoredooTheme.spacing.lg)
                         verticalBias = 0.5f
                         width = Dimension.fillToConstraints
@@ -417,7 +519,7 @@ private fun IdleScreenContent(
                 AccessibilityBadge()
             }
             /*Idle Screen Footer*/
-            
+
             /* Privacy and Data Usage */
             Text(
                 text = stringResource(R.string.idle_privacy_note),
