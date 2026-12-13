@@ -155,6 +155,8 @@ fun ServicesScreen(
 
     val catalog = plansState.catalog
     val showPlans = selectedServiceId != null
+    // back and "Browse other options" go to the last loaded screen: plans -> services list, list -> previous screen
+    val goBack = { if (showPlans && openedFromList) selectedServiceId = null else onBack() }
 
     ProductServicesEnquiries(
         title = if (showPlans) catalog?.title ?: "Plans & services" else stringResource(R.string.all_services_title),
@@ -182,7 +184,7 @@ fun ServicesScreen(
         onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) },
         onMessageSend = voiceCommandViewModel::sendTypedMessage,
         isSwipeForMore = showSwipeForMore,
-        onBack = { if (showPlans && openedFromList) selectedServiceId = null else onBack() },
+        onBack = goBack,
         showRoundIcons = true,
         onEndConversation = onEndConversation,
         onObotExpandedChange = { isObotExpanded = it }
@@ -202,12 +204,27 @@ fun ServicesScreen(
                 onOpenPlans = { selectedServiceId = it.title }, // title = the API category
                 onRetry = {
                     allServicesViewModel.fetchAllServices()
-                }
+                },
+                onBrowseOther = goBack
             )
         } else {
             // a new service starts with fresh plan tabs and sheets
             key(serviceId) {
-                PlansContent(catalog = catalog, uiState = plansState.uiState, isObotExpanded = expanded)
+                PlansContent(
+                    catalog = catalog,
+                    uiState = plansState.uiState,
+                    isObotExpanded = expanded,
+                    onRetry = {
+                        plansViewModel.loadPlans(
+                            category = serviceId,
+                            audience = when (selectedTab) {
+                                AccountType.Personal -> AllServicesAudience.Personal
+                                AccountType.Business -> AllServicesAudience.Business
+                            }
+                        )
+                    },
+                    onBrowseOther = goBack
+                )
             }
         }
     }
@@ -222,7 +239,8 @@ private fun AllServicesBody(
     isObotExpanded: Boolean,
     lazyListState: LazyListState,
     onOpenPlans: (AllServiceItem) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onBrowseOther: () -> Unit
 ) {
         ConstraintLayout(
             modifier = Modifier.fillMaxSize()
@@ -282,7 +300,8 @@ private fun AllServicesBody(
                     ) {
                         UnableToLoad(
                             message = uiState.msg,
-                            onRetryClick = onRetry
+                            onRetryClick = onRetry,
+                            onBrowseOtherClick = onBrowseOther
                         )
 //                        Text(
 //                            text = uiState.msg,
@@ -373,7 +392,9 @@ private fun AllServiceTile(
 private fun PlansContent(
     catalog: PlansCatalog?,
     uiState: BaseUiState,
-    isObotExpanded: Boolean
+    isObotExpanded: Boolean,
+    onRetry: () -> Unit,
+    onBrowseOther: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
 
@@ -488,12 +509,11 @@ private fun PlansContent(
                     }
             ){
                 when (uiState) {
-                    BaseUiState.Idle, BaseUiState.Loading -> CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    is BaseUiState.Error<*> -> Text(
-                        text = uiState.msg,
-                        style = MaterialTheme.typography.titleMedium,
+                    BaseUiState.Idle, BaseUiState.Loading -> Loader()
+                    is BaseUiState.Error<*> -> UnableToLoad(
+                        message = uiState.msg,
+                        onRetryClick = onRetry,
+                        onBrowseOtherClick = onBrowseOther,
                         modifier = Modifier.align(Alignment.Center)
                     )
                     is BaseUiState.Success<*> -> PlanCardGrid(

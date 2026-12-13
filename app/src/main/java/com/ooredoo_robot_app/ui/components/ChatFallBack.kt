@@ -28,12 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.Ink
@@ -58,7 +60,7 @@ fun ChatFallBack(
     question: String = "Who's going to win the World Cup?",
     title: String = "Ooh, that one's outside my circuits! ⚡",
     message: String = "I'm your go-to for Ooredoo plans, devices and everything at the Summit. Want to try one of these?",
-    keepChattingLabel: String = "Keep Chatting",
+    keepChattingLabel: String = "Browse Plans",
     findBoothLabel: String = "Find a booth",
     selfieLabel: String = "Take a Selfie",
     onKeepChattingClick: () -> Unit = {},
@@ -147,7 +149,7 @@ fun ChatFallBack(
 
             FallBackAction(
                 text = keepChattingLabel,
-                icon = placeholder,
+                icon = R.drawable.ic_signal,
                 highlighted = true,
                 onClick = onKeepChattingClick,
                 modifier = Modifier.constrainAs(keepRef) {
@@ -158,7 +160,7 @@ fun ChatFallBack(
 
             FallBackAction(
                 text = findBoothLabel,
-                icon = placeholder,
+                icon = R.drawable.ic_location,
                 onClick = onFindBoothClick,
                 modifier = Modifier.constrainAs(boothRef) {
                     start.linkTo(keepRef.end, margin = spacing.md)
@@ -167,16 +169,16 @@ fun ChatFallBack(
                 }
             )
 
-            FallBackAction(
-                text = selfieLabel,
-                icon = placeholder,
-                onClick = onSelfieClick,
-                modifier = Modifier.constrainAs(selfieRef) {
-                    start.linkTo(parent.start)
-                    top.linkTo(keepRef.bottom, margin = spacing.md)
-                    bottom.linkTo(parent.bottom)
-                }
-            )
+//            FallBackAction(
+//                text = selfieLabel,
+//                icon = placeholder,
+//                onClick = onSelfieClick,
+//                modifier = Modifier.constrainAs(selfieRef) {
+//                    start.linkTo(parent.start)
+//                    top.linkTo(keepRef.bottom, margin = spacing.md)
+//                    bottom.linkTo(parent.bottom)
+//                }
+//            )
         }
     }
 
@@ -195,7 +197,7 @@ fun ChatFallBack(
 @Composable
 private fun FallBackAction(
     text: String,
-    icon: ImageVector,
+    icon: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false
@@ -212,7 +214,7 @@ private fun FallBackAction(
             .padding(horizontal = OoredooTheme.spacing.xl)
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(icon),
             contentDescription = null,
             tint = if (highlighted) Color.White else BrandRed,
             modifier = Modifier.size(OoredooTheme.sizes.iconSm)
@@ -352,7 +354,7 @@ fun RepeatedSpeechRecognition(
 @Composable
 fun ChatFallBackPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        ChatFallBack(modifier = Modifier.padding(24.dp), isRepeatedSpeech = true)
+        ChatFallBack(modifier = Modifier.padding(24.dp), isRepeatedSpeech = false)
     }
 }
 
