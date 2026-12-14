@@ -1,12 +1,16 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,28 +19,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
+import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
+import com.ooredoo_robot_app.core.design_system.theme.LineGrey
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.RubikFamily
+import com.ooredoo_robot_app.core.design_system.theme.darkGrayBg
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /** "End this session?" confirmation: message, two buttons and a small note. */
 @Composable
 fun EndSessionContent(
     modifier: Modifier = Modifier,
-    title: String = "End this session?",
-    message: String = "Are you sure you want to end our conversation?\nYou won't be able to return to this session.",
+    title: String = "Ready to wrap up?",
+    message: String = "Ending now will close our chat.\n" +
+            "Are you sure you want to leave?",
     note: String = "You can share feedback after ending your session.",
-    keepChattingText: String = "Keep chatting",
-    endSessionText: String = "Yes, end session",
+    keepChattingText: String = "Keep Chatting",
+    endSessionText: String = "End Session",
     onKeepChattingClick: () -> Unit = {},
     onEndSessionClick: () -> Unit = {}
 ) {
@@ -51,7 +63,13 @@ fun EndSessionContent(
 
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmall,
+            style = TextStyle(
+                fontFamily = RubikFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 48.sp,
+                lineHeight = 60.sp,
+                letterSpacing = 0.sp
+            ),
             color = Ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(titleRef) {
@@ -64,7 +82,13 @@ fun EndSessionContent(
 
         Text(
             text = message,
-            style = MaterialTheme.typography.titleLarge,
+            style = TextStyle(
+                fontFamily = RubikFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 24.sp,
+                lineHeight = 36.sp,
+                letterSpacing = 0.sp
+            ),
             color = InkMuted,
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(messageRef) {
@@ -76,54 +100,85 @@ fun EndSessionContent(
         )
 
         /* Keep chatting: white pill with border */
-        Box(
-            contentAlignment = Alignment.Center,
+        Button(
+            onClick = onKeepChattingClick,
             modifier = Modifier
                 .height(84.dp)
-                .clip(PillShape)
-                .background(Color.White)
-                .border(1.dp, LineLight, PillShape)
-                .clickable(onClick = onKeepChattingClick)
                 .constrainAs(keepRef) {
                     top.linkTo(messageRef.bottom, margin = 36.dp)
-                    start.linkTo(parent.start)
-                    end.linkTo(middle, margin = 8.dp)
+                    end.linkTo(parent.end)
+                    start.linkTo(middle)
                     width = Dimension.fillToConstraints
-                }
+                },
+            shape = PillShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = BrandRed,
+                contentColor = BrandWhite
+            ),
+            border = BorderStroke(1.dp, LineLight),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp
+            )
         ) {
             Text(
                 text = keepChattingText,
-                style = MaterialTheme.typography.titleMedium,
-                color = Ink
+                style = TextStyle(
+                    fontFamily = RubikFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = BrandWhite
             )
         }
 
         /* Yes, end session: red pill */
-        Box(
-            contentAlignment = Alignment.Center,
+        Button(
+            onClick = onEndSessionClick,
             modifier = Modifier
                 .height(84.dp)
-                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
-                .clip(PillShape)
-                .background(BrandRed)
-                .clickable(onClick = onEndSessionClick)
                 .constrainAs(endRef) {
                     top.linkTo(keepRef.top)
-                    start.linkTo(middle, margin = 8.dp)
-                    end.linkTo(parent.end)
+                    end.linkTo(middle, margin = 8.dp)
+                    start.linkTo(parent.start)
                     width = Dimension.fillToConstraints
-                }
+                }.border(2.dp, darkGrayBg, PillShape),
+            shape = PillShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = BrandWhite,
+                contentColor = Color.Black
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp
+            )
         ) {
             Text(
                 text = endSessionText,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
+                style = TextStyle(
+                    fontFamily = RubikFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = Ink
             )
         }
 
         Text(
             text = note,
-            style = MaterialTheme.typography.bodyMedium,
+            style = TextStyle(
+                fontFamily = RubikFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                letterSpacing = 0.sp
+            ),
             color = InkMuted,
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(noteRef) {

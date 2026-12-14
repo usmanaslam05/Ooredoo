@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,9 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,35 +32,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.OutfitFamily
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
-import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /** One smiley choice in the rating row. */
 data class RatingOption(
     val label: String,
-    val icon: ImageVector
+    val icon: Int
 )
 
 // FIXME: replace the Home placeholders with the smiley icons from Figma (very bad, bad, okay, good, great)
 private val defaultRatings = listOf(
-    RatingOption("Very bad", Icons.Default.Home),
-    RatingOption("Bad", Icons.Default.Home),
-    RatingOption("Okay", Icons.Default.Home),
-    RatingOption("Good", Icons.Default.Home),
-    RatingOption("Great", Icons.Default.Home)
+    RatingOption("Very bad", R.drawable.ic_angry),
+    RatingOption("Bad", R.drawable.ic_sad_1),
+    RatingOption("Okay", R.drawable.ic_neutral),
+    RatingOption("Good", R.drawable.ic_happy),
+    RatingOption("Great", R.drawable.ic_very_happy)
 )
 
 /** "How was your session?" feedback: smiley rating, optional comment, Skip and Submit buttons. */
@@ -80,13 +87,36 @@ fun SessionRatingContent(
             .padding(horizontal = 40.dp, vertical = 40.dp)
     ) {
         val (titleRef, messageRef, ratingsRef, commentLabelRef, commentRef) = createRefs()
-        val (skipRef, submitRef, noteRef) = createRefs()
+        val (skipRef, submitRef, noteRef, crossRef) = createRefs()
         val middle = createGuidelineFromStart(0.5f)
 
+        IconButton(
+            modifier = Modifier.constrainAs(
+                crossRef
+            ){
+                end.linkTo(parent.end)
+                top.linkTo(parent.top)
+            },
+            onClick = onSkipClick
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_cross),
+                contentDescription = "",
+                tint = Color.Unspecified,
+            )
+        }
+
+
         Text(
-            text = "How was your session?",
-            style = MaterialTheme.typography.displaySmall,
-            color = Ink,
+            text = "HOW DID I DO TODAY??",
+            style = TextStyle(
+                fontFamily = OutfitFamily,
+                fontWeight = FontWeight.Black,
+                fontSize = 40.sp,
+                lineHeight = 48.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color(0xFF221E20),
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(titleRef) {
                 top.linkTo(parent.top)
@@ -97,9 +127,15 @@ fun SessionRatingContent(
         )
 
         Text(
-            text = "Your session has ended.\nTell us how we did — it only takes a moment.",
-            style = MaterialTheme.typography.titleLarge,
-            color = InkMuted,
+            text = "We’d love to know your feedback. How was this session?",
+            style = TextStyle(
+                fontFamily = OutfitFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 24.sp,
+                lineHeight = 36.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color(0xFF6D6D6D),
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(messageRef) {
                 top.linkTo(titleRef.bottom, margin = 20.dp)
@@ -123,21 +159,23 @@ fun SessionRatingContent(
                 RatingCircle(
                     option = option,
                     isSelected = index == selectedRating,
-                    onClick = { onRatingSelected(index) }
+                    onClick = {
+                        onRatingSelected(index)
+                    }
                 )
             }
         }
 
         /* Comment */
-        Text(
-            text = "Comment (optional)",
-            style = MaterialTheme.typography.titleMedium,
-            color = Ink,
-            modifier = Modifier.constrainAs(commentLabelRef) {
-                top.linkTo(ratingsRef.bottom, margin = 36.dp)
-                start.linkTo(parent.start)
-            }
-        )
+//        Text(
+//            text = "Comment (optional)",
+//            style = MaterialTheme.typography.titleMedium,
+//            color = Ink,
+//            modifier = Modifier.constrainAs(commentLabelRef) {
+//                top.linkTo(ratingsRef.bottom, margin = 36.dp)
+//                start.linkTo(parent.start)
+//            }
+//        )
 
         val boxShape = RoundedCornerShape(24.dp)
         BasicTextField(
@@ -151,7 +189,7 @@ fun SessionRatingContent(
                 .background(Color.White)
                 .border(1.dp, LineLight, boxShape)
                 .constrainAs(commentRef) {
-                    top.linkTo(commentLabelRef.bottom, margin = 16.dp)
+                    top.linkTo(ratingsRef.bottom, margin = 28.dp)
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     width = Dimension.fillToConstraints
@@ -160,7 +198,7 @@ fun SessionRatingContent(
                 Box(modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp)) {
                     if (comment.isEmpty()) {
                         Text(
-                            text = "Anything else you'd like to share?",
+                            text = "Add a comment",
                             style = MaterialTheme.typography.titleLarge,
                             color = InkMuted
                         )
@@ -171,41 +209,58 @@ fun SessionRatingContent(
         )
 
         /* Skip: white pill with border */
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .height(84.dp)
-                .clip(PillShape)
-                .background(Color.White)
-                .border(1.dp, LineLight, PillShape)
-                .clickable(onClick = onSkipClick)
-                .constrainAs(skipRef) {
-                    top.linkTo(commentRef.bottom, margin = 32.dp)
-                    start.linkTo(parent.start)
-                    end.linkTo(middle, margin = 8.dp)
-                    width = Dimension.fillToConstraints
-                }
-        ) {
-            Text("Skip", style = MaterialTheme.typography.titleMedium, color = Ink)
-        }
+//        Box(
+//            contentAlignment = Alignment.Center,
+//            modifier = Modifier
+//                .height(84.dp)
+//                .clip(PillShape)
+//                .background(Color.White)
+//                .border(1.dp, LineLight, PillShape)
+//                .clickable(onClick = onSkipClick)
+//                .constrainAs(skipRef) {
+//                    top.linkTo(commentRef.bottom, margin = 32.dp)
+//                    start.linkTo(parent.start)
+//                    end.linkTo(middle, margin = 8.dp)
+//                    width = Dimension.fillToConstraints
+//                }
+//        ) {
+//            Text("Skip", style = MaterialTheme.typography.titleMedium, color = Ink)
+//        }
 
         /* Submit feedback: red pill */
-        Box(
-            contentAlignment = Alignment.Center,
+        Button(
+            onClick = onSubmitClick,
             modifier = Modifier
                 .height(84.dp)
-                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
-                .clip(PillShape)
-                .background(BrandRed)
-                .clickable(onClick = onSubmitClick)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = PillShape,
+                    ambientColor = BrandRed.copy(alpha = 0.4f),
+                    spotColor = BrandRed.copy(alpha = 0.4f)
+                )
                 .constrainAs(submitRef) {
-                    top.linkTo(skipRef.top)
-                    start.linkTo(middle, margin = 8.dp)
+                    top.linkTo(commentRef.bottom, margin = 28.dp)
+                    start.linkTo(parent.start, margin = 8.dp)
                     end.linkTo(parent.end)
                     width = Dimension.fillToConstraints
-                }
+                },
+            shape = PillShape,
+            enabled = selectedRating != null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = BrandRed,
+                contentColor = Color.White
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp
+            )
         ) {
-            Text("Submit feedback", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(
+                text = "Submit",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
+            )
         }
 
         Text(
@@ -214,7 +269,7 @@ fun SessionRatingContent(
             color = InkMuted,
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(noteRef) {
-                top.linkTo(skipRef.bottom, margin = 28.dp)
+                top.linkTo(submitRef.bottom, margin = 28.dp)
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 bottom.linkTo(parent.bottom)
@@ -231,29 +286,43 @@ private fun RatingCircle(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val scale = screenWidthDp / 1080f
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
-            .size(104.dp)
-            .shadow(12.dp, RoundShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
-            .clip(RoundShape)
-            .background(if (isSelected) BrandRedTint else Color.White)
-            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) BrandRed else LineLight, RoundShape)
+            .size(124.dp)
+            .shadow(
+                elevation = 12.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = Color.Black.copy(alpha = 0.08f),
+                spotColor = Color.Black.copy(alpha = 0.08f)
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                if (isSelected) BrandRedTint else Color.White
+            )
+            .border(
+                width = if (isSelected) 2.dp else 1.5.dp,
+                color = if (isSelected) BrandRed else Color(0xFFAAAAAA),
+                shape = RoundedCornerShape(24.dp)
+            )
             .clickable(onClick = onClick)
-    ) {
+    ){
         Icon(
-            imageVector = option.icon,
+            painter = painterResource(option.icon),
             contentDescription = null,
-            tint = Ink,
-            modifier = Modifier.size(32.dp)
+            tint = Color.Unspecified,
+            modifier = Modifier.size(60.dp * scale)
         )
-        Text(
-            text = option.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = InkMuted,
-            modifier = Modifier.padding(top = 6.dp)
-        )
+//        Text(
+//            text = option.label,
+//            style = MaterialTheme.typography.labelSmall,
+//            color = InkMuted,
+//            modifier = Modifier.padding(top = 6.dp)
+//        )
     }
 }
 

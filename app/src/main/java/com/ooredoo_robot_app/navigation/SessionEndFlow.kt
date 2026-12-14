@@ -47,7 +47,8 @@ fun SessionEndFlow(
     onFinished: () -> Unit,
     voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
-) {
+){
+    var isFeedBackSubmitted by remember { mutableStateOf(false) }
     when (step) {
         SessionEndStep.None -> Unit
 
@@ -101,8 +102,16 @@ fun SessionEndFlow(
                     onRatingSelected = { rating = it },
                     onCommentChange = { comment = it },
                     // FIXME: send rating + comment to the API on submit
-                    onSkipClick = { onStepChange(SessionEndStep.Thanks) },
-                    onSubmitClick = { onStepChange(SessionEndStep.Thanks) }
+                    onSkipClick = {
+                        isFeedBackSubmitted = false
+                        onStepChange(SessionEndStep.Thanks)
+                    },
+                    onSubmitClick = {
+                        /* Here we will submit via API call through viewmodel and on its
+                        * success we change the step to Thanks else we will show not submitted. */
+                        isFeedBackSubmitted = true
+                        onStepChange(SessionEndStep.Thanks)
+                    }
                 )
             }
         }
@@ -128,7 +137,8 @@ fun SessionEndFlow(
             OoredooDialog {
                 ThanksForVisitingContent(
                     progress = progress.value,
-                    secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
+                    secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1),
+                    isFeedbackSubmitted = isFeedBackSubmitted
                 )
             }
         }

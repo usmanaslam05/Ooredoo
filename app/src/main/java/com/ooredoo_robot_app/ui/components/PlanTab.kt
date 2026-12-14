@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.TabColor
+import com.ooredoo_robot_app.core.design_system.theme.TabTextColor
 import com.ooredoo_robot_app.utils.PreviewDimen
 
 /**
@@ -43,7 +45,7 @@ fun PlanTab(
         modifier = modifier
             .height(height)
             .clip(PillShape)
-            .background(if (isSelected) colors.surfaceStrong else colors.surface)
+            .background(if (isSelected) TabColor else colors.surface)
             .border(1.dp, if (isSelected) colors.surfaceStrong else colors.divider, PillShape)
             .selectable(
                 selected = isSelected,
@@ -56,7 +58,7 @@ fun PlanTab(
         Text(
             text = text,
             style = textStyle,
-            color = if (isSelected) colors.onSurfaceStrong else colors.onBackground
+            color = if (isSelected) TabTextColor else colors.onBackground
         )
     }
 }

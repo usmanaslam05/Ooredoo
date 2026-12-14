@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,8 +41,10 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun ThanksForVisitingContent(
     modifier: Modifier = Modifier,
-    title: String = "Thanks for visiting!",
-    message: String = "Your session has ended.\nThe next summit visitor can now explore.",
+    isFeedbackSubmitted: Boolean,
+    title: String = if(isFeedbackSubmitted) "Thanks so much!" else "It was great chatting with you!",
+    message: String = if(isFeedbackSubmitted) "Your feedback helps me get better.\n" +
+            "See you next time!" else "For your privacy, this session has ended and your conversation won’t be saved here.",
     privacyText: String = "Your chat has been cleared for privacy",
     progress: Float = 0.5f,
     secondsLeft: Int = 3
@@ -56,7 +60,7 @@ fun ThanksForVisitingContent(
             color = Ink,
             textAlign = TextAlign.Center,
             modifier = Modifier.constrainAs(titleRef) {
-                top.linkTo(parent.top)
+                top.linkTo(parent.top, margin = 70.dp)
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 width = Dimension.fillToConstraints
@@ -77,67 +81,62 @@ fun ThanksForVisitingContent(
         )
 
         /* Privacy pill: lock icon + text */
-        ConstraintLayout(
-            modifier = Modifier
-                .clip(PillShape)
-                .background(Color.White)
-                .border(1.dp, Ink.copy(alpha = 0.35f), PillShape)
-                .padding(horizontal = spacing.lg, vertical = spacing.md)
-                .constrainAs(privacyRef) {
-                    top.linkTo(messageRef.bottom, margin = spacing.xl)
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                }
-        ) {
-            val (lockRef, privacyTextRef) = createRefs()
-
-            // FIXME: replace the Material lock with the lock icon from Figma
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                tint = InkMuted,
-                modifier = Modifier
-                    .size(OoredooTheme.sizes.iconSm)
-                    .constrainAs(lockRef) {
-                        start.linkTo(parent.start)
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                    }
-            )
-            Text(
-                text = privacyText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ink,
-                modifier = Modifier.constrainAs(privacyTextRef) {
-                    start.linkTo(lockRef.end, margin = spacing.sm)
-                    end.linkTo(parent.end)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                }
-            )
-        }
+//        ConstraintLayout(
+//            modifier = Modifier
+//                .clip(PillShape)
+//                .background(Color.White)
+//                .border(1.dp, Ink.copy(alpha = 0.35f), PillShape)
+//                .padding(horizontal = spacing.lg, vertical = spacing.md)
+//                .constrainAs(privacyRef) {
+//                    top.linkTo(messageRef.bottom, margin = spacing.xl)
+//                    start.linkTo(parent.start)
+//                    end.linkTo(parent.end)
+//                }
+//        ) {
+//            val (lockRef, privacyTextRef) = createRefs()
+//
+//            // FIXME: replace the Material lock with the lock icon from Figma
+//            Icon(
+//                imageVector = Icons.Default.Lock,
+//                contentDescription = null,
+//                tint = InkMuted,
+//                modifier = Modifier
+//                    .size(OoredooTheme.sizes.iconSm)
+//                    .constrainAs(lockRef) {
+//                        start.linkTo(parent.start)
+//                        top.linkTo(parent.top)
+//                        bottom.linkTo(parent.bottom)
+//                    }
+//            )
+//            Text(
+//                text = privacyText,
+//                style = MaterialTheme.typography.bodyMedium,
+//                color = Ink,
+//                modifier = Modifier.constrainAs(privacyTextRef) {
+//                    start.linkTo(lockRef.end, margin = spacing.sm)
+//                    end.linkTo(parent.end)
+//                    top.linkTo(parent.top)
+//                    bottom.linkTo(parent.bottom)
+//                }
+//            )
+//        }
 
         /* Countdown bar: red fill inside a thin red outline */
-        Box(
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
             modifier = Modifier
                 .height(12.dp)
                 .clip(PillShape)
-                .background(Color.White)
-                .border(1.dp, BrandRed, PillShape)
                 .constrainAs(barRef) {
-                    top.linkTo(privacyRef.bottom, margin = spacing.xl)
+                    top.linkTo(messageRef.bottom, margin = spacing.xl)
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     width = Dimension.percent(0.6f)
-                }
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                    .background(BrandRed)
-            )
-        }
+                },
+            color = BrandRed,
+            trackColor = Color.White,
+            strokeCap = StrokeCap.Round
+        )
 
         Text(
             text = "Returning to the welcome screen in $secondsLeft s",
@@ -148,7 +147,7 @@ fun ThanksForVisitingContent(
                 top.linkTo(barRef.bottom, margin = spacing.md)
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
-                bottom.linkTo(parent.bottom)
+                bottom.linkTo(parent.bottom, margin = 48.dp)
                 width = Dimension.fillToConstraints
             }
         )
@@ -165,6 +164,6 @@ fun ThanksForVisitingContent(
 @Composable
 fun ThanksForVisitingContentPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        ThanksForVisitingContent(modifier = Modifier.padding(24.dp))
+        ThanksForVisitingContent(modifier = Modifier.padding(24.dp), isFeedbackSubmitted = true)
     }
 }
