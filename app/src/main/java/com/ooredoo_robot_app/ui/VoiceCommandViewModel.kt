@@ -64,6 +64,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.LANGUAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLANS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
 import com.ooredoo_robot_app.utils.SpeechToTextUtils
@@ -118,6 +119,14 @@ class VoiceCommandViewModel @Inject constructor(
     /* EVENT_REPEATED_SPEECH: the server could not recognise the speech again and again (same card slot, other content). */
     private val _isRepeatedSpeech = MutableStateFlow(false)
     val isRepeatedSpeech = _isRepeatedSpeech.asStateFlow()
+
+    /* EVENT_REPEATED_SPEECH: the server could not recognise the speech again and again (same card slot, other content). */
+    private val _isSilenceDetected = MutableStateFlow(false)
+    val isSilenceDetected = _isSilenceDetected.asStateFlow()
+
+    fun dismissSilence() {
+        _isSilenceDetected.value = false
+    }
 
     fun dismissFallback() {
         _fallbackQuestion.value = null
@@ -496,6 +505,10 @@ class VoiceCommandViewModel @Inject constructor(
                                 message.event.equals(EVENT_REPEATED_SPEECH, ignoreCase = true) -> {
                                     _isRepeatedSpeech.value = true
                                     _fallbackQuestion.value = message.msg.orEmpty()
+                                }
+
+                                message.event.equals(SILENCE_DETECTED, ignoreCase = true) -> {
+                                    _isSilenceDetected.value = true
                                 }
 
                                 /* Case 3: Actions  */

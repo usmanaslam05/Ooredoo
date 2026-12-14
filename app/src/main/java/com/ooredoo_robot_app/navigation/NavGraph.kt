@@ -1,6 +1,12 @@
 package com.ooredoo_robot_app.navigation
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +36,17 @@ fun AppNavGraph(
 ) {
     var sessionStep by remember { mutableStateOf(SessionEndStep.None) }
     val endConversation = { sessionStep = SessionEndStep.Confirm }
+
+    /* Server sent SILENCE_DETECTED: ask "Still there?" unless another end-session dialog is already open */
+    val voiceCommandViewModel: VoiceCommandViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
+    val isSilenceDetected by voiceCommandViewModel.isSilenceDetected.collectAsStateWithLifecycle()
+    LaunchedEffect(isSilenceDetected) {
+        if (isSilenceDetected) {
+            if (sessionStep == SessionEndStep.None) sessionStep = SessionEndStep.Silence
+            voiceCommandViewModel.dismissSilence()
+        }
+    }
 
     NavHost(navController = navController, startDestination = startDestination) {
         composable(Screen.Welcome.route) {

@@ -20,6 +20,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.EndSessionContent
 import com.ooredoo_robot_app.ui.components.OoredooDialog
+import com.ooredoo_robot_app.ui.components.OoredooTimer
 import com.ooredoo_robot_app.ui.components.SessionRatingContent
 import com.ooredoo_robot_app.ui.components.ThanksForVisiting
 import com.ooredoo_robot_app.ui.components.ThanksForVisitingContent
@@ -27,9 +28,12 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants
 import kotlin.math.ceil
 
 /** Steps of "End conversation": confirm -> rating -> thanks (then the app goes back to the idle screen). */
-enum class SessionEndStep { None, Confirm, Rating, Thanks }
+enum class SessionEndStep { None, Confirm, Rating, Thanks, Voice_Thanks, Silence }
 
 private const val ThanksSeconds = 3
+
+/** Seconds the "Still there?" timer counts down before the session ends on its own. */
+private const val SilenceSeconds = 10
 
 /**
  * Shows the end-of-session dialogs on top of the current screen.
@@ -60,6 +64,31 @@ fun SessionEndFlow(
                     }
                 }
             )
+        }
+
+        /* Server sent SILENCE_DETECTED: Continue keeps the session, Exit chat (or the timer ending) closes it */
+        SessionEndStep.Silence -> {
+            val progress = remember { Animatable(1f) }
+            val exitChat = {
+                // stop listening first, then close the socket, then say thanks (even if the close fails)
+                voiceCommandViewModel.stopMicrophone()
+                voiceCommandViewModel.disconnectWebSocket { _, _ -> }
+                onStepChange(SessionEndStep.Voice_Thanks)
+            }
+            LaunchedEffect(Unit) {
+                progress.animateTo(0f, tween(SilenceSeconds * 1000, easing = LinearEasing))
+                exitChat()
+            }
+
+            OoredooTimer(
+                secondsLeft = ceil(SilenceSeconds * progress.value).toInt().coerceAtLeast(1),
+                progress = progress.value,
+                onStillHereClick = { onStepChange(SessionEndStep.None) },
+                onEndSessionClick = exitChat
+            )
+//            OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
+//
+//            }
         }
 
         SessionEndStep.Rating -> {
@@ -102,6 +131,18 @@ fun SessionEndFlow(
                     secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
                 )
             }
+        }
+
+        SessionEndStep.Voice_Thanks -> {
+            val progress = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                progress.animateTo(1f, tween(ThanksSeconds * 1000, easing = LinearEasing))
+                onFinished()
+            }
+            ThanksForVisiting(
+                progress = progress.value,
+                secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
+            )
         }
     }
 }
