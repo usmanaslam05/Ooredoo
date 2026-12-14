@@ -118,7 +118,9 @@ fun SessionEndFlow(
                             Feedback(
                                 transcript = voiceCommandViewModel.lastTranscript,
                                 rating = (rating ?: -1) + 1,
-                                comments = comment
+                                feedBack = comment,
+                                isFeedBack = comment.isNotEmpty(),
+                                robotId = ""
                             )
                         ) { isSubmitted ->
                             if (isSubmitted) {

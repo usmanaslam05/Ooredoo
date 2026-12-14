@@ -29,7 +29,7 @@ interface OoredooApi {
     ): Response<BaseResponseData<List<PlanProductData>>>
 
     // "Data" is null in the response, only the status matters
-    @POST("/api/feedback")
+    @POST("/api/visitor-transcripts")
     suspend fun submitFeedback(
         @Body request: FeedbackRequestData
     ): Response<BaseResponseData<Any>>
