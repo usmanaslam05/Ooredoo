@@ -65,6 +65,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLANS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
 import com.ooredoo_robot_app.utils.SpeechToTextUtils
@@ -126,6 +127,14 @@ class VoiceCommandViewModel @Inject constructor(
 
     fun dismissSilence() {
         _isSilenceDetected.value = false
+    }
+
+    /* ASK_QUESTION: the server asks the visitor a question, shown in a bottom sheet. The text is the question, null = no sheet. */
+    private val _askedQuestion = MutableStateFlow<String?>(null)
+    val askedQuestion = _askedQuestion.asStateFlow()
+
+    fun dismissQuestion() {
+        _askedQuestion.value = null
     }
 
     fun dismissFallback() {
@@ -515,6 +524,10 @@ class VoiceCommandViewModel @Inject constructor(
                                 message.event.equals(EVENT_REPEATED_SPEECH, ignoreCase = true) -> {
                                     _isRepeatedSpeech.value = true
                                     _fallbackQuestion.value = message.msg.orEmpty()
+                                }
+
+                                message.event.equals(EVENT_ASK_QUESTION, ignoreCase = true) -> {
+                                    _askedQuestion.value = message.msg.orEmpty()
                                 }
 
                                 message.event.equals(SILENCE_DETECTED, ignoreCase = true) -> {

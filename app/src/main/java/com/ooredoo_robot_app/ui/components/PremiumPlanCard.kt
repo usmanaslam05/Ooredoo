@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
@@ -91,7 +92,7 @@ fun PremiumPlanCard(
                     top.linkTo(premiumPlanCardContentConstraint.top)
                     bottom.linkTo(premiumPlanCardContentConstraint.top)
                 }
-                .zIndex(1f)
+                .zIndex(0f)
         )
 
 
@@ -117,6 +118,7 @@ fun PremiumPlanCard(
                 )
                 .border(1.5.dp, Gold.copy(alpha = 0.7f), OoredooShapes.extraLarge)
                 .padding(28.dp)
+                .zIndex(1f)
         )
         {
             val (categoryIconRef, categoryRef, nameRef, priceRef, featuresRef, viewPlanRef, qrRef) = createRefs()
@@ -281,18 +283,27 @@ fun PremiumPlanCard(
 
             IconButton(
                 onClick = onQrClick,
-                modifier = Modifier.constrainAs(qrRef){
-                    end.linkTo(parent.end)
-                    start.linkTo(viewPlanRef.end, margin = OoredooTheme.spacing.lg)
-                    top.linkTo(viewPlanRef.top)
-                    bottom.linkTo(viewPlanRef.bottom)
-                }.clip(OoredooShapes.medium)
-                    .background(NightSurface)
-                    .border(1.dp, Gold.copy(alpha = 0.7f), OoredooShapes.medium)
-                    .padding(5.dp)
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x14FFFFFF))
+                    .border(
+                        width = 1.5.dp,
+                        color = Color(0xB2D9B66C),
+                        shape = CircleShape
+                    )
+                    .constrainAs(qrRef) {
+                        end.linkTo(parent.end)
+                        start.linkTo(
+                            viewPlanRef.end,
+                            margin = OoredooTheme.spacing.lg
+                        )
+                        top.linkTo(viewPlanRef.top)
+                        bottom.linkTo(viewPlanRef.bottom)
+                    }
             ) {
                 Icon(
-                    painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_qr),
+                    painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_qr_1),
                     contentDescription = "Show QR code",
                     tint = Gold,
                     modifier = Modifier.size(32.dp)

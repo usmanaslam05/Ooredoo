@@ -1,11 +1,15 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,19 +45,27 @@ fun PlanTab(
 ) {
     val colors = OoredooTheme.colors
 
-    Box(
-        modifier = modifier
-            .height(height)
-            .clip(PillShape)
-            .background(if (isSelected) TabColor else colors.surface)
-            .border(1.dp, if (isSelected) colors.surfaceStrong else colors.divider, PillShape)
-            .selectable(
-                selected = isSelected,
-                role = Role.Tab,
-                onClick = onClick
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(height),
+        shape = PillShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (isSelected) TabColor else colors.surface,
+            contentColor = if (isSelected) TabTextColor else colors.onBackground
+        ),
+        border = if (!isSelected) {
+            BorderStroke(
+                width = 1.dp,
+                color = colors.divider
             )
-            .padding(horizontal = horizontalPadding),
-        contentAlignment = Alignment.Center
+        } else {
+            null
+        },
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp
+        )
     ) {
         Text(
             text = text,

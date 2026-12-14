@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.R
+import com.ooredoo_robot_app.ui.BotStatus
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.Ink
@@ -82,6 +83,10 @@ fun PlanDetailsContent(
     showSelectPlanButton: Boolean = true, // red "Select plan" button in the price bar
     showSpeakFooter: Boolean = true,   // dark "Tap to speak" pill under the price bar
     onSpeakClick: () -> Unit = {},
+    isListening: Boolean = false,
+    botStatus: BotStatus = BotStatus.Ready,
+    audioLevel: (() -> Float)? = null,
+    onStopClick: () -> Unit = {},
     onTabClick: (Int) -> Unit = {},
     onCloseClick: () -> Unit = {},
     onCompareClick: () -> Unit = {},
@@ -407,6 +412,10 @@ fun PlanDetailsContent(
             ) {
                 OoredooSheetFooter(
                     modifier = Modifier.fillMaxWidth(0.5f),
+                    isListening = isListening,
+                    botStatus = botStatus,
+                    audioLevel = audioLevel,
+                    onStopClick = onStopClick,
                     onClick = onSpeakClick
                 )
             }

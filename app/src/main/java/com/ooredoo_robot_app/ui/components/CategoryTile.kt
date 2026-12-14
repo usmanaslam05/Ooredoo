@@ -184,14 +184,14 @@ fun CategoryTile(
                 }
             }
 
-//            // Optional second line, e.g. "From QR 304/month"
-//            if (showSubtitle) {
-//                Text(
-//                    text = subtitle,
-//                    style = MaterialTheme.typography.bodySmall,
-//                    color = c.subtitle
-//                )
-//            }
+            // Optional second line, e.g. "From QR 304/month"
+            if (showSubtitle) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.subtitle
+                )
+            }
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -80,7 +82,7 @@ fun ComparePlansDetailsContent(
             .background(Color.White)
             .padding(bottom = 24.dp)
     ) {
-        val (categoryRef, titleRef, closeRef, insightRef, tableRef, countRef, closeComparisonRef) = createRefs()
+        val (categoryRef, titleRef, closeRef, insightRef, tableRef, countRef, closeComparisonRef, switchRef) = createRefs()
 
         Text(
             text = "COMPARE PLANS",
@@ -128,13 +130,34 @@ fun ComparePlansDetailsContent(
             }
         )
 
+        Row(
+            modifier = Modifier.constrainAs(
+                switchRef
+            ){
+                start.linkTo(insightRef.start)
+                top.linkTo(insightRef.bottom, margin = 32.dp)
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ){
+            Switch(
+                checked = false,
+                onCheckedChange = {},
+            )
+
+            Text("Show differences only")
+
+        }
+
+
+
         /* Comparison table */
         CompareTable(
             firstPlan = firstPlan,
             secondPlan = secondPlan,
             rows = rows,
             modifier = Modifier.constrainAs(tableRef) {
-                top.linkTo(insightRef.bottom, margin = 32.dp)
+                top.linkTo(switchRef.bottom, margin = 32.dp)
                 start.linkTo(categoryRef.start)
                 end.linkTo(closeRef.end)
                 width = Dimension.fillToConstraints
@@ -190,11 +213,24 @@ private fun InsightBanner(text: String, modifier: Modifier = Modifier) {
     ) {
         val (iconRef, textRef) = createRefs()
 
-        Image(
-            painter = painterResource(R.drawable.ic_obot),
-            contentDescription = null,
+//        Image(
+//            painter = painterResource(R.drawable.ic_obot),
+//            contentDescription = null,
+//            modifier = Modifier
+//                .size(56.dp)
+//                .constrainAs(iconRef) {
+//                    start.linkTo(parent.start)
+//                    top.linkTo(parent.top)
+//                    bottom.linkTo(parent.bottom)
+//                }
+//        )
+
+        val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+        val scale = screenWidthDp / 1080f
+
+        ObotIcon(
             modifier = Modifier
-                .size(56.dp)
+                .size(56.dp * scale)
                 .constrainAs(iconRef) {
                     start.linkTo(parent.start)
                     top.linkTo(parent.top)

@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -60,7 +59,17 @@ import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServiceIte
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesContent
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
+import com.ooredoo_robot_app.ui.components.CheckBoxItem
+import com.ooredoo_robot_app.ui.components.OoredooCheckBoxGrid
+import com.ooredoo_robot_app.ui.components.QuestionContent
+import androidx.compose.ui.tooling.preview.Preview
+import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.ui.components.ChatMessage
+import com.ooredoo_robot_app.utils.PreviewDimen
+import com.ooredoo_robot_app.ui.BotStatus
 import com.ooredoo_robot_app.ui.components.AccountType
 import com.ooredoo_robot_app.ui.components.CategoryTile
 import com.ooredoo_robot_app.ui.components.CategoryTileStyle
@@ -223,9 +232,68 @@ fun ServicesScreen(
                             }
                         )
                     },
-                    onBrowseOther = goBack
+                    onBrowseOther = goBack,
+                    isListening = isListening,
+                    botStatus = botStatus,
+                    audioLevel = { audioLevel.value },
+                    onSpeakClick = startAudioListening,
+                    onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) }
                 )
             }
+        }
+    }
+
+    /* Question asked by the server (ASK_QUESTION event) */
+    val askedQuestion by voiceCommandViewModel.askedQuestion.collectAsStateWithLifecycle()
+    askedQuestion?.let {
+        QuestionSheet(title = it, onDismiss = voiceCommandViewModel::dismissQuestion)
+    }
+}
+
+/** Bottom sheet with [QuestionContent], same style as the plan details and compare sheets. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuestionSheet(title: String, onDismiss: () -> Unit) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val close = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }; Unit }
+
+    // FIXME: the options (and the answer sent back to the server) come from the server, these are samples
+    val items = listOf(
+        CheckBoxItem("video", "Streaming video", "Netflix, YouTube, TikTok"),
+        CheckBoxItem("social", "Social media", "Instagram, TikTok, Snapchat"),
+        CheckBoxItem("gaming", "Gaming", "Online & cloud gaming"),
+        CheckBoxItem("work", "Work & calls", "Video calls, hotspot"),
+        CheckBoxItem("travel", "Travel abroad", "Roaming data & calls"),
+        CheckBoxItem("calls", "Mostly calls & chat", "Light data use")
+    )
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = Dp.Unspecified,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = Color.White
+    ) {
+        QuestionContent(
+            modifier = Modifier.height(900.dp),
+            questionLabel = "Question",
+            title = title,
+            progress = 1f,
+            selectedCount = selected.size,
+            onCloseClick = { close() },
+            onSkipClick = { close() },
+            onContinueClick = { close() }
+        ) {
+            OoredooCheckBoxGrid(
+                items = items,
+                selectedIds = selected,
+                onToggle = { item ->
+                    selected = if (item.id in selected) selected - item.id else selected + item.id
+                },
+                contentPadding = PaddingValues(24.dp)
+            )
         }
     }
 }
@@ -394,7 +462,13 @@ private fun PlansContent(
     uiState: BaseUiState,
     isObotExpanded: Boolean,
     onRetry: () -> Unit,
-    onBrowseOther: () -> Unit
+    onBrowseOther: () -> Unit,
+    // voice state, so the "Tap to speak" pill in the plan sheet works like the footer
+    isListening: Boolean = false,
+    botStatus: BotStatus = BotStatus.Ready,
+    audioLevel: (() -> Float)? = null,
+    onSpeakClick: () -> Unit = {},
+    onStopClick: () -> Unit = {}
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
 
@@ -526,6 +600,8 @@ private fun PlansContent(
                             qrPlan = it
                             showQrCode = true
                         },
+                        isSwitchLayout = listOf("switch", "add", "ons")
+                            .any { catalog?.title?.contains(it, ignoreCase = true) == true },
                         plans = catalog?.plans.orEmpty()
                             .filter { selectedCategory == "All" || it.category == selectedCategory }
                     )
@@ -584,6 +660,11 @@ private fun PlansContent(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                     onTabClick = { selectedSheetTab = it },
+                    isListening = isListening,
+                    botStatus = botStatus,
+                    audioLevel = audioLevel,
+                    onSpeakClick = onSpeakClick,
+                    onStopClick = onStopClick,
                     showQrButton = true,
                     onQrClick = {
                         qrPlan = plan
@@ -741,3 +822,104 @@ private fun categoryOfServiceId(id: String): String = when (id.lowercase()) {
 
 private fun planCategories(catalog: PlansCatalog?): List<String> =
     listOf("All") + catalog?.plans?.map { it.category }?.distinct().orEmpty()
+
+/* ---------------------------------- Previews ----------------------------------
+ * ServicesScreen itself needs Hilt view models, so the previews show the same frame with its two contents. */
+
+private val PreviewServices = AllServicesContent(
+    title = "All Plans & Services",
+    subtitle = "Plans, devices and more — for you or your business.",
+    footerSubtitle = "Ask in English or Arabic",
+    services = listOf(
+        AllServiceItem("1", "Home+ Plans", "Fibre · Home internet", AllServiceIcon.Home),
+        AllServiceItem("2", "Mobile Plans", "Postpaid · Prepaid", AllServiceIcon.Plan),
+        AllServiceItem("3", "Devices", "Phones · Tablets", AllServiceIcon.Plan),
+        AllServiceItem("4", "Nojoom", "Rewards", AllServiceIcon.Plan)
+    )
+)
+
+private val PreviewCatalog = PlansCatalog(
+    serviceId = "Mobile Plans",
+    title = "Mobile switch Plans",
+    subtitle = "2 plans and products from Ooredoo.",
+    footerSubtitle = "Ask about Mobile Plans",
+    plans = listOf(
+        PlanOffer(
+            id = "1", category = "Postpaid", name = "Shahry 300", price = "QR 300", pricePeriod = "/month",
+            features = listOf("50 GB local data", "Unlimited local calls"), link = "Hello"),
+        PlanOffer(
+            id = "2", category = "Postpaid", name = "Shahry 500", price = "QR 500", pricePeriod = "/month",
+            features = listOf("100 GB local data", "Unlimited local calls"), isRecommended = true)
+    )
+)
+
+private val PreviewChat = listOf(
+    ChatMessage("Show me family plans", isUser = true),
+    ChatMessage("Here are the family plans.", isUser = false)
+)
+
+@Composable
+private fun ServicesPreviewFrame(
+    title: String,
+    subtitle: String,
+    content: @Composable (Boolean) -> Unit
+) {
+    Ooredoo_Robot_AppTheme(darkTheme = false) {
+        ProductServicesEnquiries(
+            title = title,
+            subtitle = subtitle,
+            chatMessages = PreviewChat,
+            content = content
+        )
+    }
+}
+
+@Preview(showSystemUi = true, name = "Services - List", device = PreviewDimen.device)
+@Composable
+private fun ServicesListPreview() {
+    ServicesPreviewFrame(PreviewServices.title, PreviewServices.subtitle) { expanded ->
+        AllServicesBody(
+            content = PreviewServices,
+            uiState = BaseUiState.Success(1, "Loaded", PreviewServices),
+            selectedTab = AccountType.Personal,
+            onTabSelected = {},
+            isObotExpanded = expanded,
+            lazyListState = rememberLazyListState(),
+            onOpenPlans = {},
+            onRetry = {},
+            onBrowseOther = {}
+        )
+    }
+}
+
+@Preview(showSystemUi = true, name = "Services - List error", device = PreviewDimen.device)
+@Composable
+private fun ServicesListErrorPreview() {
+    ServicesPreviewFrame(PreviewServices.title, PreviewServices.subtitle) { expanded ->
+        AllServicesBody(
+            content = null,
+            uiState = BaseUiState.Error(0, "The Plans & Services could not be fetched. Please try again.", Unit),
+            selectedTab = AccountType.Personal,
+            onTabSelected = {},
+            isObotExpanded = expanded,
+            lazyListState = rememberLazyListState(),
+            onOpenPlans = {},
+            onRetry = {},
+            onBrowseOther = {}
+        )
+    }
+}
+
+@Preview(showSystemUi = true, name = "Services - Plans", device = PreviewDimen.device)
+@Composable
+private fun ServicesPlansPreview() {
+    ServicesPreviewFrame(PreviewCatalog.title, PreviewCatalog.subtitle) { expanded ->
+        PlansContent(
+            catalog = PreviewCatalog,
+            uiState = BaseUiState.Success(1, "Loaded", PreviewCatalog),
+            isObotExpanded = expanded,
+            onRetry = {},
+            onBrowseOther = {}
+        )
+    }
+}

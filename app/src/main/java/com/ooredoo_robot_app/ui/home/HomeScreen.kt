@@ -307,6 +307,7 @@ private fun HomeCategoryTile(
             "business" -> R.drawable.ic_bag
             else -> error("Unsupported home category icon: ${category.iconKey}")
         },
+        showSubtitle = false
         /*style = when (category.style) {
             HomeCategory.Style.Dark -> CategoryTileStyle.Dark
             HomeCategory.Style.Tinted -> CategoryTileStyle.Tinted

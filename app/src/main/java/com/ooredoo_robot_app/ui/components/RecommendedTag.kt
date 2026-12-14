@@ -1,10 +1,14 @@
 package com.ooredoo_robot_app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -29,41 +33,35 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 fun RecommendedTag(
     modifier: Modifier = Modifier,
     text: String = "Recommended"
-) {
+)
+{
     ConstraintLayout(
         modifier = modifier
-            .wrapContentHeight()
-            .clip(PillShape)
-            .background(BrandRed)
-            .padding(vertical = OoredooTheme.spacing.xs, horizontal = OoredooTheme.spacing.lg)
+            .wrapContentWidth()
+            .height(77.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF0047BB))
+            .padding(
+                start = 14.dp,
+                top = 5.dp,
+                end = 14.dp,
+                bottom = 15.dp
+            )
     ) {
         val (iconRef, textRef) = createRefs()
-
-        // FIXME: replace the Material star with the star icon from Figma
-        Icon(
-            imageVector = Icons.Default.Star,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier
-                .size(OoredooTheme.sizes.iconSm)
-                .zIndex(1f)
-                .constrainAs(iconRef) {
-                    start.linkTo(parent.start)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                }
-        )
 
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
             color = Color.White,
-            modifier = Modifier.zIndex(1f).constrainAs(textRef) {
-                start.linkTo(iconRef.end, margin = OoredooTheme.spacing.xs)
-                end.linkTo(parent.end)
-                top.linkTo(parent.top)
-                bottom.linkTo(parent.bottom)
-            }
+            modifier = Modifier
+                .height(77.dp)
+//                .zIndex(-1f)
+                .constrainAs(textRef) {
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                }
         )
     }
 }
