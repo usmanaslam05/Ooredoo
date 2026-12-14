@@ -18,6 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
+import android.widget.Toast
+import com.ooredoo_robot_app.base.BaseUiState
+import com.ooredoo_robot_app.domain.remote.http.model.feedback.Feedback
+import com.ooredoo_robot_app.ui.feedback.FeedbackViewModel
 import com.ooredoo_robot_app.ui.components.EndSessionContent
 import com.ooredoo_robot_app.ui.components.OoredooDialog
 import com.ooredoo_robot_app.ui.components.OoredooTimer
@@ -45,6 +49,7 @@ fun SessionEndFlow(
     step: SessionEndStep,
     onStepChange: (SessionEndStep) -> Unit,
     onFinished: () -> Unit,
+    feedbackViewModel: FeedbackViewModel = hiltViewModel(),
     voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ){
@@ -95,22 +100,36 @@ fun SessionEndFlow(
         SessionEndStep.Rating -> {
             var rating by remember { mutableStateOf<Int?>(null) }
             var comment by remember { mutableStateOf("") }
+            val context = LocalContext.current
             OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.Thanks) }) {
                 SessionRatingContent(
+                    isLoading = feedbackViewModel.uiState == BaseUiState.Loading,
                     selectedRating = rating,
                     comment = comment,
                     onRatingSelected = { rating = it },
                     onCommentChange = { comment = it },
-                    // FIXME: send rating + comment to the API on submit
                     onSkipClick = {
                         isFeedBackSubmitted = false
                         onStepChange(SessionEndStep.Thanks)
                     },
                     onSubmitClick = {
-                        /* Here we will submit via API call through viewmodel and on its
-                        * success we change the step to Thanks else we will show not submitted. */
-                        isFeedBackSubmitted = true
-                        onStepChange(SessionEndStep.Thanks)
+                        // rating is the smiley position (0..4), the API gets 1..5
+                        feedbackViewModel.submitFeedback(
+                            Feedback(
+                                transcript = voiceCommandViewModel.lastTranscript,
+                                rating = (rating ?: -1) + 1,
+                                comments = comment
+                            )
+                        ) { isSubmitted ->
+                            if (isSubmitted) {
+                                isFeedBackSubmitted = true
+                                onStepChange(SessionEndStep.Thanks)
+                            } else {
+                                Toast.makeText(
+                                    context, "Feedback was not submitted successfully.", Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
                     }
                 )
             }

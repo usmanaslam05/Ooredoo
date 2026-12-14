@@ -164,6 +164,10 @@ class VoiceCommandViewModel @Inject constructor(
     val latestMessage: StateFlow<WebSocketMessage?> = _latestMessage.asStateFlow()
 
 
+    /** The last conversation, kept after the chat is cleared on disconnect. */
+    var lastTranscript: String = ""
+        private set
+
     private val _chatMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val chatMessages = _chatMessages
 
@@ -366,6 +370,12 @@ class VoiceCommandViewModel @Inject constructor(
                 is Result.Error -> showError(result.error)
                 is Result.Success -> when (val state = result.data) {
                     WebSocketConnectionState.Disconnected -> {
+                        // the feedback at the end of the session sends this conversation
+                        if (_chatMessages.value.isNotEmpty()) {
+                            lastTranscript = _chatMessages.value.joinToString("\n") {
+                                (if (it.isUser) "User: " else "Obot: ") + it.text
+                            }
+                        }
                         _chatMessages.value = emptyList()
                         disconnectCallBack(
                             STATUS_OK,

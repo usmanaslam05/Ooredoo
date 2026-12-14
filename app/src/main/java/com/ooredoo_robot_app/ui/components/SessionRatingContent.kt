@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,7 @@ import androidx.constraintlayout.compose.Dimension
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
+import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
 import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.InkMuted
 import com.ooredoo_robot_app.core.design_system.theme.LineLight
@@ -71,6 +73,7 @@ private val defaultRatings = listOf(
 /** "How was your session?" feedback: smiley rating, optional comment, Skip and Submit buttons. */
 @Composable
 fun SessionRatingContent(
+    isLoading: Boolean,
     modifier: Modifier = Modifier,
     ratings: List<RatingOption> = defaultRatings,
     selectedRating: Int? = null,
@@ -256,11 +259,17 @@ fun SessionRatingContent(
                 pressedElevation = 0.dp
             )
         ) {
-            Text(
-                text = "Submit",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
-            )
+            if(isLoading){
+                CircularProgressIndicator(
+                    color = BrandWhite
+                )
+            } else {
+                Text(
+                    text = "Submit",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White
+                )
+            }
         }
 
         Text(
@@ -340,7 +349,8 @@ fun SessionRatingContentPreview() {
             selectedRating = rating.takeIf { it >= 0 },
             comment = comment,
             onRatingSelected = { rating = it },
-            onCommentChange = { comment = it }
+            onCommentChange = { comment = it },
+            isLoading = true
         )
     }
 }

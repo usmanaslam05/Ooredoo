@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.data.remote.http.api
 
 import com.ooredoo_robot_app.data.remote.base.BaseResponseData
 import com.ooredoo_robot_app.data.remote.http.dto.all_services.ServiceProductData
+import com.ooredoo_robot_app.data.remote.http.dto.feedback.FeedbackRequestData
 import com.ooredoo_robot_app.data.remote.http.dto.idle.IdlePromotions
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanProductData
 import retrofit2.Response
@@ -26,4 +27,10 @@ interface OoredooApi {
         @Path("category") category: String,
         @Query("businessModel") businessModel: String
     ): Response<BaseResponseData<List<PlanProductData>>>
+
+    // "Data" is null in the response, only the status matters
+    @POST("/api/feedback")
+    suspend fun submitFeedback(
+        @Body request: FeedbackRequestData
+    ): Response<BaseResponseData<Any>>
 }
