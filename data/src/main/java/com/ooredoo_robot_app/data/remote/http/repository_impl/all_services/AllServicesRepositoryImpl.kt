@@ -5,6 +5,7 @@ import com.ooredoo_robot_app.data.remote.http.api.OoredooApi
 import com.ooredoo_robot_app.data.remote.base.BaseResponseData
 import com.ooredoo_robot_app.data.remote.http.dto.all_services.ServiceProductData
 import com.ooredoo_robot_app.data.remote.http.mapper.all_services.toDomain
+import com.ooredoo_robot_app.data.remote.http.mapper.b2b.toBusinessServices
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesAudience
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesContent
 import com.ooredoo_robot_app.domain.remote.http.repository.all_services.AllServicesRepo
@@ -20,7 +21,8 @@ class AllServicesRepositoryImpl(
     override suspend fun getAllServices(
         audience: AllServicesAudience
     ): Result<AllServicesContent> = try {
-        when (val result = loadServices()) {
+        if (audience == AllServicesAudience.Business) loadBusinessServices()
+        else when (val result = loadServices()) {
             is Result.Success -> {
                 Result.Success(result.data.toDomain(audience))
             }
@@ -29,6 +31,26 @@ class AllServicesRepositoryImpl(
     } catch (exception: Exception) {
         Result.Error(Errors.UnknownError(exception))
     }
+
+    /** Business tab: categories of the B2B showcases. */
+    private suspend fun loadBusinessServices(): Result<AllServicesContent> =
+        when (val result = getResult { api.getB2bShowcases() }) {
+            is Result.Error -> result
+            is Result.Success -> {
+                val response = result.data
+                if (response.isSuccess) {
+                    Result.Success(response.data.orEmpty().toBusinessServices())
+                } else {
+                    Result.Error(
+                        Errors.RemoteError(
+                            code = response.statusCode?.toIntOrNull() ?: -1,
+                            msg = response.message.orEmpty(),
+                            cause = null
+                        )
+                    )
+                }
+            }
+        }
 
     private suspend fun loadServices(): Result<ServicesResponse> = run {
         when (val result = getResult { api.getAllServices() }) {

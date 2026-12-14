@@ -2,6 +2,7 @@ package com.ooredoo_robot_app.data.remote.http.api
 
 import com.ooredoo_robot_app.data.remote.base.BaseResponseData
 import com.ooredoo_robot_app.data.remote.http.dto.all_services.ServiceProductData
+import com.ooredoo_robot_app.data.remote.http.dto.b2b.B2bShowcaseData
 import com.ooredoo_robot_app.data.remote.http.dto.feedback.FeedbackRequestData
 import com.ooredoo_robot_app.data.remote.http.dto.idle.IdlePromotions
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanProductData
@@ -27,6 +28,15 @@ interface OoredooApi {
         @Path("category") category: String,
         @Query("businessModel") businessModel: String
     ): Response<BaseResponseData<List<PlanProductData>>>
+
+    // Business (B2B): the categories of the business tab, and the showcases of one category
+    @GET("/api/b2b-showcases")
+    suspend fun getB2bShowcases(): Response<BaseResponseData<List<B2bShowcaseData>>>
+
+    @GET("/api/b2b-showcases/category-name/{categoryName}")
+    suspend fun getB2bShowcasesByCategory(
+        @Path("categoryName") categoryName: String
+    ): Response<BaseResponseData<List<B2bShowcaseData>>>
 
     // "Data" is null in the response, only the status matters
     @POST("/api/visitor-transcripts")

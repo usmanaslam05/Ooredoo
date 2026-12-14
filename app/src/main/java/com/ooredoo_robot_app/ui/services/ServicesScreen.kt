@@ -840,7 +840,7 @@ private val PreviewServices = AllServicesContent(
 
 private val PreviewCatalog = PlansCatalog(
     serviceId = "Mobile Plans",
-    title = "Mobile switch Plans",
+    title = "Mobile Plans",
     subtitle = "2 plans and products from Ooredoo.",
     footerSubtitle = "Ask about Mobile Plans",
     plans = listOf(
