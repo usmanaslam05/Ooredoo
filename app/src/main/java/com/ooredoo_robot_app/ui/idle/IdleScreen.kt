@@ -13,16 +13,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,6 +79,7 @@ import com.ooredoo_robot_app.core.design_system.theme.PillShape
 import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.IdleScreenPromotionContent
+import com.ooredoo_robot_app.ui.components.ObotScreen
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 import kotlinx.coroutines.Job
 
@@ -249,7 +254,11 @@ private fun IdleScreenLayout(
                 .fillMaxSize()
 //                .background(OoredooTheme.colors.background)
                 // "Tap anywhere to start": a tap on any part of the screen starts the session
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onStart)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onStart
+                )
                 .padding(top = OoredooTheme.spacing.lg)
         ) {
             OoredooHeader(context)
@@ -363,42 +372,75 @@ private fun IdleScreenContent(
 
             /* Headline */
 
-            Text(
-                text = buildAnnotatedString {
-                    append(stringResource(R.string.idle_greeting_prefix))
+//            Text(
+//                text = buildAnnotatedString {
+//                    append("${stringResource(R.string.idle_greeting_prefix)} ")
+//
+//                    withStyle(
+//                        style = SpanStyle(
+//                            color = BrandRed
+//                        )
+//                    ) {
+//                       append(stringResource(R.string.idle_wake_word_o))
+//                    }
+//
+//                    withStyle(
+//                        style = SpanStyle(
+//                            color = BrandWhite
+//                        )
+//                    ) {
+//                        append(stringResource(R.string.idle_wake_word_bot))
+//                    }
+//                },
+//                style = MaterialTheme.typography.displayLarge.copy(
+//                    fontFamily = FontFamily(Font(R.font.outfit_bold)),
+//                    fontWeight = FontWeight.Bold,
+//                    fontSize = 100.sp,
+//                    lineHeight = 104.sp,
+//                    letterSpacing = (-4).sp
+//                ),
+//                color = OoredooTheme.colors.onBackground,
+//                textAlign = TextAlign.Center,
+//                modifier = Modifier.constrainAs(headline) {
+//                    top.linkTo(parent.top, margin = headLineMargin)
+//                    bottom.linkTo(parent.bottom, margin = headLineMargin)
+//                    start.linkTo(parent.start, margin = sideMargin)
+//                    width = Dimension.fillToConstraints
+//                }
+//            )
 
-                    withStyle(
-                        style = SpanStyle(
-                            color = BrandRed
-                        )
-                    ) {
-                       append(" o")
-                    }
 
-                    withStyle(
-                        style = SpanStyle(
-                            color = BrandWhite
-                        )
-                    ) {
-                        append("bot")
-                    }
-                },
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontFamily = FontFamily(Font(R.font.outfit_bold)),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 100.sp,
-                    lineHeight = 104.sp,
-                    letterSpacing = (-4).sp
-                ),
-                color = OoredooTheme.colors.onBackground,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.constrainAs(headline) {
-                    top.linkTo(parent.top, margin = headLineMargin)
-                    bottom.linkTo(parent.bottom, margin = headLineMargin)
-                    start.linkTo(parent.start, margin = sideMargin)
-                    width = Dimension.fillToConstraints
-                }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .constrainAs(headline) {
+                        top.linkTo(parent.top, margin = headLineMargin)
+                        bottom.linkTo(parent.bottom, margin = headLineMargin)
+                        start.linkTo(parent.start, margin = sideMargin)
+                        width = Dimension.fillToConstraints
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start
+            ) {
+                Text(
+                    text = stringResource(R.string.idle_greeting_prefix),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = FontFamily(Font(R.font.outfit_bold)),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 100.sp,
+                        lineHeight = 104.sp,
+                        letterSpacing = (-4).sp
+                    ),
+                    color = OoredooTheme.colors.onBackground
+                )
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                ObotScreen(
+                    modifier = Modifier.wrapContentSize(),
+                    isWhite = true
+                )
+            }
             /* Headline */
 
 
@@ -495,8 +537,9 @@ private fun IdleScreenContent(
 
             /* Divider */
             HorizontalDivider(
-                modifier = Modifier.fillMaxWidth()
-                    .constrainAs(divider){
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .constrainAs(divider) {
                         start.linkTo(parent.start, margin = OoredooTheme.spacing.screenHorizontal)
                         end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
                         // floats in the free space between the buttons and the footer (bias 0.5),
@@ -526,13 +569,14 @@ private fun IdleScreenContent(
                 text = stringResource(R.string.idle_privacy_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = OoredooTheme.colors.onBackgroundMuted,
-                modifier = Modifier.wrapContentSize().
-                constrainAs(txtPrivacyConstraint){
-                    top.linkTo(accessbilityConstraint.top)
-                    start.linkTo(accessbilityConstraint.end)
-                    end.linkTo(txtKioskConstraint.start)
-                    bottom.linkTo(accessbilityConstraint.bottom)
-                }
+                modifier = Modifier
+                    .wrapContentSize()
+                    .constrainAs(txtPrivacyConstraint) {
+                        top.linkTo(accessbilityConstraint.top)
+                        start.linkTo(accessbilityConstraint.end)
+                        end.linkTo(txtKioskConstraint.start)
+                        bottom.linkTo(accessbilityConstraint.bottom)
+                    }
             )
             /* Privacy and Data Usage */
             /* Kiosk Usage */
@@ -540,12 +584,13 @@ private fun IdleScreenContent(
                 text = stringResource(R.string.idle_kiosk_id),
                 style = MaterialTheme.typography.bodySmall,
                 color = OoredooTheme.colors.onBackgroundMuted,
-                modifier = Modifier.wrapContentSize().
-                constrainAs(txtKioskConstraint){
-                    top.linkTo(accessbilityConstraint.top)
-                    end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
-                    bottom.linkTo(accessbilityConstraint.bottom)
-                }
+                modifier = Modifier
+                    .wrapContentSize()
+                    .constrainAs(txtKioskConstraint) {
+                        top.linkTo(accessbilityConstraint.top)
+                        end.linkTo(parent.end, margin = OoredooTheme.spacing.screenHorizontal)
+                        bottom.linkTo(accessbilityConstraint.bottom)
+                    }
             )
 
             /* Kiosk Usage */
@@ -585,11 +630,31 @@ fun IdleScreenVoiceStartButton() {
         )
 
         // 3. Primary Greeting
-        Text(
-            text = stringResource(R.string.idle_wake_word),
-            style = MaterialTheme.typography.headlineLarge,
-            color = OoredooTheme.colors.onBackground
-        )
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "\"${stringResource(R.string.idle_wake_word)}",
+                style = MaterialTheme.typography.headlineLarge,
+                color = OoredooTheme.colors.onBackground
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            ObotScreen(
+                modifier = Modifier
+                    .height(40.dp)
+                    .fillMaxHeight(),
+                isWhite = true
+            )
+            Text(
+                text = "\"",
+                style = MaterialTheme.typography.headlineLarge,
+                color = OoredooTheme.colors.onBackground
+            )
+        }
     }
 }
 
@@ -665,7 +730,9 @@ private fun AccessibilityBadge() {
             painter = painterResource(R.drawable.ic_accessibility),
             contentDescription = null,
             tint = Color.Unspecified,
-            modifier = Modifier.padding(14.5.dp).size(OoredooTheme.sizes.iconSm)
+            modifier = Modifier
+                .padding(14.5.dp)
+                .size(OoredooTheme.sizes.iconSm)
         )
 
         // Accessibility Text

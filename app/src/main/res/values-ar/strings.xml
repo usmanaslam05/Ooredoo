@@ -15,7 +15,9 @@
     <string name="idle_tap_to_start">المس في أي مكان للبدء</string>
     <string name="idle_tap_to_start_ar">المس للبدء</string>
     <string name="idle_wake_word_hint">أو قل ببساطة</string>
-    <string name="idle_wake_word">“مرحباً obot”</string>
+    <string name="idle_wake_word">مرحباً</string>
+    <string name="idle_wake_word_o"> o</string>
+    <string name="idle_wake_word_bot">bot</string>
     <string name="idle_accessibility">إمكانية الوصول</string>
     <string name="idle_privacy_note">الخصوصية واستخدام البيانات</string>
     <string name="idle_kiosk_id">رقم الكشك #01</string>
@@ -54,6 +56,7 @@
     <string name="home_mobile_plans_subtitle">شهري، مسبق الدفع، 5G</string>
     <string name="home_category_home_internet">الإنترنت المنزلي</string>
     <string name="home_category_prepaid_plans">باقات مسبقة الدفع</string>
+    <string name="home_category_e_sim">Get an eSIM</string>
     <string name="home_category_business">الأعمال</string>
     <string name="home_category_all_services">عرض جميع الخدمات</string>
     <string name="home_at_the_summit">في القمة</string>

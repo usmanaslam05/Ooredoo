@@ -272,8 +272,21 @@ private fun HomeScreenLayout(
                     onSpeakClick()
                 },
                 // same status as the chat: Ready, Listening, Thinking ..., Speaking ...
-                speakTitle = if(isListening) botStatus.label else "Tap to speak",
-                speakSubtitle = if(isListening) "Tap to stop" else "Ask in english or arabic",
+                speakTitle = when(connectionState){
+                    is WebSocketConnectionState.Connecting -> "Connecting ..."
+                    is WebSocketConnectionState.Disconnecting -> "Disconnecting ..."
+                    is WebSocketConnectionState.Disconnected -> "Tap to speak"
+                    is WebSocketConnectionState.Failed -> connectionState.message
+                    is WebSocketConnectionState.Connected -> {
+                        if(isListening) botStatus.label else "Tap to speak"
+                    }
+                },
+                speakSubtitle = when(connectionState){
+                    is WebSocketConnectionState.Connected -> {
+                        if(isListening) "Tap to stop" else "Ask in english or arabic"
+                    }
+                    else -> ""
+                },
                 connectionState = connectionState,
                 showRoundButtons = false,
                 modifier = Modifier
@@ -303,8 +316,8 @@ private fun HomeCategoryTile(
         modifier = TileModifier,
         icon = when (category.iconKey) {
             "home" -> R.drawable.ic_home
-            "plan" -> R.drawable.ic_plan
-            "business" -> R.drawable.ic_bag
+            "esim" -> R.drawable.ic_esim
+            "business" -> R.drawable.ic_bag_unfilled
             else -> error("Unsupported home category icon: ${category.iconKey}")
         },
         showSubtitle = false
@@ -501,7 +514,7 @@ private fun HomeScreenContent(
                                 title = stringResource(R.string.home_category_all_services),
                                 onClick = onOpenAllServices,
                                 modifier = TileModifier,
-                                icon = R.drawable.ic_view_all_service,
+                                icon = R.drawable.ic_view_all_services,
                                 style = CategoryTileStyle.Light
                             )
                         }
@@ -667,8 +680,8 @@ private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
             ),
             HomeCategory.Tile(
                 id = "prepaid_plans",
-                title = stringResource(R.string.home_category_prepaid_plans),
-                iconKey = "plan",
+                title = stringResource(R.string.home_category_e_sim),
+                iconKey = "esim",
                 style = HomeCategory.Style.Light
             ),
             HomeCategory.Tile(

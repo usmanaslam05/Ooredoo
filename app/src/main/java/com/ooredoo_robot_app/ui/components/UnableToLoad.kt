@@ -42,6 +42,7 @@ import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
+import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
@@ -60,159 +61,302 @@ private val CardShape = RoundedCornerShape(32.dp)
 @Composable
 fun UnableToLoad(
     modifier: Modifier = Modifier,
-    message: String = "The Plans & Services could not be fetched. Please try again.",
+    message: String = "The Plans & Services could not be fetched.",
     retryText: String = "Try Again",
     browseOtherOptionText: String = "Browse other options",
     onRetryClick: () -> Unit = {},
     onBrowseOtherClick: () -> Unit = {}
 ) {
-    val spacing = OoredooTheme.spacing
 
-    ConstraintLayout(modifier = modifier.fillMaxSize()) {
-        val (gridRef, messageRef, retryRef, browseOtherOp) = createRefs()
+    val sadFaceSize = 120.dp
+    /* Outer layout: the card + the sad obot sitting on its bottom-left corner */
+    ConstraintLayout(modifier = modifier.fillMaxWidth().background(Color.Transparent)) {
+        val (cardRef, sadObotRef, unableToLoadRef) = createRefs()
 
-        /* Placeholder grid behind: 2 columns x 3 rows */
-        SkeletonGrid(
-            modifier = Modifier.fillMaxSize().constrainAs(gridRef) {
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                top.linkTo(parent.top)
-                bottom.linkTo(parent.bottom)
-                width = Dimension.fillToConstraints
-                height = Dimension.fillToConstraints
-            }
-        )
 
-        // message + button stay together in the vertical centre
-//        createVerticalChain(messageRef, retryRef, chainStyle = ChainStyle.Packed)
-
-        /* Error message chip */
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(BrandRedTint)
-                .padding(horizontal = spacing.sm, vertical = spacing.xs)
-                .constrainAs(messageRef) {
-                    start.linkTo(parent.start)
+        ConstraintLayout(
+            modifier = modifier
+                .constrainAs(unableToLoadRef){
                     end.linkTo(parent.end)
-                    top.linkTo(gridRef.top)
-                    bottom.linkTo(gridRef.bottom)
+                    top.linkTo(parent.top)
+                    // leave room on the left for the sad obot
+                    start.linkTo(parent.start, margin = sadFaceSize * 1.7f)
+                    width = Dimension.fillToConstraints
                 }
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_leading),
-                contentDescription = null,
-                tint = ErrorTextColor,
-                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
-            )
-            Spacer(Modifier.width(spacing.xs))
+                .fillMaxWidth()
+                .background(BrandWhite)
+                .padding(horizontal = OoredooTheme.spacing.xl)
+        )
+        {
+            val (
+                txtTitleConstraint,
+                txtSubTitleConstraint,
+                btnTryAgainConstraint,
+                btnTypeInsteadConstraint
+            ) = createRefs()
+
+            // Title
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = ErrorTextColor
-            )
-        }
-
-        /* Try Again: red pill */
-        Button(
-            onClick = onRetryClick,
-//            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-//                .height(84.dp)
-                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
-                .clip(PillShape)
-                .background(BrandRed)
-//                .clickable(onClick = onRetryClick)
-                .padding(vertical = 19.dp, horizontal = spacing.xl)
-                .constrainAs(retryRef) {
-                    top.linkTo(messageRef.bottom, margin = spacing.lg)
-                    start.linkTo(messageRef.start)
-                    end.linkTo(browseOtherOp.start)
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 38.sp,
+                    lineHeight = 42.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                color = Ink,
+                modifier = Modifier.constrainAs(txtTitleConstraint) {
+                    top.linkTo(parent.top, margin = 32.dp)
+                    start.linkTo(parent.start)
+//                end.linkTo(parent.end)
                 }
-        ) {
-            Icon(
-                imageVector = Icons.Default.Refresh,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
             )
-            Spacer(Modifier.width(spacing.sm))
+
+            // Subtitle
             Text(
                 text = retryText,
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.Normal
+                ),
+                color = Ink,
+                modifier = Modifier.constrainAs(txtSubTitleConstraint) {
+                    top.linkTo(txtTitleConstraint.bottom, margin = 16.dp)
+                    start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+                }
             )
-        }
 
-
-
-
-        /* Browse Other option */
-
-        Button(
-            onClick = onBrowseOtherClick,
-            modifier = Modifier
-                .clip(PillShape)
-                .background(BrandWhite)
-                .padding(
-                    vertical = 19.dp,
-                    horizontal = spacing.xl
+            // Try Again Button
+            Button(
+                onClick = onRetryClick,
+                modifier = Modifier
+                    .wrapContentSize()
+                    .constrainAs(btnTryAgainConstraint) {
+                        top.linkTo(txtSubTitleConstraint.bottom, margin = 16.dp)
+                        start.linkTo(parent.start)
+                        bottom.linkTo(parent.bottom, margin = 32.dp)
+                    },
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BrandRed,
+                    contentColor = BrandWhite
+                ),
+                contentPadding = PaddingValues(
+                    horizontal = 26.dp,
+                    vertical = 18.dp
                 )
-                .constrainAs(browseOtherOp) {
-                    start.linkTo(retryRef.end, margin = 10.dp)
-                    top.linkTo(messageRef.bottom, margin = spacing.lg)
-                    end.linkTo(messageRef.end)
-                },
-            shape = PillShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = BrandWhite,
-                contentColor = BrandRed
-            ),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 0.dp
-            )
-        ) {
+            ) {
+                Icon(imageVector = Icons.Default.Refresh,
+                    contentDescription = "")
+                Spacer(Modifier.width(OoredooTheme.spacing.sm))
+                Text(
+                    text = "Try Again",
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandWhite,
+                    maxLines = 1
+                )
+            }
 
-            Text(
-                text = browseOtherOptionText,
-                style = MaterialTheme.typography.titleMedium,
-                color = BrandRed
-            )
+            // Type Instead Button
+            OutlinedButton(
+                onClick = onBrowseOtherClick,
+                modifier = Modifier
+                    .wrapContentSize()
+                    .constrainAs(btnTypeInsteadConstraint) {
+                        top.linkTo(txtSubTitleConstraint.bottom, margin = 16.dp)
+                        bottom.linkTo(parent.bottom, margin = 32.dp)
+                        start.linkTo(
+                            btnTryAgainConstraint.end,
+                            margin = 16.dp
+                        )
+                    },
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, Color(0xFFE2DCDA)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = BrandWhite,
+                    contentColor = Ink
+                ),
+                contentPadding = PaddingValues(
+                    horizontal = 26.dp,
+                    vertical = 18.dp
+                )
+            ) {
+                Icon(painter = painterResource(R.drawable.ic_view_all_services),
+                    contentDescription = "", tint = BrandRed)
+                Spacer(Modifier.width(OoredooTheme.spacing.sm))
+                Text(
+                    text = browseOtherOptionText,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink
+                )
+            }
         }
 
-//        OutlinedButton(
+
+        /* Sad obot: its centre is on the card's bottom-left corner (icon is 2 x face size) */
+        ObotSadIcon(
+            faceSize = sadFaceSize,
+            modifier = Modifier.constrainAs(sadObotRef) {
+                start.linkTo(parent.start)
+                bottom.linkTo(unableToLoadRef.bottom, margin = -sadFaceSize)
+            }
+        )
+    }
+
+
+
+
+
+//    val spacing = OoredooTheme.spacing
+//
+//    ConstraintLayout(modifier = modifier.fillMaxSize()) {
+//        val (gridRef, messageRef, retryRef, browseOtherOp) = createRefs()
+//
+//        /* Placeholder grid behind: 2 columns x 3 rows */
+//        SkeletonGrid(
+//            modifier = Modifier.fillMaxSize().constrainAs(gridRef) {
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                top.linkTo(parent.top)
+//                bottom.linkTo(parent.bottom)
+//                width = Dimension.fillToConstraints
+//                height = Dimension.fillToConstraints
+//            }
+//        )
+//
+//        // message + button stay together in the vertical centre
+////        createVerticalChain(messageRef, retryRef, chainStyle = ChainStyle.Packed)
+//
+//        /* Error message chip */
+//        Row(
+//            verticalAlignment = Alignment.CenterVertically,
+//            modifier = Modifier
+//                .clip(RoundedCornerShape(12.dp))
+//                .background(BrandRedTint)
+//                .padding(horizontal = spacing.sm, vertical = spacing.xs)
+//                .constrainAs(messageRef) {
+//                    start.linkTo(parent.start)
+//                    end.linkTo(parent.end)
+//                    top.linkTo(gridRef.top)
+//                    bottom.linkTo(gridRef.bottom)
+//                }
+//        ) {
+//            Icon(
+//                painter = painterResource(R.drawable.ic_leading),
+//                contentDescription = null,
+//                tint = ErrorTextColor,
+//                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+//            )
+//            Spacer(Modifier.width(spacing.xs))
+//            Text(
+//                text = message,
+//                style = MaterialTheme.typography.bodyLarge,
+//                color = ErrorTextColor
+//            )
+//        }
+//
+//        /* Try Again: red pill */
+//        Button(
+//            onClick = onRetryClick,
+////            verticalAlignment = Alignment.CenterVertically,
+//            modifier = Modifier
+////                .height(84.dp)
+//                .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
+//                .clip(PillShape)
+//                .background(BrandRed)
+////                .clickable(onClick = onRetryClick)
+//                .padding(vertical = 19.dp, horizontal = spacing.xl)
+//                .constrainAs(retryRef) {
+//                    top.linkTo(messageRef.bottom, margin = spacing.lg)
+//                    start.linkTo(messageRef.start)
+//                    end.linkTo(browseOtherOp.start)
+//                }
+//        ) {
+//            Icon(
+//                imageVector = Icons.Default.Refresh,
+//                contentDescription = null,
+//                tint = Color.White,
+//                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+//            )
+//            Spacer(Modifier.width(spacing.sm))
+//            Text(
+//                text = retryText,
+//                style = MaterialTheme.typography.titleMedium,
+//                color = Color.White
+//            )
+//        }
+//
+//
+//
+//
+//        /* Browse Other option */
+//
+//        Button(
 //            onClick = onBrowseOtherClick,
 //            modifier = Modifier
-//                .wrapContentSize()
-//                .constrainAs(browseOtherOp){
-//                    start.linkTo(retryRef.end)
+//                .clip(PillShape)
+//                .background(BrandWhite)
+//                .padding(
+//                    vertical = 19.dp,
+//                    horizontal = spacing.xl
+//                )
+//                .constrainAs(browseOtherOp) {
+//                    start.linkTo(retryRef.end, margin = 10.dp)
 //                    top.linkTo(messageRef.bottom, margin = spacing.lg)
 //                    end.linkTo(messageRef.end)
 //                },
 //            shape = PillShape,
-//            border = BorderStroke(1.dp, BrandRed),
-//            colors = ButtonDefaults.outlinedButtonColors(
+//            colors = ButtonDefaults.buttonColors(
 //                containerColor = BrandWhite,
 //                contentColor = BrandRed
 //            ),
-//            contentPadding = PaddingValues(
-//                horizontal = 26.dp,
-//                vertical = 19.dp
+//            elevation = ButtonDefaults.buttonElevation(
+//                defaultElevation = 0.dp
 //            )
 //        ) {
+//
 //            Text(
 //                text = browseOtherOptionText,
-//                style = MaterialTheme.typography.bodyLarge.copy(
-//                    fontWeight = FontWeight.Normal,
-//                    fontSize = 26.sp,
-//                    lineHeight = 26.sp
-//                ),
-//                color = BrandRed,
-//                maxLines = 1
+//                style = MaterialTheme.typography.titleMedium,
+//                color = BrandRed
 //            )
 //        }
-    }
+//
+////        OutlinedButton(
+////            onClick = onBrowseOtherClick,
+////            modifier = Modifier
+////                .wrapContentSize()
+////                .constrainAs(browseOtherOp){
+////                    start.linkTo(retryRef.end)
+////                    top.linkTo(messageRef.bottom, margin = spacing.lg)
+////                    end.linkTo(messageRef.end)
+////                },
+////            shape = PillShape,
+////            border = BorderStroke(1.dp, BrandRed),
+////            colors = ButtonDefaults.outlinedButtonColors(
+////                containerColor = BrandWhite,
+////                contentColor = BrandRed
+////            ),
+////            contentPadding = PaddingValues(
+////                horizontal = 26.dp,
+////                vertical = 19.dp
+////            )
+////        ) {
+////            Text(
+////                text = browseOtherOptionText,
+////                style = MaterialTheme.typography.bodyLarge.copy(
+////                    fontWeight = FontWeight.Normal,
+////                    fontSize = 26.sp,
+////                    lineHeight = 26.sp
+////                ),
+////                color = BrandRed,
+////                maxLines = 1
+////            )
+////        }
+//    }
 }
 
 @Composable

@@ -60,7 +60,7 @@ fun MobilePlans(
             .background(BrandWhite)
             .border(
                 width = 1.dp,
-                color = LineGrey,
+                color = Color(0xFFD4D4D4),
                 shape = OoredooShapes.large
             )
             .height(360.dp)
@@ -138,7 +138,6 @@ fun MobilePlans(
                 Icon(
                     painter = painterResource(R.drawable.ic_right_arrow),
                     contentDescription = null,
-                    tint = Color.Black
                 )
             }
 

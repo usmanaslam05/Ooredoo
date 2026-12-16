@@ -45,8 +45,12 @@ import com.ooredoo_robot_app.core.design_system.theme.RoundShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
+import com.ooredoo_robot_app.core.design_system.theme.OutfitFamily
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.PaperGray
 import com.ooredoo_robot_app.core.design_system.theme.labelColor
@@ -295,9 +299,14 @@ fun ProductServicesEnquiriesContent(
         // Title
         Text(
             text = title,
-            // smaller title while the chat is dragged up (more room for the body)
-            style = if (isObotExpanded) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displayMedium,
-            color = colors.onBackground,
+            style = TextStyle(
+                fontFamily = OutfitFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 72.sp,
+                lineHeight = 68.4.sp, // 95% of 72
+                letterSpacing = (-2.16).sp // -3% of 72
+            ),
+            color = Color(0xFF141414),
             modifier = Modifier.constrainAs(titleText) {
                 start.linkTo(parent.start)
                 top.linkTo(backLink.bottom, margin = spacing.xs)
@@ -307,8 +316,14 @@ fun ProductServicesEnquiriesContent(
         // Subtitle: hidden while the chat is dragged up
         if (!isObotExpanded) Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onBackgroundMuted,
+            style = TextStyle(
+                fontFamily = OutfitFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 28.sp,
+                lineHeight = 44.sp,
+                letterSpacing = 0.sp
+            ),
+            color = Color(0xFF6F6664),
             modifier = Modifier.constrainAs(subtitleText) {
                 start.linkTo(parent.start)
                 top.linkTo(titleText.bottom, margin = spacing.xs)

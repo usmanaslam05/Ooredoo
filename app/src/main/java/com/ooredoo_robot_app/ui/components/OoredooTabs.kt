@@ -23,12 +23,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.RubikFamily
 import com.ooredoo_robot_app.core.design_system.theme.TabColor
 import com.ooredoo_robot_app.core.design_system.theme.TabTextColor
 
@@ -67,7 +71,7 @@ fun OoredooTabs(
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(PillShape)
-                    .background(if (isSelected) TabColor else Color.Transparent)
+                    .background(if (isSelected) Color(0xFFE5EFFF)  else Color.Transparent)
                     .selectable(
                         selected = isSelected,
                         role = Role.Tab,
@@ -75,6 +79,7 @@ fun OoredooTabs(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+
                 Text(
                     text = stringResource(
                         when (accountType) {
@@ -82,8 +87,14 @@ fun OoredooTabs(
                             AccountType.Business -> R.string.all_services_business_tab
                         }
                     ),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = if (isSelected) TabTextColor else colors.onBackgroundMuted
+                    style = TextStyle(
+                        fontFamily = RubikFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 28.sp,
+                        lineHeight = 42.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    color = if (isSelected) Color(0xFF0047BB) else Color(0xFF595959)
                 )
             }
         }

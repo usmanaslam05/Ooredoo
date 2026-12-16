@@ -55,9 +55,9 @@ object HomeMockData {
         ),
         HomeCategoryData(
             type = "tile",
-            id = "prepaid_plans",
-            title = "Prepaid Plans",
-            icon = "plan",
+            id = "get_esim",
+            title = "Get An E-Sim",
+            icon = "esim",
             style = "light"
         ),
         HomeCategoryData(

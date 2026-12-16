@@ -25,8 +25,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
@@ -38,6 +42,7 @@ import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
+import com.ooredoo_robot_app.core.design_system.theme.RubikFamily
 
 
 /** Colour variants of the small category tiles. */
@@ -110,7 +115,7 @@ fun CategoryTile(
         modifier = modifier
             .clip(shape)
             .background(c.background)
-            .border(1.5.dp, LineGrey, shape)
+            .border(1.5.dp, Color(0xFFD4D4D4), shape)
             .clickable(onClick = onClick)
             .padding(spacing.lg),
         verticalArrangement = Arrangement.SpaceBetween
@@ -162,8 +167,14 @@ fun CategoryTile(
             ){
                 Text(
                     text = displayedTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = c.text,
+                    style = TextStyle(
+                        fontFamily = RubikFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 28.sp,
+                        lineHeight = 28.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    color = Color(0xFF221E20),
                     modifier = Modifier.weight(1f)
                 )
 

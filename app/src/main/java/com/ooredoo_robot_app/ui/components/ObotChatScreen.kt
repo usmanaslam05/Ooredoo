@@ -94,9 +94,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
@@ -295,7 +299,23 @@ fun ObotChatScreen(
 //        )
 
         Text(
-            text = botName,
+            text = buildAnnotatedString {
+                withStyle(
+                    style = SpanStyle(
+                        color = BrandRed
+                    )
+                ) {
+                    append(stringResource(R.string.idle_wake_word_o))
+                }
+
+                withStyle(
+                    style = SpanStyle(
+                        color = Ink
+                    )
+                ) {
+                    append(stringResource(R.string.idle_wake_word_bot))
+                }
+            } ,
             style = MaterialTheme.typography.headlineMedium,
             color = colors.onBackground,
             modifier = Modifier.constrainAs(name) {

@@ -354,7 +354,7 @@ fun RepeatedSpeechRecognition(
 @Composable
 fun ChatFallBackPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        ChatFallBack(modifier = Modifier.padding(24.dp), isRepeatedSpeech = false)
+        ChatFallBack(modifier = Modifier.padding(24.dp), isRepeatedSpeech = true)
     }
 }
 

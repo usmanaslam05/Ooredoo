@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.BrandRedTint
 import com.ooredoo_robot_app.core.design_system.theme.BrandWhite
+import com.ooredoo_robot_app.core.design_system.theme.Ink
 import com.ooredoo_robot_app.core.design_system.theme.LoaderBackground
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
@@ -61,22 +63,33 @@ fun Loader(
     val spacing = OoredooTheme.spacing
 
     ConstraintLayout(modifier = modifier.fillMaxSize()) {
-        val (gridRef, messageRef, retryRef) = createRefs()
+        val (gridRef, messageRef, retryRef,loaderRef) = createRefs()
 
         /* Placeholder grid behind: 2 columns x 3 rows */
-        SkeletonGrid(
-            modifier = Modifier.fillMaxSize().constrainAs(gridRef) {
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                top.linkTo(parent.top)
-                bottom.linkTo(parent.bottom)
-                width = Dimension.fillToConstraints
-                height = Dimension.fillToConstraints
-            }
-        )
+//        SkeletonGrid(
+//            modifier = Modifier.fillMaxSize().constrainAs(gridRef) {
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                top.linkTo(parent.top)
+//                bottom.linkTo(parent.bottom)
+//                width = Dimension.fillToConstraints
+//                height = Dimension.fillToConstraints
+//            }
+//        )
 
         // message + button stay together in the vertical centre
 //        createVerticalChain(messageRef, retryRef, chainStyle = ChainStyle.Packed)
+
+
+        LinearProgressIndicator(
+            color = Ink,
+            trackColor = BrandWhite,
+            modifier = Modifier.constrainAs(loaderRef){
+                start.linkTo(messageRef.start)
+                end.linkTo(messageRef.end)
+                bottom.linkTo(messageRef.top, margin = OoredooTheme.spacing.sm)
+            }
+        )
 
         /* Error message chip */
         Row(
@@ -88,8 +101,8 @@ fun Loader(
                 .constrainAs(messageRef) {
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    top.linkTo(gridRef.top)
-                    bottom.linkTo(gridRef.bottom)
+//                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom, margin = 20.dp)
                 }
         ) {
 //            Icon(
@@ -99,14 +112,14 @@ fun Loader(
 //                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
 //            )
 
-            CircularProgressIndicator(
-                color = BrandWhite,
-                trackColor = BrandRed,
-                modifier = Modifier.size(
-                    OoredooTheme.sizes.iconSm
-                )
-            )
-            Spacer(Modifier.width(spacing.xs))
+//            CircularProgressIndicator(
+//                color = BrandWhite,
+//                trackColor = BrandRed,
+//                modifier = Modifier.size(
+//                    OoredooTheme.sizes.iconSm
+//                )
+//            )
+//            Spacer(Modifier.width(spacing.xs))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge,
