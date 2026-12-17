@@ -109,6 +109,7 @@ fun ServicesScreen(
     isQuickExplore: Boolean = false,
     initialServiceId: String? = null,
     onBack: () -> Unit = {},
+    onHomeCLick: () -> Unit,
     onOpenBooths: () -> Unit = {},
     onEndConversation: () -> Unit = {},
     allServicesViewModel: AllServicesViewModel = hiltViewModel(),
@@ -222,7 +223,8 @@ fun ServicesScreen(
             /* Start Speech Recognition */
             voiceCommandViewModel.startSpeechRecognition()
         },
-        recognizedText = recognizedText
+        recognizedText = recognizedText,
+        onHomeClick = onHomeCLick
     ) { expanded ->
         val serviceId = selectedServiceId
         if (showQuickExplore && serviceId == null) {
@@ -930,7 +932,8 @@ private fun ServicesPreviewFrame(
             isObotExpanded = true,
             showInputText = true,
             onStartSpeechRecognition = {},
-            recognizedText = ""
+            recognizedText = "",
+            onHomeClick = {}
         )
     }
 }

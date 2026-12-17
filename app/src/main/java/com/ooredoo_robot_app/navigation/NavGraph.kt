@@ -76,7 +76,15 @@ fun AppNavGraph(
                 isQuickExplore = checkNotNull(backStackEntry.arguments?.getBoolean(Screen.QuickExplore.quickExploreArg)),
                 onBack = { navController.popBackStack() },
                 onOpenBooths = { navController.navigate(Screen.Booths.route) },
-                onEndConversation = endConversation
+                onEndConversation = endConversation,
+                onHomeCLick = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
@@ -87,7 +95,15 @@ fun AppNavGraph(
         ) {
             ServicesScreen(
                 onBack = { navController.popBackStack() },
-                onEndConversation = endConversation
+                onEndConversation = endConversation,
+                onHomeCLick = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
         composable(
@@ -97,7 +113,15 @@ fun AppNavGraph(
             ServicesScreen(
                 initialServiceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
                 onBack = { navController.popBackStack() },
-                onEndConversation = endConversation
+                onEndConversation = endConversation,
+                onHomeCLick = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) {
+                            inclusive = false
+                        }
+                        launchSingleTop = true
+                    }
+                }
             )
         }
         composable(Screen.Booths.route) {

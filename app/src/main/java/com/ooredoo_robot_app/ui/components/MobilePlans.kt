@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +43,7 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.RoundShape
+import com.ooredoo_robot_app.core.design_system.theme.RubikFamily
 
 /** Tall "Mobile plans" tile (309 x 360 in Figma). */
 @Composable
@@ -144,8 +147,14 @@ fun MobilePlans(
             // Title
             Text(
                 text = displayedTitle,
-                style = MaterialTheme.typography.headlineLarge,
-                color = Color.Black,
+                style = TextStyle(
+                    fontFamily = RubikFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 48.sp,
+                    lineHeight = 48.sp,
+                    letterSpacing = (-0.48).sp
+                ),
+                color = Color(0xFF221E20),
                 modifier = Modifier.constrainAs(titleText) {
                     start.linkTo(parent.start, margin = spacing.xs)
                     end.linkTo(parent.end)

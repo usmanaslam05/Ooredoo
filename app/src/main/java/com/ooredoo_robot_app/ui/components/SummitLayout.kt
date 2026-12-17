@@ -48,7 +48,7 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 fun SummitLayout(
     title: String,
     subtitle: String,
-    icon: ImageVector,
+    icon: Int,
     image: Painter,
     modifier: Modifier = Modifier.width(454.dp), // pass a weight / fillMaxWidth to make it flexible
     onClick: () -> Unit = {}
@@ -103,7 +103,7 @@ fun SummitLayout(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(icon),
                     contentDescription = null,
                     tint = BrandRed,
                     modifier = Modifier.size(OoredooTheme.sizes.iconMd)
@@ -120,7 +120,7 @@ fun SummitLayoutPreview() {
         SummitLayout(
             title = stringResource(R.string.home_find_a_booth),
             subtitle = stringResource(R.string.home_booth_subtitle),
-            icon = Icons.Filled.LocationOn,
+            icon = R.drawable.ic_location,
             image = painterResource(R.drawable.promotional_bg)
         )
     }

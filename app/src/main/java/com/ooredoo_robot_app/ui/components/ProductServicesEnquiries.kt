@@ -83,8 +83,10 @@ fun ProductServicesEnquiries(
     onMessageSend: (String) -> Unit = {}, // typed chat message
     onObotExpandedChange: (Boolean) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
+    onHomeClick: () -> Unit,
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
+
 ){
 
     var showInputText by remember { mutableStateOf(showInputText) }
@@ -102,6 +104,8 @@ fun ProductServicesEnquiries(
             val (headerRef, contentRef, footerRef) = createRefs()
 
             OoredooHeader(
+                onHomeClick = onHomeClick,
+                showHomeButton = true,
                 showAccessibility = false,
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)
@@ -409,6 +413,7 @@ fun ProductServicesEnquiriesPreview(){
             showInputText = true,
             onStartSpeechRecognition = {},
             recognizedText = "",
+            onHomeClick = {},
             chatMessages = listOf(
                 ChatMessage(
                     text = "Question",

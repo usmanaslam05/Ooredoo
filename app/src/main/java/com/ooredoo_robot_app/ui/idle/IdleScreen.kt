@@ -265,7 +265,7 @@ private fun IdleScreenLayout(
                 )
                 .padding(top = OoredooTheme.spacing.lg)
         ) {
-            OoredooHeader(context)
+            OoredooHeader(context, showHomeButton = true)
             IdleScreenContent(
                 context = context,
                 state = state,

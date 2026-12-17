@@ -99,7 +99,7 @@ private fun tileColors(style: CategoryTileStyle): TileColors {
 @Composable
 fun CategoryTile(
     title: String? = null,
-    icon: Int = R.drawable.ic_home,
+    icon: Int = R.drawable.ic_home_1,
     style: CategoryTileStyle = CategoryTileStyle.Light,
     showSubtitle: Boolean = false,
     subtitle: String = "",
@@ -110,6 +110,10 @@ fun CategoryTile(
     val displayedTitle = title ?: stringResource(R.string.home_category_home_internet)
     val c = tileColors(style)
     val shape = RoundedCornerShape(OoredooTheme.radius.lg)
+
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val scale = screenWidthDp / 1080f
+
 
     Column(
         modifier = modifier
@@ -136,8 +140,8 @@ fun CategoryTile(
                 Icon(
                     painter = painterResource(icon),
                     contentDescription = null,
-                    tint = c.icon,
-                    modifier = Modifier.size(28.dp)
+                    tint = Color.Unspecified,
+//                    modifier = Modifier.size(28.dp)
                 )
             }
 

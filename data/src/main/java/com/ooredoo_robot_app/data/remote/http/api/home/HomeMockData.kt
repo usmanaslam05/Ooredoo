@@ -56,7 +56,7 @@ object HomeMockData {
         HomeCategoryData(
             type = "tile",
             id = "get_esim",
-            title = "Get An E-Sim",
+            title = "Get an eSIM",
             icon = "esim",
             style = "light"
         ),

@@ -320,7 +320,7 @@ private fun HomeCategoryTile(
         onClick = onClick,
         modifier = TileModifier,
         icon = when (category.iconKey) {
-            "home" -> R.drawable.ic_home
+            "home" -> R.drawable.ic_home_1
             "esim" -> R.drawable.ic_esim
             "business" -> R.drawable.ic_bag_unfilled
             else -> error("Unsupported home category icon: ${category.iconKey}")
@@ -634,14 +634,14 @@ private fun HomeScreenContent(
                 onClick = onOpenBooths,
                 subtitle = stringResource(R.string.home_booth_subtitle),
                 modifier = Modifier.weight(1f),
-                icon = Icons.Filled.LocationOn,
+                icon = R.drawable.ic_location,
                 image = painterResource(R.drawable.img_bg_booth)
             )
             SummitLayout(
                 title = stringResource(R.string.home_selfie_title),
                 subtitle = stringResource(R.string.home_selfie_subtitle),
                 modifier = Modifier.weight(1f),
-                icon = Icons.Filled.Face,
+                icon = R.drawable.ic_camera,
                 image = painterResource(R.drawable.img_bg_selfie)
             )
         }
