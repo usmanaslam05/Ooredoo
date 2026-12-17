@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
 import android.webkit.WebChromeClient
@@ -139,7 +141,7 @@ fun OoredooVideoView(
                     // FIXME: replace the Material play icon with the play icon from Figma
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Play video",
+                        contentDescription = stringResource(R.string.video_play_description),
                         tint = Color.White,
                         modifier = Modifier.size(56.dp)
                     )

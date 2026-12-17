@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +59,7 @@ private val CardShape = RoundedCornerShape(32.dp)
 @Composable
 fun Loader(
     modifier: Modifier = Modifier,
-    message: String = "Fetching the latest plans…",
+    message: String = stringResource(R.string.loader_message),
 ) {
     val spacing = OoredooTheme.spacing
 

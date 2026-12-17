@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,11 +59,11 @@ fun ChatFallBack(
     isRepeatedSpeech: Boolean,
     modifier: Modifier = Modifier,
     question: String = "Who's going to win the World Cup?",
-    title: String = "Ooh, that one's outside my circuits! ⚡",
-    message: String = "I'm your go-to for Ooredoo plans, devices and everything at the Summit. Want to try one of these?",
-    keepChattingLabel: String = "Browse Plans",
-    findBoothLabel: String = "Find a booth",
-    selfieLabel: String = "Take a Selfie",
+    title: String = stringResource(R.string.fallback_title),
+    message: String = stringResource(R.string.fallback_message),
+    keepChattingLabel: String = stringResource(R.string.fallback_browse_plans),
+    findBoothLabel: String = stringResource(R.string.home_find_a_booth),
+    selfieLabel: String = stringResource(R.string.fallback_selfie),
     onKeepChattingClick: () -> Unit = {},
     onFindBoothClick: () -> Unit = {},
     onSelfieClick: () -> Unit = {},
@@ -112,7 +113,7 @@ fun ChatFallBack(
             val (questionRef, titleRef, messageRef, keepRef, boothRef, selfieRef) = createRefs()
 
             Text(
-                text = "You asked: “$question”",
+                text = stringResource(R.string.fallback_you_asked, question),
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkMuted,
                 modifier = Modifier.constrainAs(questionRef) {
@@ -248,7 +249,7 @@ fun RepeatedSpeechRecognition(
 
         // Title
         Text(
-            text = "Sorry, I didn't catch that!",
+            text = stringResource(R.string.fallback_didnt_catch),
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontSize = 38.sp,
                 lineHeight = 42.sp,
@@ -264,7 +265,7 @@ fun RepeatedSpeechRecognition(
 
         // Subtitle
         Text(
-            text = "Please try speaking again or type your message instead.",
+            text = stringResource(R.string.fallback_speak_again),
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 24.sp,
                 lineHeight = 36.sp,
@@ -299,7 +300,7 @@ fun RepeatedSpeechRecognition(
             )
         ) {
             Text(
-                text = "Try Again",
+                text = stringResource(R.string.common_try_again),
                 fontSize = 22.sp,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.Bold,
@@ -333,7 +334,7 @@ fun RepeatedSpeechRecognition(
             )
         ) {
             Text(
-                text = "Type Instead",
+                text = stringResource(R.string.fallback_type_instead),
                 fontSize = 22.sp,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.Bold,

@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +61,7 @@ fun PlanCard(
     features: List<String>,
     qrPlan: String?,
     modifier: Modifier = Modifier,
-    period: String = "/month",
+    period: String = "/month", // see periodLabel
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {},
     isSwitchLayout: Boolean,
@@ -272,7 +274,7 @@ fun PlanCard(
                 )
 
                 Text(
-                    text = period,
+                    text = periodLabel(period),
                     style = MaterialTheme.typography.bodyMedium,
                     color = InkMuted,
                     modifier = Modifier.constrainAs(periodRef) {
@@ -327,7 +329,7 @@ fun PlanCard(
 //                }
                 ) {
                     Text(
-                        text = "View plan",
+                        text = stringResource(R.string.plan_view_plan),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )
@@ -359,7 +361,7 @@ fun PlanCard(
                         painter = painterResource(
                             com.ooredoo_robot_app.R.drawable.ic_qr_1
                         ),
-                        contentDescription = "Show QR code",
+                        contentDescription = stringResource(R.string.common_show_qr),
                         tint = Ink,
                         modifier = Modifier.size(32.dp)
                     )
@@ -394,7 +396,7 @@ fun PlanCardPreview() {
                 "500 local mins & SMS",
                 "Up to 300 intl mins"
             ),
-            isSwitchLayout = true,
+            isSwitchLayout = false,
             qrPlan = "as",
             modifier = Modifier
 //                .padding(24.dp)

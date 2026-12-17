@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -42,10 +44,9 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 fun ThanksForVisitingContent(
     modifier: Modifier = Modifier,
     isFeedbackSubmitted: Boolean,
-    title: String = if(isFeedbackSubmitted) "Thanks so much!" else "It was great chatting with you!",
-    message: String = if(isFeedbackSubmitted) "Your feedback helps me get better.\n" +
-            "See you next time!" else "For your privacy, this session has ended and your conversation won’t be saved here.",
-    privacyText: String = "Your chat has been cleared for privacy",
+    title: String = if(isFeedbackSubmitted) stringResource(R.string.thanks_title_feedback) else stringResource(R.string.thanks_title_chatting_excl),
+    message: String = if(isFeedbackSubmitted) stringResource(R.string.thanks_message_feedback) else stringResource(R.string.thanks_privacy),
+    privacyText: String = stringResource(R.string.thanks_chat_cleared),
     progress: Float = 0.5f,
     secondsLeft: Int = 3
 ) {
@@ -139,7 +140,7 @@ fun ThanksForVisitingContent(
         )
 
         Text(
-            text = "Returning to the welcome screen in $secondsLeft s",
+            text = stringResource(R.string.thanks_returning, secondsLeft),
             style = MaterialTheme.typography.bodySmall,
             color = InkMuted,
             textAlign = TextAlign.Center,

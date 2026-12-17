@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,8 +118,8 @@ fun SummitLayout(
 fun SummitLayoutPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         SummitLayout(
-            title = "Find a booth",
-            subtitle = "Booths, stages & talks",
+            title = stringResource(R.string.home_find_a_booth),
+            subtitle = stringResource(R.string.home_booth_subtitle),
             icon = Icons.Filled.LocationOn,
             image = painterResource(R.drawable.promotional_bg)
         )

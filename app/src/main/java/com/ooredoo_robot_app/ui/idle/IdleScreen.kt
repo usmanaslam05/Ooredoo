@@ -162,7 +162,7 @@ fun IdleScreen(
 
     LaunchedEffect(Unit) {
         screenViewModel.fetchPromotionData()
-
+        voiceCommandViewModel.setIsFromIdle(true)
         /* check for audio record permission */
         if(!hasAudioPermission){
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -230,8 +230,12 @@ fun IdleScreen(
             onStart = {
                 // leaving Idle for Home: stop the microphone and close the web socket
                 voiceCommandViewModel.stopAudioListening(
+                    closeWebSocketCOnnection = true,
                     onResult = {
-                        if(it) onStart()
+                        if(it) {
+                            voiceCommandViewModel.setIsFromIdle(false)
+                            onStart()
+                        }
                     }
                 )
             }
@@ -350,7 +354,7 @@ private fun IdleScreenContent(
 
             /* Heading */
             Text(
-                text = "YOUR AI GUIDE AT THE SUMMIT",
+                text = stringResource(R.string.idle_ai_guide_tagline),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontFamily = FontFamily(Font(R.font.rubik_semi_bold)),
                     fontWeight = FontWeight.SemiBold,

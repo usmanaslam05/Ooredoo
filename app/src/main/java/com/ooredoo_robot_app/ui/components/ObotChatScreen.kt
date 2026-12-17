@@ -127,18 +127,18 @@ data class ChatMessage(val text: String, val isUser: Boolean)
  */
 @Composable
 fun ObotChatScreen(
-    botName: String = "obot",
-    status: String = "Ready", // shown while connected: Ready, Listening, Thinking ...
+    botName: String = stringResource(R.string.chat_bot_name),
+    status: String = stringResource(R.string.bot_status_ready), // shown while connected: Ready, Listening, Thinking ...
     statusColor: Color = OnlineGreen, // shown while connected: Ready, Listening, Thinking ...
-    endLabel: String = "End conversation",
-    tryLabel: String = "Try:",
+    endLabel: String = stringResource(R.string.chat_end_conversation),
+    tryLabel: String = stringResource(R.string.chat_try),
     connectionStatus: WebSocketConnectionState = WebSocketConnectionState.Connected,
     isObotExpanded: Boolean = false,
     showInputText: Boolean = true,
     suggestions: List<String> = listOf(
-        "Best plan for travel?",
-        "Compare Plans",
-        "Show me unlimited family plans"
+        stringResource(R.string.chat_suggestion_travel),
+        stringResource(R.string.chat_suggestion_compare),
+        stringResource(R.string.chat_suggestion_family)
     ),
     messages: List<ChatMessage> = listOf(
         ChatMessage("Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.", isUser = false),
@@ -159,7 +159,7 @@ fun ObotChatScreen(
        It is only read in the layout phase, so dragging remeasures but never recomposes. */
     // 50% of the real screen height in px (the configuration is in dp of the system density, not the scaled one)
     val configuration = LocalConfiguration.current
-    val maxPanelHeightPx = configuration.screenHeightDp * (configuration.densityDpi / 160f) / 2f
+    val maxPanelHeightPx = configuration.screenHeightDp * (configuration.densityDpi / 170f) / 2f
     var extraPx by remember { mutableFloatStateOf(0f) }
     val appliedExtraPx = remember { intArrayOf(0) }
     val previewShrinkPx = remember { intArrayOf(0) } // how much the "last message" row has shrunk
@@ -244,7 +244,7 @@ fun ObotChatScreen(
                 .fillMaxWidth()
                 .background(colors.divider)
                 .constrainAs(divider) {
-                    top.linkTo(parent.top)
+                    top.linkTo(parent.top, margin = 5.dp)
                 },
             thickness = 2.dp
         )
@@ -361,16 +361,16 @@ fun ObotChatScreen(
                         status
                     }
                     is WebSocketConnectionState.Connecting -> {
-                        "Connecting ..."
+                        stringResource(R.string.footer_connecting)
                     }
                     is WebSocketConnectionState.Disconnected -> {
-                        "Offline"
+                        stringResource(R.string.chat_offline)
                     }
                     is WebSocketConnectionState.Disconnecting -> {
-                        "Disconnecting ..."
+                        stringResource(R.string.footer_disconnecting)
                     }
                     is WebSocketConnectionState.Failed -> {
-                        "Failed: ${connectionStatus.message}"
+                        stringResource(R.string.chat_failed, connectionStatus.message)
                     }
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -439,7 +439,7 @@ fun ObotChatScreen(
 
                 LastMessageRow(
                     text = lastMessage?.let {
-                        if (it.isUser) "You: ${it.text}" else "Obot: ${it.text}"
+                        stringResource(if (it.isUser) R.string.chat_you_prefix else R.string.chat_obot_prefix, it.text)
                     }.orEmpty(),
                     isThinking = isBotThinking,
                     onViewChat = { onExpandedChange(true) },
@@ -562,7 +562,7 @@ fun ObotChatScreen(
                                 top.linkTo(parent.top)
                                 bottom.linkTo(parent.bottom)
                             },
-                            text = "Type your question..."
+                            text = stringResource(R.string.chat_type_question)
                         )
                     }
                 },
@@ -600,7 +600,7 @@ fun ObotChatScreen(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_send),
-                    contentDescription = "Send message",
+                    contentDescription = stringResource(R.string.chat_send_message),
                     tint = Color.Unspecified
                 )
             }
@@ -661,7 +661,7 @@ private fun LastMessageRow(
         )
 
         Text(
-            text = "View chat",
+            text = stringResource(R.string.chat_view_chat),
             style = MaterialTheme.typography.labelMedium,
             color = BrandRed,
             modifier = Modifier
@@ -688,7 +688,7 @@ private fun LastMessageRow(
             ) {
                 ThinkingDots()
                 Text(
-                    text = "obot is thinking",
+                    text = stringResource(R.string.chat_obot_thinking),
                     style = MaterialTheme.typography.bodyMedium,
                     color = OoredooTheme.colors.onBackgroundMuted,
                     maxLines = 1

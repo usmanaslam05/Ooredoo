@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui
 
+import com.ooredoo_robot_app.R
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -36,7 +37,7 @@ fun rememberAudioListening(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) start(voiceCommandViewModel, connectOnStart, owner)
-        else Toast.makeText(context, "Microphone permission is required.", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, context.getString(R.string.mic_permission_required), Toast.LENGTH_SHORT).show()
     }
 
     val startListening = remember {

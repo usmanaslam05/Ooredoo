@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import com.ooredoo_robot_app.ui.BotStatus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,12 +62,14 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 fun ProductServicesEnquiries(
     title: String,
     subtitle: String,
-    backLabel: String = "Home",
+    backLabel: String = stringResource(R.string.header_home),
     isSwipeForMore: Boolean = false,
     onBack: () -> Unit = {},
     showRoundIcons: Boolean = true,
+    isObotExpanded: Boolean,
+    showInputText: Boolean,
     onEndConversation: () -> Unit = {},
-    footerSubtitle: String = "Ask in English or Arabic", // small text under "Tap to speak"
+    footerSubtitle: String = stringResource(R.string.footer_speak_subtitle), // small text under "Tap to speak"
     footerTitle: String? = null, // null = footer's own "Tap to speak"
     // voice footer state (defaults keep the old look for screens that are not wired yet)
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
@@ -82,7 +85,7 @@ fun ProductServicesEnquiries(
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ){
 
-    var showInputText by remember { mutableStateOf(false) }
+    var showInputText by remember { mutableStateOf(showInputText) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -112,6 +115,7 @@ fun ProductServicesEnquiries(
                 subtitle = subtitle,
                 backLabel = backLabel,
                 onBack = onBack,
+                isObotExpanded = isObotExpanded,
                 connectionStatus = connectionState,
                 botStatus = botStatus,
                 chatMessages = chatMessages,
@@ -162,8 +166,9 @@ fun ProductServicesEnquiries(
 @Composable
 fun ProductServicesEnquiriesContent(
     modifier: Modifier = Modifier,
-    backLabel: String = "Home",
+    backLabel: String = stringResource(R.string.header_home),
     isSwipeForMore: Boolean,
+    isObotExpanded: Boolean,
     showInputText: Boolean,
     connectionStatus: WebSocketConnectionState,
     botStatus: BotStatus = BotStatus.Ready,
@@ -179,7 +184,7 @@ fun ProductServicesEnquiriesContent(
     // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ) {
-    var isObotExpanded by remember { mutableStateOf(false) }
+    var isObotExpanded by remember { mutableStateOf(isObotExpanded) }
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
 
@@ -223,14 +228,14 @@ fun ProductServicesEnquiriesContent(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_qr),
-                        contentDescription = "QR code",
+                        contentDescription = stringResource(R.string.common_qr_code),
                         tint = BrandRed,
                         modifier = Modifier.size(OoredooTheme.sizes.iconSm)
                     )
                 }
 
                 Text(
-                    text = "Watch on your phone",
+                    text = stringResource(R.string.psi_watch_on_phone),
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White,
                     modifier = Modifier.constrainAs(label) {
@@ -257,7 +262,7 @@ fun ProductServicesEnquiriesContent(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 Text(
-                    text = "Swipe For More",
+                    text = stringResource(R.string.psi_swipe_for_more),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onBackgroundMuted
                 )
@@ -365,7 +370,7 @@ fun ProductServicesEnquiriesContent(
                 messages = chatMessages,
                 connectionStatus = connectionStatus,
                 isBotThinking = botStatus == BotStatus.Thinking,
-                status = botStatus.label,
+                status = stringResource(botStatus.labelRes),
                 statusColor = botStatus.color,
                 onExpandedChange = {
                     isObotExpanded = it
@@ -392,6 +397,8 @@ fun ProductServicesEnquiriesPreview(){
         ProductServicesEnquiries(
             title = "All Plans & Services",
             subtitle = "Plans, devices and more — for you or your business.",
+            isObotExpanded = true,
+            showInputText = true,
             chatMessages = listOf(
                 ChatMessage(
                     text = "Question",

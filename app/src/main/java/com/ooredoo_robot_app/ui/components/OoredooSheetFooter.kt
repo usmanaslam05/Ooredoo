@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,8 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun OoredooSheetFooter(
     modifier: Modifier = Modifier,
-    title: String = "Tap to speak",
-    subtitle: String = "Ask anything — your plan stays open",
+    title: String = stringResource(R.string.footer_tap_to_speak),
+    subtitle: String = stringResource(R.string.sheet_footer_subtitle),
     isListening: Boolean = false,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null, // microphone loudness 0..1, null = the wave moves on its own
@@ -84,7 +85,7 @@ fun OoredooSheetFooter(
             // FIXME: replace the Material icon with the microphone icon from Figma
             Icon(
                 imageVector = Icons.Default.Call,
-                contentDescription = "Tap to speak",
+                contentDescription = stringResource(R.string.footer_tap_to_speak),
                 tint = Color.White,
                 modifier = Modifier.size(32.dp)
             )
@@ -112,7 +113,7 @@ fun OoredooSheetFooter(
 
         if (showText) {
             Text(
-                text = if (isListening) botStatus.label else title,
+                text = if (isListening) stringResource(botStatus.labelRes) else title,
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
                 modifier = Modifier.constrainAs(titleRef) {
@@ -127,7 +128,7 @@ fun OoredooSheetFooter(
             )
 
             Text(
-                text = if (isListening) "Tap to stop" else subtitle,
+                text = if (isListening) stringResource(R.string.footer_tap_to_stop) else subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier.constrainAs(subtitleRef) {
@@ -156,7 +157,7 @@ fun OoredooSheetFooter(
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_stop),
-                contentDescription = "Tap to stop",
+                contentDescription = stringResource(R.string.footer_tap_to_stop),
                 tint = Color.Unspecified,
                 modifier = Modifier.size(28.dp)
             )

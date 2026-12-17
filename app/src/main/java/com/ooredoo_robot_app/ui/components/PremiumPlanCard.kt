@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,7 +66,7 @@ fun PremiumPlanCard(
     price: String,
     features: List<String>,
     modifier: Modifier = Modifier,
-    period: String = "/month",
+    period: String = "/month", // see periodLabel
     onViewPlanClick: () -> Unit = {},
     onQrClick: () -> Unit = {}
 ) {
@@ -221,7 +223,7 @@ fun PremiumPlanCard(
                     )
                     Spacer(Modifier.width(OoredooTheme.spacing.xs))
                     Text(
-                        text = period,
+                        text = periodLabel(period),
                         style = if (compactPeriod) {
                             MaterialTheme.typography.labelSmall
                         } else {
@@ -275,7 +277,7 @@ fun PremiumPlanCard(
             ) {
                 Text(
 //                modifier = Modifier.padding(vertical = OoredooTheme.spacing.sm, horizontal = OoredooTheme.spacing.sm),
-                    text = "View plan",
+                    text = stringResource(R.string.plan_view_plan),
                     style = MaterialTheme.typography.titleMedium,
                     color = Ink
                 )
@@ -304,7 +306,7 @@ fun PremiumPlanCard(
             ) {
                 Icon(
                     painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_qr_1),
-                    contentDescription = "Show QR code",
+                    contentDescription = stringResource(R.string.common_show_qr),
                     tint = Gold,
                     modifier = Modifier.size(32.dp)
                 )

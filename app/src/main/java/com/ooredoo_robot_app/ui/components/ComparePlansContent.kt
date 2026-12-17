@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,7 +85,7 @@ fun ComparePlansContent(
         val (listRef, countRef, compareRef) = createRefs()
 
         Text(
-            text = "COMPARE PLANS",
+            text = stringResource(R.string.compare_plans_label),
             style = MaterialTheme.typography.labelMedium,
             color = BrandRed,
             modifier = Modifier.constrainAs(categoryRef) {
@@ -94,7 +95,7 @@ fun ComparePlansContent(
         )
 
         Text(
-            text = "Compare with...",
+            text = stringResource(R.string.compare_with),
             style = MaterialTheme.typography.displayMedium,
             color = Ink,
             modifier = Modifier.constrainAs(titleRef) {
@@ -115,11 +116,11 @@ fun ComparePlansContent(
                     end.linkTo(parent.end, margin = 56.dp)
                 }
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = Ink, modifier = Modifier.size(32.dp))
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Ink, modifier = Modifier.size(32.dp))
         }
 
         Text(
-            text = "Pick up to 2 plans to compare with $planName.",
+            text = stringResource(R.string.compare_pick_up_to_two, planName),
             style = MaterialTheme.typography.titleLarge,
             color = InkMuted,
             modifier = Modifier.constrainAs(subtitleRef) {
@@ -165,7 +166,7 @@ fun ComparePlansContent(
 
         /* Footer */
         Text(
-            text = "$selectedCount plans selected",
+            text = stringResource(R.string.compare_plans_selected, selectedCount),
             style = MaterialTheme.typography.titleLarge,
             color = InkMuted,
             modifier = Modifier.constrainAs(countRef) {
@@ -193,7 +194,7 @@ fun ComparePlansContent(
         ) {
             Icon(painter = painterResource(R.drawable.ic_compare), contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
             Text(
-                text = "Compare $selectedCount plans",
+                text = stringResource(R.string.compare_n_plans, selectedCount),
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White
             )
@@ -236,9 +237,9 @@ private fun ComparePlanRow(
                 }
         ) {
             if (plan.isCurrent) {
-                Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = "Current plan", tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.compare_current_plan), tint = Color.White, modifier = Modifier.size(28.dp))
             } else if (plan.isSelected) {
-                Icon(painter = painterResource(R.drawable.ic_tick), contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(28.dp))
+                Icon(painter = painterResource(R.drawable.ic_tick), contentDescription = stringResource(R.string.common_selected), tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
 
@@ -254,7 +255,7 @@ private fun ComparePlanRow(
 
         if (plan.isCurrent) {
             Text(
-                text = "Current",
+                text = stringResource(R.string.compare_current),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White,
                 modifier = Modifier
@@ -283,7 +284,7 @@ private fun ComparePlanRow(
         )
 
         Text(
-            text = "/mo",
+            text = stringResource(R.string.per_month_short),
             style = MaterialTheme.typography.bodyMedium,
             color = InkMuted,
             modifier = Modifier.constrainAs(periodRef) {

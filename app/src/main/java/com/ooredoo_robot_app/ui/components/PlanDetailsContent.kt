@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -136,7 +137,7 @@ fun PlanDetailsContent(
                     end.linkTo(parent.end, margin = 36.dp)
                 }
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = Ink, modifier = Modifier.size(28.dp))
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Ink, modifier = Modifier.size(28.dp))
         }
 
         /* QR button (optional) */
@@ -155,7 +156,7 @@ fun PlanDetailsContent(
                         end.linkTo(closeRef.start, margin = 16.dp)
                     }
             ) {
-                Icon(painter = painterResource(R.drawable.ic_qr), contentDescription = "Show QR code", tint = Ink, modifier = Modifier.size(28.dp))
+                Icon(painter = painterResource(R.drawable.ic_qr), contentDescription = stringResource(R.string.common_show_qr), tint = Ink, modifier = Modifier.size(28.dp))
             }
         }
 
@@ -227,7 +228,7 @@ fun PlanDetailsContent(
         )
 
         Text(
-            text = "TERMS & CONDITIONS",
+            text = stringResource(R.string.plan_terms_conditions),
             style = MaterialTheme.typography.labelMedium,
             color = InkMuted,
             modifier = Modifier.constrainAs(termsTitleRef) {
@@ -308,7 +309,7 @@ fun PlanDetailsContent(
             )
 
             Text(
-                text = period,
+                text = periodLabel(period),
                 style = MaterialTheme.typography.bodyLarge,
                 color = InkMuted,
                 modifier = Modifier.constrainAs(periodRef) {
@@ -350,7 +351,7 @@ fun PlanDetailsContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ){
                     Icon(painter = painterResource(R.drawable.ic_compare), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
-                    Text("Compare", style = MaterialTheme.typography.titleMedium, color = Ink)
+                    Text(stringResource(R.string.plan_compare), style = MaterialTheme.typography.titleMedium, color = Ink)
                 }
             }
 
@@ -381,7 +382,7 @@ fun PlanDetailsContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ){
 
-                        Text("Select plan", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Text(stringResource(R.string.plan_select_plan), style = MaterialTheme.typography.titleMedium, color = Color.White)
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                 }

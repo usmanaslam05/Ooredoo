@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -107,7 +108,7 @@ fun ObotSadIcon(
         // Place your icon here
         Icon(
             painter = painterResource(R.drawable.ic_obot_1),
-            contentDescription = "Obot sad",
+            contentDescription = stringResource(R.string.chat_obot_sad),
             tint = Color.Unspecified,
             modifier = Modifier.size(faceSize)
         )

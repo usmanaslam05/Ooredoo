@@ -4,9 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesAudience
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,6 +63,7 @@ import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.CheckBoxItem
 import com.ooredoo_robot_app.ui.components.OoredooCheckBoxGrid
@@ -90,6 +93,8 @@ import com.ooredoo_robot_app.ui.components.QRCodeScanner
 import com.ooredoo_robot_app.ui.components.SheetFeature
 import com.ooredoo_robot_app.ui.components.SheetTerm
 import com.ooredoo_robot_app.ui.components.UnableToLoad
+import com.ooredoo_robot_app.ui.components.QuickExploreContent
+import com.ooredoo_robot_app.ui.home.HomeScreenViewModel
 import com.ooredoo_robot_app.ui.rememberAudioListening
 import com.ooredoo_robot_app.utils.extensions.toQrCode
 import kotlinx.coroutines.launch
@@ -101,11 +106,15 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ServicesScreen(
+    isQuickExplore: Boolean = false,
     initialServiceId: String? = null,
     onBack: () -> Unit = {},
+    onOpenBooths: () -> Unit = {},
     onEndConversation: () -> Unit = {},
     allServicesViewModel: AllServicesViewModel = hiltViewModel(),
     plansViewModel: PlansViewModel = hiltViewModel(),
+    // quick explore shows the same categories as Home
+    homeScreenViewModel: HomeScreenViewModel = hiltViewModel(),
     // Activity-scoped: the same instance (socket + listening state) Home uses.
     voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
@@ -121,8 +130,11 @@ fun ServicesScreen(
 
     /* Which content is shown: null = services list, an id = the plans of that service */
     var selectedServiceId by rememberSaveable { mutableStateOf(initialServiceId?.let(::categoryOfServiceId)) }
+    // quick explore is the first content; any tile leaves it (back then goes to the services list / previous screen)
+    var showQuickExplore by rememberSaveable { mutableStateOf(isQuickExplore) }
+    val homeCategories by homeScreenViewModel.homeCategories.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(AccountType.Personal) }
-    var isObotExpanded by remember { mutableStateOf(false) }
+    var isObotExpanded by remember { mutableStateOf(if(isQuickExplore) isQuickExplore else false) }
     val lazyListState = rememberLazyListState()
 
     val servicesState by allServicesViewModel.uiState.collectAsStateWithLifecycle()
@@ -130,6 +142,7 @@ fun ServicesScreen(
     val businessContent by allServicesViewModel.businessContent.collectAsStateWithLifecycle()
     val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(Unit) { if (isQuickExplore) homeScreenViewModel.getAllHomeCategories() }
     // services are fetched on every landing
     LaunchedEffect(Unit) { allServicesViewModel.fetchAllServices() }
     // selectedServiceId is the category name; the tab says personal (B2C) or business (B2B)
@@ -168,29 +181,36 @@ fun ServicesScreen(
     val goBack = { if (showPlans && openedFromList) selectedServiceId = null else onBack() }
 
     ProductServicesEnquiries(
-        title = if (showPlans) catalog?.title ?: "Plans & services" else stringResource(R.string.all_services_title),
-        subtitle = if (showPlans) catalog?.subtitle ?: "Loading plans and products..."
+        title = if (showPlans) catalog?.title ?: stringResource(R.string.plans_and_services)
+        else if (showQuickExplore) stringResource(R.string.quick_explore_title)
+        else stringResource(R.string.all_services_title),
+        subtitle = if (showPlans) catalog?.let { stringResource(R.string.plans_catalog_subtitle, it.plans.size) }
+            ?: stringResource(R.string.plans_loading_subtitle)
+        else if (showQuickExplore) stringResource(R.string.quick_explore_subtitle)
         else stringResource(R.string.all_services_subtitle),
         backLabel = when {
             !showPlans -> stringResource(R.string.header_home)
-            openedFromList -> "All categories"
+            openedFromList -> stringResource(R.string.all_categories)
             else -> stringResource(R.string.header_home)
         },
         // same status as the chat: Ready, Listening, Thinking ..., Speaking ...
-        footerTitle = if (isListening) botStatus.label else "Tap to speak",
+        footerTitle = if (isListening) stringResource(botStatus.labelRes) else stringResource(R.string.footer_tap_to_speak),
         footerSubtitle = when {
-            isListening -> "Tap to stop"
-            showPlans -> catalog?.footerSubtitle ?: "Ask about plans and services"
-            else -> "Ask in english or arabic"
+            isListening -> stringResource(R.string.footer_tap_to_stop)
+            showPlans -> catalog?.let { stringResource(R.string.plans_footer_ask_about, it.title) }
+                ?: stringResource(R.string.plans_footer_default)
+            else -> stringResource(R.string.footer_speak_subtitle)
         },
         connectionState = connectionState,
         isListening = isListening,
+        isObotExpanded = isObotExpanded,
+        showInputText = isQuickExplore,
         audioLevel = { audioLevel.value },
         botStatus = botStatus,
         chatMessages = chatMessages,
         onSpeakClick = startAudioListening,
         // explicit stop: stops the microphone and closes the web socket
-        onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) },
+        onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) },
         onMessageSend = voiceCommandViewModel::sendTypedMessage,
         isSwipeForMore = showSwipeForMore,
         onBack = goBack,
@@ -199,46 +219,65 @@ fun ServicesScreen(
         onObotExpandedChange = { isObotExpanded = it }
     ) { expanded ->
         val serviceId = selectedServiceId
-        if (serviceId == null) {
-            AllServicesBody(
-                content = when (selectedTab) {
-                    AccountType.Personal -> personalContent
-                    AccountType.Business -> businessContent
+        if (showQuickExplore && serviceId == null) {
+            QuickExploreContent(
+                categories = homeCategories,
+                // same as Home: every category opens the postpaid plans, "View all services" the list
+                onOpenPlans = {
+                    showQuickExplore = false
+                    selectedServiceId = categoryOfServiceId("postpaid")
                 },
-                uiState = servicesUiState,
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it },
+                onOpenAllServices = { showQuickExplore = false },
+                onOpenBooths = onOpenBooths,
+                onOpenSelfie = {},
+                onOpenBestPlan = {},
                 isObotExpanded = expanded,
-                lazyListState = lazyListState,
-                onOpenPlans = { selectedServiceId = it.title }, // title = the API category
-                onRetry = {
-                    allServicesViewModel.fetchAllServices()
-                },
-                onBrowseOther = goBack
+                modifier = Modifier.fillMaxWidth()
+//                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState())
             )
         } else {
-            // a new service starts with fresh plan tabs and sheets
-            key(serviceId) {
-                PlansContent(
-                    catalog = catalog,
-                    uiState = plansState.uiState,
-                    isObotExpanded = expanded,
-                    onRetry = {
-                        plansViewModel.loadPlans(
-                            category = serviceId,
-                            audience = when (selectedTab) {
-                                AccountType.Personal -> AllServicesAudience.Personal
-                                AccountType.Business -> AllServicesAudience.Business
-                            }
-                        )
+            if (serviceId == null) {
+                AllServicesBody(
+                    content = when (selectedTab) {
+                        AccountType.Personal -> personalContent
+                        AccountType.Business -> businessContent
                     },
-                    onBrowseOther = goBack,
-                    isListening = isListening,
-                    botStatus = botStatus,
-                    audioLevel = { audioLevel.value },
-                    onSpeakClick = startAudioListening,
-                    onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) }
+                    uiState = servicesUiState,
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it },
+                    isObotExpanded = expanded,
+                    lazyListState = lazyListState,
+                    onOpenPlans = { selectedServiceId = it.title }, // title = the API category
+                    onRetry = {
+                        allServicesViewModel.fetchAllServices()
+                    },
+                    onBrowseOther = goBack
                 )
+            } else {
+                // a new service starts with fresh plan tabs and sheets
+                key(serviceId) {
+                    PlansContent(
+                        catalog = catalog,
+                        uiState = plansState.uiState,
+                        isObotExpanded = expanded,
+                        onRetry = {
+                            plansViewModel.loadPlans(
+                                category = serviceId,
+                                audience = when (selectedTab) {
+                                    AccountType.Personal -> AllServicesAudience.Personal
+                                    AccountType.Business -> AllServicesAudience.Business
+                                }
+                            )
+                        },
+                        onBrowseOther = goBack,
+                        isListening = isListening,
+                        botStatus = botStatus,
+                        audioLevel = { audioLevel.value },
+                        onSpeakClick = startAudioListening,
+                        onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) }
+                    )
+                }
             }
         }
     }
@@ -278,7 +317,7 @@ private fun QuestionSheet(title: String, onDismiss: () -> Unit) {
     ) {
         QuestionContent(
             modifier = Modifier.height(900.dp),
-            questionLabel = "Question",
+            questionLabel = stringResource(R.string.question_label),
             title = title,
             progress = 1f,
             selectedCount = selected.size,
@@ -367,7 +406,6 @@ private fun AllServicesBody(
                         contentAlignment = Alignment.Center
                     ) {
                         UnableToLoad(
-                            message = uiState.msg,
                             onRetryClick = onRetry,
                             onBrowseOtherClick = onBrowseOther
                         )
@@ -470,7 +508,7 @@ private fun PlansContent(
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {}
 ) {
-    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedCategory by remember { mutableStateOf(AllTabKey) }
 
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
     var selectedPlan by remember { mutableStateOf<PlanOffer?>(null) }
@@ -510,7 +548,7 @@ private fun PlansContent(
         }
     }
     val compareTabs = remember(catalog) {
-        listOf("Suggested") + catalog?.plans.orEmpty()
+        listOf(SuggestedTabKey) + catalog?.plans.orEmpty()
             .map { it.category }
             .filter(String::isNotBlank)
             .distinct()
@@ -522,7 +560,7 @@ private fun PlansContent(
         comparePlans.filter { plan ->
             when (selectedCategory) {
                 null -> true
-                "Suggested" -> plan.category == selectedPlan?.category
+                SuggestedTabKey -> plan.category == selectedPlan?.category
                 else -> plan.category == selectedCategory
             }
         }
@@ -554,7 +592,7 @@ private fun PlansContent(
                 ){
                     planCategories(catalog).forEach { category ->
                         PlanTab(
-                            text = category,
+                            text = tabLabel(category),
                             isSelected = selectedCategory == category,
                             onClick = { selectedCategory = category }
                         )
@@ -585,7 +623,6 @@ private fun PlansContent(
                 when (uiState) {
                     BaseUiState.Idle, BaseUiState.Loading -> Loader()
                     is BaseUiState.Error<*> -> UnableToLoad(
-                        message = uiState.msg,
                         onRetryClick = onRetry,
                         onBrowseOtherClick = onBrowseOther,
                         modifier = Modifier.align(Alignment.Center)
@@ -603,7 +640,7 @@ private fun PlansContent(
                         isSwitchLayout = listOf("switch", "add", "ons")
                             .any { catalog?.title?.contains(it, ignoreCase = true) == true },
                         plans = catalog?.plans.orEmpty()
-                            .filter { selectedCategory == "All" || it.category == selectedCategory }
+                            .filter { selectedCategory == AllTabKey || it.category == selectedCategory }
                     )
                 }
             }
@@ -647,7 +684,7 @@ private fun PlansContent(
                 // FIXME: replace Home placeholders with the real icons and plan details from the API
                 val icon = Icons.Default.Home
                 PlanDetailsContent(
-                    category = "${plan.category} plans",
+                    category = stringResource(R.string.plan_category_plans, plan.category),
                     title = plan.name,
                     tabs = planTabs.map { it.title },
                     selectedTabIndex = selectedSheetTab,
@@ -695,7 +732,7 @@ private fun PlansContent(
         ) {
             ComparePlansContent(
                 planName = selectedPlan?.name ?: "",
-                tabs = compareTabs,
+                tabs = compareTabs.map { tabLabel(it) },
                 selectedTabIndex = compareTab.coerceIn(0, (compareTabs.size - 1).coerceAtLeast(0)),
                 plans = visibleComparePlans,
                 totalSelectedCount = comparePlans.count { it.isSelected || it.isCurrent },
@@ -744,20 +781,23 @@ private fun PlansContent(
             ) {
                 val newlyIncludedFeature = other.features.firstOrNull { it !in current.features }
                 ComparePlansDetailsContent(
-                    title = " ${current.category} ${current.name.removePrefix(current.category).trim()} vs " +
-                            other.name.removePrefix(current.category).trim(),
+                    title = stringResource(
+                        R.string.compare_title_vs,
+                        "${current.category} ${current.name.removePrefix(current.category).trim()}",
+                        other.name.removePrefix(current.category).trim()
+                    ),
                     insight = newlyIncludedFeature?.let {
-                        "${other.name} includes $it, which is not listed for ${current.name}."
-                    } ?: "Both plans have the same listed features.",
-                    firstPlan = CompareColumn("Current", current.name.removePrefix(current.category).trim(), current.price),
+                        stringResource(R.string.compare_insight_extra, other.name, it, current.name)
+                    } ?: stringResource(R.string.compare_insight_same),
+                    firstPlan = CompareColumn(stringResource(R.string.compare_current), current.name.removePrefix(current.category).trim(), current.price),
                     secondPlan = CompareColumn(current.category, other.name.removePrefix(current.category).trim(), other.price),
                     rows = (current.features + other.features).distinct().map { feature ->
                         CompareRow(
                             feature,
-                            if (feature in current.features) CompareValue("Included")
-                            else CompareValue("Not included", CompareValueType.NotIncluded),
-                            if (feature in other.features) CompareValue("Included")
-                            else CompareValue("Not included", CompareValueType.NotIncluded)
+                            if (feature in current.features) CompareValue(stringResource(R.string.compare_included))
+                            else CompareValue(stringResource(R.string.compare_not_included), CompareValueType.NotIncluded),
+                            if (feature in other.features) CompareValue(stringResource(R.string.compare_included))
+                            else CompareValue(stringResource(R.string.compare_not_included), CompareValueType.NotIncluded)
                         )
                     },
                     modifier = Modifier
@@ -785,7 +825,7 @@ private fun PlansContent(
             containerColor = Color.White
         ) {
             QRCodeScanner(
-                category = "${qrPlan?.category ?: ""} plans",
+                category = stringResource(R.string.plan_category_plans, qrPlan?.category.orEmpty()),
                 title = qrPlan?.name ?: "",
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 onCloseClick = {
@@ -821,7 +861,18 @@ private fun categoryOfServiceId(id: String): String = when (id.lowercase()) {
 }
 
 private fun planCategories(catalog: PlansCatalog?): List<String> =
-    listOf("All") + catalog?.plans?.map { it.category }?.distinct().orEmpty()
+    listOf(AllTabKey) + catalog?.plans?.map { it.category }?.distinct().orEmpty()
+
+// The tab keys are only used to filter the plans, the visitor sees the translated label.
+private const val AllTabKey = "All"
+private const val SuggestedTabKey = "Suggested"
+
+@Composable
+private fun tabLabel(key: String): String = when (key) {
+    AllTabKey -> stringResource(R.string.tab_all)
+    SuggestedTabKey -> stringResource(R.string.tab_suggested)
+    else -> key
+}
 
 /* ---------------------------------- Previews ----------------------------------
  * ServicesScreen itself needs Hilt view models, so the previews show the same frame with its two contents. */
@@ -869,7 +920,9 @@ private fun ServicesPreviewFrame(
             title = title,
             subtitle = subtitle,
             chatMessages = PreviewChat,
-            content = content
+            content = content,
+            isObotExpanded = true,
+            showInputText = true
         )
     }
 }

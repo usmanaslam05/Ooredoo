@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,12 +63,13 @@ data class RatingOption(
 )
 
 // FIXME: replace the Home placeholders with the smiley icons from Figma (very bad, bad, okay, good, great)
-private val defaultRatings = listOf(
-    RatingOption("Very bad", R.drawable.ic_angry),
-    RatingOption("Bad", R.drawable.ic_sad_1),
-    RatingOption("Okay", R.drawable.ic_neutral),
-    RatingOption("Good", R.drawable.ic_happy),
-    RatingOption("Great", R.drawable.ic_very_happy)
+@Composable
+private fun defaultRatings() = listOf(
+    RatingOption(stringResource(R.string.rating_very_bad), R.drawable.ic_angry),
+    RatingOption(stringResource(R.string.rating_bad), R.drawable.ic_sad_1),
+    RatingOption(stringResource(R.string.rating_okay), R.drawable.ic_neutral),
+    RatingOption(stringResource(R.string.rating_good), R.drawable.ic_happy),
+    RatingOption(stringResource(R.string.rating_great), R.drawable.ic_very_happy)
 )
 
 /** "How was your session?" feedback: smiley rating, optional comment, Skip and Submit buttons. */
@@ -75,7 +77,7 @@ private val defaultRatings = listOf(
 fun SessionRatingContent(
     isLoading: Boolean,
     modifier: Modifier = Modifier,
-    ratings: List<RatingOption> = defaultRatings,
+    ratings: List<RatingOption> = defaultRatings(),
     selectedRating: Int? = null,
     comment: String = "",
     onRatingSelected: (Int) -> Unit = {},
@@ -111,7 +113,7 @@ fun SessionRatingContent(
 
 
         Text(
-            text = "HOW DID I DO TODAY??",
+            text = stringResource(R.string.rating_title),
             style = TextStyle(
                 fontFamily = OutfitFamily,
                 fontWeight = FontWeight.Black,
@@ -130,7 +132,7 @@ fun SessionRatingContent(
         )
 
         Text(
-            text = "We’d love to know your feedback. How was this session?",
+            text = stringResource(R.string.rating_subtitle),
             style = TextStyle(
                 fontFamily = OutfitFamily,
                 fontWeight = FontWeight.Normal,
@@ -201,7 +203,7 @@ fun SessionRatingContent(
                 Box(modifier = Modifier.padding(horizontal = 28.dp, vertical = 24.dp)) {
                     if (comment.isEmpty()) {
                         Text(
-                            text = "Add a comment",
+                            text = stringResource(R.string.rating_add_comment),
                             style = MaterialTheme.typography.titleLarge,
                             color = InkMuted
                         )
@@ -265,7 +267,7 @@ fun SessionRatingContent(
                 )
             } else {
                 Text(
-                    text = "Submit",
+                    text = stringResource(R.string.rating_submit),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
@@ -273,7 +275,7 @@ fun SessionRatingContent(
         }
 
         Text(
-            text = "Your feedback helps us make the next session better.",
+            text = stringResource(R.string.rating_footer),
             style = MaterialTheme.typography.bodyMedium,
             color = InkMuted,
             textAlign = TextAlign.Center,

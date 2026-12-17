@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,9 +56,9 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun ThanksForVisiting(
     modifier: Modifier = Modifier,
-    title: String = "It was great chatting with you.",
-    message: String = "Have a wonderful day!",
-    privacyText: String = "For your privacy, this session has ended and your conversation won’t be saved here.",
+    title: String = stringResource(R.string.thanks_title_chatting),
+    message: String = stringResource(R.string.thanks_message_day),
+    privacyText: String = stringResource(R.string.thanks_privacy),
     progress: Float = 0.2f,
     secondsLeft: Int = 3
 ) {
@@ -201,7 +202,7 @@ fun ThanksForVisiting(
             )
 
             Text(
-                text = "Returning to the welcome screen in $secondsLeft s",
+                text = stringResource(R.string.thanks_returning, secondsLeft),
                 style = MaterialTheme.typography.bodySmall,
                 color = NightMuted,
                 textAlign = TextAlign.Center,

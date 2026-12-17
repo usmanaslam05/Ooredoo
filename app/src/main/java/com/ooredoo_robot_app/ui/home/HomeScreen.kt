@@ -104,7 +104,7 @@ fun HomeScreen(
     voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
     onOpenPlans: () -> Unit = {},
-    onOpenAllServices: () -> Unit = {},
+    onOpenAllServices: (isQuickExplore: Boolean) -> Unit = {_,->},
     onOpenBooths: () -> Unit = {},
     onHomeClick: () -> Unit = {}
 ){
@@ -187,7 +187,7 @@ fun HomeScreen(
         onHomeClick = onHomeClick,
         onSpeakClick = startAudioListening,
         // explicit stop: stops the microphone and closes the web socket
-        onStopClick = { voiceCommandViewModel.stopAudioListening(onResult = {}) },
+        onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false,onResult = {}) },
 //        onSpeakClick = {
 //            voiceCommandViewModel.establishWebSocketConnection()
 //        },
@@ -211,7 +211,7 @@ private fun HomeScreenLayout(
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     onOpenPlans: () -> Unit,
-    onOpenAllServices: () -> Unit,
+    onOpenAllServices: (isQuickExplore: Boolean) -> Unit,
     onOpenBooths: () -> Unit,
     onHomeClick: () -> Unit,
     onSpeakClick: () -> Unit,
@@ -271,24 +271,29 @@ private fun HomeScreenLayout(
                 onSpeakClick = {
                     onSpeakClick()
                 },
+                onTypeClick = {
+                    /* Here we will  */
+                    onOpenAllServices(true)
+                },
                 // same status as the chat: Ready, Listening, Thinking ..., Speaking ...
                 speakTitle = when(connectionState){
-                    is WebSocketConnectionState.Connecting -> "Connecting ..."
-                    is WebSocketConnectionState.Disconnecting -> "Disconnecting ..."
-                    is WebSocketConnectionState.Disconnected -> "Tap to speak"
+                    is WebSocketConnectionState.Connecting -> stringResource(R.string.footer_connecting)
+                    is WebSocketConnectionState.Disconnecting -> stringResource(R.string.footer_disconnecting)
+                    is WebSocketConnectionState.Disconnected -> stringResource(R.string.footer_tap_to_speak)
                     is WebSocketConnectionState.Failed -> connectionState.message
                     is WebSocketConnectionState.Connected -> {
-                        if(isListening) botStatus.label else "Tap to speak"
+                        if(isListening) stringResource(botStatus.labelRes) else stringResource(R.string.footer_tap_to_speak)
                     }
                 },
                 speakSubtitle = when(connectionState){
                     is WebSocketConnectionState.Connected -> {
-                        if(isListening) "Tap to stop" else "Ask in english or arabic"
+                        if(isListening) stringResource(R.string.footer_tap_to_stop) else stringResource(R.string.footer_speak_subtitle)
                     }
+                    is WebSocketConnectionState.Disconnected -> stringResource(R.string.footer_speak_subtitle)
                     else -> ""
                 },
                 connectionState = connectionState,
-                showRoundButtons = false,
+                showRoundButtons = true,
                 modifier = Modifier
                     .padding(horizontal = OoredooTheme.spacing.screenHorizontal)
                     .constrainAs(footerRef) {
@@ -338,7 +343,7 @@ private fun HomeScreenContent(
     promotionLoader: Boolean,
     categoriesLoader: Boolean,
     onOpenPlans: () -> Unit,
-    onOpenAllServices: () -> Unit,
+    onOpenAllServices: (isQuickExplore: Boolean) -> Unit,
     onOpenBooths: () -> Unit,
     modifier: Modifier = Modifier
 ){
@@ -512,7 +517,7 @@ private fun HomeScreenContent(
                             }
                             CategoryTile(
                                 title = stringResource(R.string.home_category_all_services),
-                                onClick = onOpenAllServices,
+                                onClick = { onOpenAllServices(false) },
                                 modifier = TileModifier,
                                 icon = R.drawable.ic_view_all_services,
                                 style = CategoryTileStyle.Light

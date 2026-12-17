@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,9 +88,10 @@ fun ComparePlansDetailsContent(
             .padding(bottom = 24.dp)
     ) {
         val (categoryRef, titleRef, closeRef, insightRef, tableRef, countRef, closeComparisonRef, switchRef) = createRefs()
+        var showDifferencesOnly by remember { mutableStateOf(false) }
 
         Text(
-            text = "COMPARE PLANS",
+            text = stringResource(R.string.compare_plans_label),
             style = MaterialTheme.typography.labelMedium,
             color = BrandRed,
             modifier = Modifier.constrainAs(categoryRef) {
@@ -112,11 +118,12 @@ fun ComparePlansDetailsContent(
                 .background(Paper)
                 .clickable(onClick = onCloseClick)
                 .constrainAs(closeRef) {
-                    top.linkTo(parent.top, margin = 40.dp)
+                    top.linkTo(categoryRef.top)
                     end.linkTo(parent.end, margin = 56.dp)
+                    bottom.linkTo(categoryRef.bottom)
                 }
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = Ink, modifier = Modifier.size(32.dp))
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Ink, modifier = Modifier.size(32.dp))
         }
 
         /* Obot insight */
@@ -141,11 +148,11 @@ fun ComparePlansDetailsContent(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ){
             Switch(
-                checked = false,
-                onCheckedChange = {},
+                checked = showDifferencesOnly,
+                onCheckedChange = { showDifferencesOnly = it },
             )
 
-            Text("Show differences only")
+            Text(stringResource(R.string.compare_show_differences))
 
         }
 
@@ -155,7 +162,7 @@ fun ComparePlansDetailsContent(
         CompareTable(
             firstPlan = firstPlan,
             secondPlan = secondPlan,
-            rows = rows,
+            rows = if (showDifferencesOnly) rows.filter { it.first != it.second } else rows,
             modifier = Modifier.constrainAs(tableRef) {
                 top.linkTo(switchRef.bottom, margin = 32.dp)
                 start.linkTo(categoryRef.start)
@@ -166,7 +173,7 @@ fun ComparePlansDetailsContent(
 
         /* Footer */
         Text(
-            text = "2 plans compared",
+            text = stringResource(R.string.compare_two_compared),
             style = MaterialTheme.typography.titleLarge,
             color = InkMuted,
             modifier = Modifier.constrainAs(countRef) {
@@ -194,7 +201,7 @@ fun ComparePlansDetailsContent(
         ) {
             Icon(Icons.Default.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
             Text(
-                text = "Close Comparison",
+                text = stringResource(R.string.compare_close),
                 style = MaterialTheme.typography.headlineSmall,
                 color = Color.White
             )
@@ -330,7 +337,7 @@ private fun PlanColumnHeader(column: CompareColumn, modifier: Modifier = Modifie
                 color = BrandRed
             )
             Text(
-                text = " /month",
+                text = " ${stringResource(R.string.per_month)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkMuted,
                 modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)

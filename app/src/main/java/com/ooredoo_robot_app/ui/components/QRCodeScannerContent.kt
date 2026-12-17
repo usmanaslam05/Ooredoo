@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,7 +94,7 @@ fun QRCodeScanner(
                     end.linkTo(parent.end, margin = 48.dp)
                 }
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = Ink, modifier = Modifier.size(32.dp))
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Ink, modifier = Modifier.size(32.dp))
         }
 
         /* QR card */
@@ -117,7 +118,7 @@ fun QRCodeScanner(
 
         /* Fixed texts */
         Text(
-            text = "Scan to continue on your phone",
+            text = stringResource(R.string.qr_scan_to_continue),
             style = MaterialTheme.typography.headlineMedium,
             color = Ink,
             modifier = Modifier.constrainAs(scanTextRef) {
@@ -137,9 +138,9 @@ fun QRCodeScanner(
                 bottom.linkTo(parent.bottom)
             }
         ) {
-            ScanStep(number = "1", text = "Open camera")
-            ScanStep(number = "2", text = "Point at the code")
-            ScanStep(number = "3", text = "Finish on ooredoo.qa")
+            ScanStep(number = "1", text = stringResource(R.string.qr_step_open_camera))
+            ScanStep(number = "2", text = stringResource(R.string.qr_step_point))
+            ScanStep(number = "3", text = stringResource(R.string.qr_step_finish))
         }
     }
 }

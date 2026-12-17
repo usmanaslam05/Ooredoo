@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,7 +38,7 @@ fun SimpleScreenLayout(
                 onClick = onBack,
                 modifier = Modifier.align(Alignment.Start)
             ) {
-                Text("Back")
+                Text(stringResource(R.string.common_back_button))
             }
             Spacer(modifier = Modifier.height(24.dp))
         }

@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +59,7 @@ fun CompareButton(
         )
 
         Text(
-            text = "Compare ($count)",
+            text = stringResource(R.string.compare_button_count, count),
             style = MaterialTheme.typography.titleMedium,
             color = colors.onBackground,
             modifier = Modifier.constrainAs(textRef) {

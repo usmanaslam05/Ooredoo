@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +34,7 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun RecommendedTag(
     modifier: Modifier = Modifier,
-    text: String = "Recommended"
+    text: String = stringResource(R.string.recommended)
 )
 {
     ConstraintLayout(

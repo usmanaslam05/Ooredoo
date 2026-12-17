@@ -12,6 +12,12 @@ sealed class Screen(val route: String) {
 
         fun createRoute(serviceId: String) = "plans/$serviceId"
     }
+
+    data object QuickExplore : Screen("quick_explore/{quickExplore}") {
+        const val quickExploreArg = "quickExplore"
+
+        fun createRoute(quickExplore: Boolean) = "quick_explore/$quickExplore"
+    }
     data object Booths : Screen("booths")
     data object Schedule : Screen("schedule")
 }

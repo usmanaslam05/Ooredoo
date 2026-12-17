@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,12 +45,11 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 @Composable
 fun EndSessionContent(
     modifier: Modifier = Modifier,
-    title: String = "Ready to wrap up?",
-    message: String = "Ending now will close our chat.\n" +
-            "Are you sure you want to leave?",
-    note: String = "You can share feedback after ending your session.",
-    keepChattingText: String = "Keep Chatting",
-    endSessionText: String = "End Session",
+    title: String = stringResource(R.string.end_session_title),
+    message: String = stringResource(R.string.end_session_message),
+    note: String = stringResource(R.string.end_session_note),
+    keepChattingText: String = stringResource(R.string.end_session_keep_chatting),
+    endSessionText: String = stringResource(R.string.end_session_end),
     onKeepChattingClick: () -> Unit = {},
     onEndSessionClick: () -> Unit = {}
 ) {

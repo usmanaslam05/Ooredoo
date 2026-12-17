@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,16 +62,16 @@ private val CardShape = RoundedCornerShape(32.dp)
 @Composable
 fun UnableToLoad(
     modifier: Modifier = Modifier,
-    message: String = "The Plans & Services could not be fetched.",
-    retryText: String = "Try Again",
-    browseOtherOptionText: String = "Browse other options",
+    message: String = stringResource(R.string.unable_message),
+    retryText: String = stringResource(R.string.common_try_again),
+    browseOtherOptionText: String = stringResource(R.string.unable_browse_other),
     onRetryClick: () -> Unit = {},
     onBrowseOtherClick: () -> Unit = {}
 ) {
 
     val sadFaceSize = 120.dp
     /* Outer layout: the card + the sad obot sitting on its bottom-left corner */
-    ConstraintLayout(modifier = modifier.fillMaxWidth().background(Color.Transparent)) {
+    ConstraintLayout(modifier = modifier.fillMaxWidth().wrapContentHeight().background(Color.Transparent)) {
         val (cardRef, sadObotRef, unableToLoadRef) = createRefs()
 
 
@@ -80,7 +81,7 @@ fun UnableToLoad(
                     end.linkTo(parent.end)
                     top.linkTo(parent.top)
                     // leave room on the left for the sad obot
-                    start.linkTo(parent.start, margin = sadFaceSize * 1.7f)
+                    start.linkTo(sadObotRef.end)
                     width = Dimension.fillToConstraints
                 }
                 .fillMaxWidth()
@@ -151,7 +152,7 @@ fun UnableToLoad(
                     contentDescription = "")
                 Spacer(Modifier.width(OoredooTheme.spacing.sm))
                 Text(
-                    text = "Try Again",
+                    text = retryText,
                     fontSize = 22.sp,
                     lineHeight = 28.sp,
                     fontWeight = FontWeight.Bold,
@@ -201,7 +202,9 @@ fun UnableToLoad(
             faceSize = sadFaceSize,
             modifier = Modifier.constrainAs(sadObotRef) {
                 start.linkTo(parent.start)
-                bottom.linkTo(unableToLoadRef.bottom, margin = -sadFaceSize)
+                top.linkTo(unableToLoadRef.bottom)
+                bottom.linkTo(unableToLoadRef.bottom)
+                end.linkTo(unableToLoadRef.start)
             }
         )
     }

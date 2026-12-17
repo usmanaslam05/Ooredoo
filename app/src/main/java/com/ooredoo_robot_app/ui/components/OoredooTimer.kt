@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -65,11 +66,11 @@ fun OoredooTimer(
     modifier: Modifier = Modifier,
     secondsLeft: Int = 10,
     progress: Float = 1f,
-    title: String = "Still there? 👋",
-    message: String = "Your session will end soon to keep your chat private.",
-    stillHereLabel: String = "Continue",
-    endSessionLabel: String = "Exit chat",
-    hint: String = "Tap anywhere or say “Hi obot” to keep chatting",
+    title: String = stringResource(R.string.timer_title),
+    message: String = stringResource(R.string.timer_message),
+    stillHereLabel: String = stringResource(R.string.common_continue),
+    endSessionLabel: String = stringResource(R.string.timer_exit_chat),
+    hint: String = stringResource(R.string.timer_hint),
     onStillHereClick: () -> Unit = {},
     onEndSessionClick: () -> Unit = {}
 ) {
@@ -140,7 +141,7 @@ fun OoredooTimer(
             )
 
             Text(
-                text = "SECONDS",
+                text = stringResource(R.string.timer_seconds),
                 style = TextStyle(
                     fontFamily = OutfitFamily,
                     fontWeight = FontWeight.Bold,

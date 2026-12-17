@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui
 
+import com.ooredoo_robot_app.R
 import android.Manifest
 import android.content.Context
 //import android.content.Intent
@@ -176,6 +177,8 @@ class VoiceCommandViewModel @Inject constructor(
     /** The last conversation, kept after the chat is cleared on disconnect. */
     var lastTranscript: String = ""
         private set
+
+    private var _isFromIdleScreen = MutableStateFlow<Boolean>(false)
 
     private val _chatMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val chatMessages = _chatMessages
@@ -471,14 +474,20 @@ class VoiceCommandViewModel @Inject constructor(
                                             // The microphone service is shared by Idle, Home and All services,
                                             // so navigating no longer stops it.
 //                                        stopIdleListening()
-                                            stopAudioListening(
-                                                onResult = { isStopped ->
-                                                    if(isStopped) _destinationChannel.trySend(
-                                                        VoiceCommandDestination.HOME
-                                                    )
-                                                }
-                                            )
-                                            null
+
+                                            // If flow is from Idle screen, then we will close by default, else we will close explicitly on tapping
+                                            if(_isFromIdleScreen.value){
+                                                setIsFromIdle(false)
+                                                stopAudioListening(
+                                                    closeWebSocketCOnnection = true,
+                                                    onResult = { isStopped ->
+                                                        if(isStopped) _destinationChannel.trySend(
+                                                            VoiceCommandDestination.HOME
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                            VoiceCommandDestination.HOME
                                         }
 //                                    "booth", "booths" -> VoiceCommandDestination.BOOTHS
 //                                    "schedule" -> VoiceCommandDestination.SCHEDULE
@@ -766,7 +775,7 @@ class VoiceCommandViewModel @Inject constructor(
             )
 
             if (minBuffer <= 0) {
-                _voiceError.tryEmit("Microphone is not available.")
+                _voiceError.tryEmit(context.getString(R.string.voice_mic_unavailable))
                 return@launch
             }
 
@@ -784,7 +793,7 @@ class VoiceCommandViewModel @Inject constructor(
                     maxOf(bufferSize, minBuffer)
                 )
             } else {
-                _voiceError.tryEmit("Microphone permission is required.")
+                _voiceError.tryEmit(context.getString(R.string.voice_mic_permission))
                 return@launch
             }
 
@@ -856,7 +865,7 @@ class VoiceCommandViewModel @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AudioCapture", "Recording error", e)
                 if (e !is CancellationException) {
-                    _voiceError.tryEmit("Could not start the microphone.")
+                    _voiceError.tryEmit(context.getString(R.string.voice_mic_start_failed))
                 }
             } finally {
                 if (recorder.state == AudioRecord.STATE_INITIALIZED) {
@@ -888,7 +897,7 @@ class VoiceCommandViewModel @Inject constructor(
         connectJob = viewModelScope.launch {
             if (_connectionState.value !is WebSocketConnectionState.Connected && !connectWebSocket()) {
                 Log.w(TAG, "Listening not started, could not connect to the web socket")
-                _voiceError.tryEmit("Could not connect to the server. Please try again.")
+                _voiceError.tryEmit(context.getString(R.string.voice_connect_failed))
                 return@launch
             }
             startAudioListening(owner)
@@ -897,7 +906,7 @@ class VoiceCommandViewModel @Inject constructor(
             _connectionState.first { it !is WebSocketConnectionState.Connected }
             if (_isListening.value) {
                 stopMicrophone()
-                _voiceError.tryEmit("Connection lost. Please try again.")
+                _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
             }
         }
     }
@@ -929,16 +938,25 @@ class VoiceCommandViewModel @Inject constructor(
 
     /** Stops the microphone first (so it never keeps running), then closes the web socket. */
     fun stopAudioListening(
-        onResult: (Boolean) -> Unit
+        onResult: (Boolean) -> Unit,
+        closeWebSocketCOnnection: Boolean
     ) {
         stopMicrophone()
-
-        disconnectWebSocket(
-            disconnectCallBack = { status, msg ->
-                onResult(status == STATUS_OK)
-            }
-        )
+        if(closeWebSocketCOnnection){
+            disconnectWebSocket(
+                disconnectCallBack = { status, msg ->
+                    onResult(status == STATUS_OK)
+                }
+            )
+        }
     }
+
+
+    /* Set isFromIDle */
+    fun setIsFromIdle(state: Boolean){
+        _isFromIdleScreen.value = state
+    }
+    /* Set isFromIDle */
 
     /* Old version: the microphone was stopped only after the socket was disconnected successfully. */
 //    fun stopIdleListening(){

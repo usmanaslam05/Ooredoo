@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,10 +60,10 @@ fun QuestionContent(
     questionLabel: String = "Question 2 of 3",
     title: String = "What do you mostly use your phone for?",
     progress: Float = 0.45f,
-    hint: String = "Choose all that apply",
+    hint: String = stringResource(R.string.question_hint_default),
     showHintIcon: Boolean = false,
-    skipText: String = "Not sure — skip",
-    continueText: String = "Continue",
+    skipText: String = stringResource(R.string.question_skip),
+    continueText: String = stringResource(R.string.common_continue),
     selectedCount: Int = 0,
     onCloseClick: () -> Unit = {},
     onSkipClick: () -> Unit = {},
@@ -115,7 +117,7 @@ fun QuestionContent(
                     end.linkTo(parent.end, margin = sideMargin)
                 }
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = Ink, modifier = Modifier.size(28.dp))
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Ink, modifier = Modifier.size(28.dp))
         }
 
         Text(
@@ -261,7 +263,7 @@ fun QuestionContent(
                 val (continueTextRef, arrowRef) = createRefs()
 
                 Text(
-                    text = if (selectedCount > 0) "$continueText · $selectedCount selected" else continueText,
+                    text = if (selectedCount > 0) stringResource(R.string.question_continue_selected, continueText, selectedCount) else continueText,
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.White,
                     modifier = Modifier.constrainAs(continueTextRef) {

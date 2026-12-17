@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.navigation
 
+import com.ooredoo_robot_app.R
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -128,7 +129,7 @@ fun SessionEndFlow(
                                 onStepChange(SessionEndStep.Thanks)
                             } else {
                                 Toast.makeText(
-                                    context, "Feedback was not submitted successfully.", Toast.LENGTH_SHORT
+                                    context, context.getString(R.string.feedback_not_submitted), Toast.LENGTH_SHORT
                                 ).show()
                             }
                         }

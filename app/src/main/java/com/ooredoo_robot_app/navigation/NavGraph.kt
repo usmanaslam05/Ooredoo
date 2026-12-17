@@ -55,13 +55,36 @@ fun AppNavGraph(
         composable(Screen.Home.route) {
             HomeScreen(
                 onOpenPlans = { navController.navigate(Screen.Plans.createRoute("postpaid")) },
-                onOpenAllServices = { navController.navigate(Screen.AllServices.route) },
+                onOpenAllServices = { isQuickExplore ->
+
+                    if(isQuickExplore){
+                        navController.navigate(Screen.QuickExplore.createRoute(true))
+                    }else {
+                        navController.navigate(Screen.AllServices.route)
+                    }
+
+                },
                 onOpenBooths = { navController.navigate(Screen.Booths.route) }
             )
         }
+
+        composable(
+            route = Screen.QuickExplore.route,
+            arguments = listOf(navArgument(Screen.QuickExplore.quickExploreArg) { type = NavType.BoolType })
+        ) { backStackEntry ->
+            ServicesScreen(
+                isQuickExplore = checkNotNull(backStackEntry.arguments?.getBoolean(Screen.QuickExplore.quickExploreArg)),
+                onBack = { navController.popBackStack() },
+                onOpenBooths = { navController.navigate(Screen.Booths.route) },
+                onEndConversation = endConversation
+            )
+        }
+
         // One screen for both: the services list, and the plans once a service is tapped.
         // (AllServicesScreen and PlansScreen are not used anymore.)
-        composable(Screen.AllServices.route) {
+        composable(
+            Screen.AllServices.route
+        ) {
             ServicesScreen(
                 onBack = { navController.popBackStack() },
                 onEndConversation = endConversation
