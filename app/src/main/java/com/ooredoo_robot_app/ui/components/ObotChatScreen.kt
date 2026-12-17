@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import android.util.Log
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -146,11 +147,14 @@ fun ObotChatScreen(
     ),
     isBotTyping: Boolean = false,
     isBotThinking: Boolean = false, // collapsed view shows "obot is thinking" with dots instead of the last message
+    recognizedText: String,
     onExpandedChange: (Boolean) -> Unit = {},
     onEndConversation: () -> Unit = {},
     onSuggestionClick: (String) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
-) {
+    onStartSpeechRecognition: () -> Unit
+)
+{
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
     val sideMargin = spacing.screenHorizontal
@@ -170,7 +174,7 @@ fun ObotChatScreen(
     val maxExtraPx = (maxPanelHeightPx - collapsedHeightPx + previewHeightPx).coerceAtLeast(0f)
     val scope = rememberCoroutineScope()
     var isDragging by remember { mutableStateOf(false) }
-    var txtMsg by remember { mutableStateOf("") }
+    var txtMsg by remember { mutableStateOf(recognizedText) }
     // Enter key and the send button: send the typed text, then clear the field
     val submitMessage = {
         if (txtMsg.isNotBlank()) {
@@ -180,7 +184,12 @@ fun ObotChatScreen(
     }
     val inputFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-
+    LaunchedEffect(recognizedText) {
+        Log.d("Chat_Screen",recognizedText)
+        if (recognizedText.isNotBlank()) {
+            txtMsg = recognizedText
+        }
+    }
     LaunchedEffect(showInputText) {
         if (showInputText) {
             inputFocusRequester.requestFocus()
@@ -512,7 +521,7 @@ fun ObotChatScreen(
         if(showInputText){
 
             IconButton(
-                onClick = {},
+                onClick = onStartSpeechRecognition,
                 modifier = Modifier
                     .constrainAs(icMicConstraint) {
                         end.linkTo(txtInputChatConstraint.start, margin = OoredooTheme.spacing.md)
@@ -880,7 +889,9 @@ fun ObotChatScreenPreview() {
                 ChatMessage("Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.", isUser = false),
                 ChatMessage("Which of these plans has unlimited local data?", isUser = true)
             ),
-            isBotTyping = true
+            isBotTyping = true,
+            recognizedText = "",
+            onStartSpeechRecognition = {}
         )
     }
 }

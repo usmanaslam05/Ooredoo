@@ -126,6 +126,7 @@ fun ServicesScreen(
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
     val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     val chatMessages by voiceCommandViewModel.chatMessages.collectAsStateWithLifecycle()
+    val recognizedText by voiceCommandViewModel.recognizedText.collectAsStateWithLifecycle()
     val startAudioListening = rememberAudioListening(voiceCommandViewModel, connectOnStart = true)
 
     /* Which content is shown: null = services list, an id = the plans of that service */
@@ -216,7 +217,12 @@ fun ServicesScreen(
         onBack = goBack,
         showRoundIcons = true,
         onEndConversation = onEndConversation,
-        onObotExpandedChange = { isObotExpanded = it }
+        onObotExpandedChange = { isObotExpanded = it },
+        onStartSpeechRecognition = {
+            /* Start Speech Recognition */
+            voiceCommandViewModel.startSpeechRecognition()
+        },
+        recognizedText = recognizedText
     ) { expanded ->
         val serviceId = selectedServiceId
         if (showQuickExplore && serviceId == null) {
@@ -922,7 +928,9 @@ private fun ServicesPreviewFrame(
             chatMessages = PreviewChat,
             content = content,
             isObotExpanded = true,
-            showInputText = true
+            showInputText = true,
+            onStartSpeechRecognition = {},
+            recognizedText = ""
         )
     }
 }

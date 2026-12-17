@@ -3,11 +3,13 @@ package com.ooredoo_robot_app.ui
 import com.ooredoo_robot_app.R
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 //import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Bundle
 //import android.os.Bundle
 //import android.speech.RecognitionListener
 //import android.speech.RecognizerIntent
@@ -56,6 +58,9 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_STATUS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS
 import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_REPEATED_SPEECH
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -228,6 +233,20 @@ class VoiceCommandViewModel @Inject constructor(
     private val bufferSize = 2048
     private val voiceThreshold = 900.0
 
+    // =====================================================================
+    // Speech Recognition Work
+    // =====================================================================
+
+    private var speechRecognizer: SpeechRecognizer? = null
+
+    private val _recognizedText = MutableStateFlow("")
+    val recognizedText = _recognizedText.asStateFlow()
+
+    private val _isRecognizing = MutableStateFlow(false)
+    val isRecognizing = _isRecognizing.asStateFlow()
+
+
+
 
     // =====================================================================
     // Init
@@ -235,11 +254,134 @@ class VoiceCommandViewModel @Inject constructor(
 
     init {
         initTts()
+        observeConnectionState()
+        initSpeechRecognizer()
     }
 
-    init {
-        observeConnectionState()
+//    init {
+//        observeConnectionState()
+//    }
+
+    // =====================================================================
+    // Speech Recognition Work
+    // =====================================================================
+
+    private fun initSpeechRecognizer() {
+
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            Log.e(TAG, "Speech recognition is unavailable")
+            return
+        }
+
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
+
+        speechRecognizer?.setRecognitionListener(
+            object : RecognitionListener {
+
+                override fun onReadyForSpeech(params: Bundle?) {
+                    _isRecognizing.value = true
+                    Log.d(TAG, "Ready for speech")
+                }
+
+                override fun onBeginningOfSpeech() {
+                    Log.d(TAG, "Speech started")
+                }
+
+                override fun onEndOfSpeech() {
+                    _isRecognizing.value = false
+                    Log.d(TAG, "Speech ended")
+                }
+
+                override fun onResults(results: Bundle?) {
+
+                    val text = results
+                        ?.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION
+                        )
+                        ?.firstOrNull()
+                        .orEmpty()
+
+                    _recognizedText.value = text
+
+                    Log.d(TAG, "Recognized text: $text")
+
+                    _isRecognizing.value = false
+                }
+
+                override fun onError(error: Int) {
+                    _isRecognizing.value = false
+                    Log.e(TAG, "Speech recognition error: $error")
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val text = partialResults
+                        ?.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION
+                        )
+                        ?.firstOrNull()
+                        .orEmpty()
+
+                    Log.d(TAG, "Partial text: $text")
+                }
+
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            }
+        )
     }
+
+    fun startSpeechRecognition() {
+
+        if (ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            _voiceError.tryEmit(
+                context.getString(R.string.voice_mic_permission)
+            )
+            return
+        }
+
+        if (speechRecognizer == null) {
+            initSpeechRecognizer()
+        }
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                Locale.getDefault().toLanguageTag()
+            )
+
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        }
+
+        try {
+            _recognizedText.value = ""
+            speechRecognizer?.startListening(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not start speech recognition", e)
+            _isRecognizing.value = false
+        }
+    }
+
+    fun stopSpeechRecognition() {
+        speechRecognizer?.stopListening()
+        _isRecognizing.value = false
+    }
+
+    fun cancelSpeechRecognition() {
+        speechRecognizer?.cancel()
+        _isRecognizing.value = false
+    }
+
 
 
     // =====================================================================

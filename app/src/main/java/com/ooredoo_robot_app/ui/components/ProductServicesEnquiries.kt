@@ -74,6 +74,7 @@ fun ProductServicesEnquiries(
     // voice footer state (defaults keep the old look for screens that are not wired yet)
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
+    recognizedText: String,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     chatMessages: List<ChatMessage>,
@@ -81,6 +82,7 @@ fun ProductServicesEnquiries(
     onStopClick: () -> Unit = {},
     onMessageSend: (String) -> Unit = {}, // typed chat message
     onObotExpandedChange: (Boolean) -> Unit = {},
+    onStartSpeechRecognition: () -> Unit,
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ){
@@ -120,6 +122,7 @@ fun ProductServicesEnquiries(
                 botStatus = botStatus,
                 chatMessages = chatMessages,
                 showInputText = showInputText,
+                recognizedText = recognizedText,
                 isSwipeForMore = isSwipeForMore,
                 onEndConversation = onEndConversation,
                 onObotExpandedChange = onObotExpandedChange,
@@ -132,7 +135,8 @@ fun ProductServicesEnquiries(
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
                 },
-                onMessageSend = onMessageSend
+                onMessageSend = onMessageSend,
+                onStartSpeechRecognition = onStartSpeechRecognition
             )
 
             /* Ooredoo Foooter */
@@ -175,11 +179,13 @@ fun ProductServicesEnquiriesContent(
     chatMessages : List<ChatMessage>,
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
+    recognizedText: String,
     onBack: () -> Unit = {},
     onEndConversation: () -> Unit = {},
     watchOnPhone: Boolean = false,
     onObotExpandedChange: (Boolean) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
+    onStartSpeechRecognition: () -> Unit,
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
     // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
@@ -378,7 +384,9 @@ fun ProductServicesEnquiriesContent(
                 },
                 onMessageSend = {
                     onMessageSend(it)
-                }
+                },
+                onStartSpeechRecognition = onStartSpeechRecognition,
+                recognizedText = recognizedText
             )
         }
         /* Obot Chat Screen */
@@ -399,6 +407,8 @@ fun ProductServicesEnquiriesPreview(){
             subtitle = "Plans, devices and more — for you or your business.",
             isObotExpanded = true,
             showInputText = true,
+            onStartSpeechRecognition = {},
+            recognizedText = "",
             chatMessages = listOf(
                 ChatMessage(
                     text = "Question",
