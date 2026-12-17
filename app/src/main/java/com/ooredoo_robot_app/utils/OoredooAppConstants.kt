@@ -23,4 +23,6 @@ object OoredooAppConstants {
     const val PLANS = "plans"
     const val PLAN = "plan"
     const val CHANGE_LANGUAGE = "CHANGE_LANGUAGE"
+
+    const val TRANSITION_TIME = 1200
 }

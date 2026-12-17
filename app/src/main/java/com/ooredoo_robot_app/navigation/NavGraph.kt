@@ -1,6 +1,12 @@
 package com.ooredoo_robot_app.navigation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +27,8 @@ import com.ooredoo_robot_app.ui.booths.BoothsScreen
 import com.ooredoo_robot_app.ui.home.HomeScreen
 import com.ooredoo_robot_app.ui.idle.IdleScreen
 import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
+import com.ooredoo_robot_app.utils.OoredooAppConstants
+import com.ooredoo_robot_app.utils.OoredooAppConstants.TRANSITION_TIME
 
 /*
  * App flow:
@@ -48,7 +56,49 @@ fun AppNavGraph(
         }
     }
 
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(
+        navController = navController,
+        startDestination = startDestination,
+        enterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(
+                    durationMillis = TRANSITION_TIME,
+                    easing = LinearEasing
+                )
+            )
+        },
+
+        exitTransition = {
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> -fullWidth },
+                animationSpec = tween(
+                    durationMillis = TRANSITION_TIME,
+                    easing = LinearEasing
+                )
+            )
+        },
+
+        popEnterTransition = {
+            slideInHorizontally(
+                initialOffsetX = { fullWidth -> -fullWidth },
+                animationSpec = tween(
+                    durationMillis = TRANSITION_TIME,
+                    easing = LinearEasing
+                )
+            )
+        },
+
+        popExitTransition = {
+            slideOutHorizontally(
+                targetOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(
+                    durationMillis = TRANSITION_TIME,
+                    easing = LinearEasing
+                )
+            )
+        }
+    ) {
         composable(Screen.Welcome.route) {
             IdleScreen(onStart = { navController.navigate(Screen.Home.route) })
         }
