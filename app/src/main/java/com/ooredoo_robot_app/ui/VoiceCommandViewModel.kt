@@ -84,6 +84,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -908,7 +909,7 @@ class VoiceCommandViewModel @Inject constructor(
         // Already listening (for example started on Idle and now Home is open): nothing to do.
         if (listeningJob?.isActive == true) return
 
-        listeningJob = viewModelScope.launch(Dispatchers.IO) {
+        listeningJob = viewModelScope.launch(SupervisorJob() + Dispatchers.IO) {
 
             val minBuffer = AudioRecord.getMinBufferSize(
                 sampleRate,
@@ -1004,7 +1005,10 @@ class VoiceCommandViewModel @Inject constructor(
                         }
                     }
                 }
-            } catch (e: Exception) {
+            } catch (cancelException: CancellationException){
+                throw cancelException
+            }
+            catch (e: Exception) {
                 Log.e("AudioCapture", "Recording error", e)
                 if (e !is CancellationException) {
                     _voiceError.tryEmit(context.getString(R.string.voice_mic_start_failed))

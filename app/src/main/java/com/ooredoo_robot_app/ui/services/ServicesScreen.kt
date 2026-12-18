@@ -415,7 +415,9 @@ private fun AllServicesBody(
                     ) {
                         UnableToLoad(
                             onRetryClick = onRetry,
-                            onBrowseOtherClick = onBrowseOther
+                            onBrowseOtherClick = onBrowseOther,
+                            btnText1 = stringResource(R.string.common_try_again),
+                            showBrowseButton = true
                         )
 //                        Text(
 //                            text = uiState.msg,
@@ -633,7 +635,9 @@ private fun PlansContent(
                     is BaseUiState.Error<*> -> UnableToLoad(
                         onRetryClick = onRetry,
                         onBrowseOtherClick = onBrowseOther,
-                        modifier = Modifier.align(Alignment.Center)
+                        modifier = Modifier.align(Alignment.Center),
+                        btnText1 = stringResource(R.string.common_try_again),
+                        showBrowseButton = true
                     )
                     is BaseUiState.Success<*> -> PlanCardGrid(
                         horizontalOrientation = isObotExpanded,

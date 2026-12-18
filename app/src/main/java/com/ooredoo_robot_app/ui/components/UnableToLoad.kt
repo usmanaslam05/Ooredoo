@@ -64,31 +64,38 @@ fun UnableToLoad(
     modifier: Modifier = Modifier,
     message: String = stringResource(R.string.unable_message),
     retryText: String = stringResource(R.string.common_try_again),
+    btnText1: String,
+    showBrowseButton: Boolean,
     browseOtherOptionText: String = stringResource(R.string.unable_browse_other),
     onRetryClick: () -> Unit = {},
     onBrowseOtherClick: () -> Unit = {}
 ) {
 
     val sadFaceSize = 120.dp
-    /* Outer layout: the card + the sad obot sitting on its bottom-left corner */
-    ConstraintLayout(modifier = modifier.fillMaxWidth().wrapContentHeight().background(Color.Transparent)) {
-        val (cardRef, sadObotRef, unableToLoadRef) = createRefs()
-
+    val cardShape = RoundedCornerShape(OoredooTheme.radius.lg)
+    /* Outer layout: the card + the sad obot sitting on its bottom-start corner.
+       The padding leaves room for the half of the obot that sticks out of the card. */
+    ConstraintLayout(
+        modifier = modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .padding(start = 20.dp, end = 10.dp, bottom = 10.dp)
+    ) {
+        val (cardRef, sadObotRef) = createRefs()
 
         ConstraintLayout(
-            modifier = modifier
-                .constrainAs(unableToLoadRef){
+            modifier = Modifier
+                .constrainAs(cardRef) {
+                    start.linkTo(sadObotRef.end)
                     end.linkTo(parent.end)
                     top.linkTo(parent.top)
-                    // leave room on the left for the sad obot
-                    start.linkTo(sadObotRef.end)
                     width = Dimension.fillToConstraints
                 }
-                .fillMaxWidth()
+                .shadow(12.dp, cardShape)
+                .clip(cardShape)
                 .background(BrandWhite)
                 .padding(horizontal = OoredooTheme.spacing.xl)
-        )
-        {
+        ) {
             val (
                 txtTitleConstraint,
                 txtSubTitleConstraint,
@@ -96,7 +103,7 @@ fun UnableToLoad(
                 btnTypeInsteadConstraint
             ) = createRefs()
 
-            // Title
+            // Title: wraps inside the card instead of running out of it
             Text(
                 text = message,
                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -108,25 +115,30 @@ fun UnableToLoad(
                 modifier = Modifier.constrainAs(txtTitleConstraint) {
                     top.linkTo(parent.top, margin = 32.dp)
                     start.linkTo(parent.start)
-//                end.linkTo(parent.end)
+                    end.linkTo(parent.end)
+                    width = Dimension.fillToConstraints
                 }
             )
 
-            // Subtitle
-            Text(
-                text = retryText,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 24.sp,
-                    lineHeight = 36.sp,
-                    fontWeight = FontWeight.Normal
-                ),
-                color = Ink,
-                modifier = Modifier.constrainAs(txtSubTitleConstraint) {
-                    top.linkTo(txtTitleConstraint.bottom, margin = 16.dp)
-                    start.linkTo(parent.start)
-//                end.linkTo(parent.end)
-                }
-            )
+            // Subtitle (left out when empty, so no blank gap is left)
+            if (retryText.isNotEmpty()) {
+                Text(
+                    text = retryText,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 24.sp,
+                        lineHeight = 36.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
+                    color = Ink,
+                    modifier = Modifier.constrainAs(txtSubTitleConstraint) {
+                        top.linkTo(txtTitleConstraint.bottom, margin = 16.dp)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
+                        width = Dimension.fillToConstraints
+                    }
+                )
+            }
+            val buttonsTop = if (retryText.isNotEmpty()) txtSubTitleConstraint else txtTitleConstraint
 
             // Try Again Button
             Button(
@@ -134,7 +146,7 @@ fun UnableToLoad(
                 modifier = Modifier
                     .wrapContentSize()
                     .constrainAs(btnTryAgainConstraint) {
-                        top.linkTo(txtSubTitleConstraint.bottom, margin = 16.dp)
+                        top.linkTo(buttonsTop.bottom, margin = 24.dp)
                         start.linkTo(parent.start)
                         bottom.linkTo(parent.bottom, margin = 32.dp)
                     },
@@ -149,10 +161,10 @@ fun UnableToLoad(
                 )
             ) {
                 Icon(imageVector = Icons.Default.Refresh,
-                    contentDescription = "")
+                    contentDescription = null)
                 Spacer(Modifier.width(OoredooTheme.spacing.sm))
                 Text(
-                    text = retryText,
+                    text = btnText1,
                     fontSize = 22.sp,
                     lineHeight = 28.sp,
                     fontWeight = FontWeight.Bold,
@@ -161,57 +173,53 @@ fun UnableToLoad(
                 )
             }
 
-            // Type Instead Button
-            OutlinedButton(
-                onClick = onBrowseOtherClick,
-                modifier = Modifier
-                    .wrapContentSize()
-                    .constrainAs(btnTypeInsteadConstraint) {
-                        top.linkTo(txtSubTitleConstraint.bottom, margin = 16.dp)
-                        bottom.linkTo(parent.bottom, margin = 32.dp)
-                        start.linkTo(
-                            btnTryAgainConstraint.end,
-                            margin = 16.dp
-                        )
-                    },
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, Color(0xFFE2DCDA)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = BrandWhite,
-                    contentColor = Ink
-                ),
-                contentPadding = PaddingValues(
-                    horizontal = 26.dp,
-                    vertical = 18.dp
-                )
-            ) {
-                Icon(painter = painterResource(R.drawable.ic_view_all_services),
-                    contentDescription = "", tint = BrandRed)
-                Spacer(Modifier.width(OoredooTheme.spacing.sm))
-                Text(
-                    text = browseOtherOptionText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Ink
-                )
+            if (showBrowseButton) {
+                // Browse other options
+                OutlinedButton(
+                    onClick = onBrowseOtherClick,
+                    modifier = Modifier
+                        .wrapContentSize()
+                        .constrainAs(btnTypeInsteadConstraint) {
+                            top.linkTo(btnTryAgainConstraint.top)
+                            bottom.linkTo(btnTryAgainConstraint.bottom)
+                            start.linkTo(btnTryAgainConstraint.end, margin = 16.dp)
+                        },
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE2DCDA)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = BrandWhite,
+                        contentColor = Ink
+                    ),
+                    contentPadding = PaddingValues(
+                        horizontal = 26.dp,
+                        vertical = 18.dp
+                    )
+                ) {
+                    Icon(painter = painterResource(R.drawable.ic_view_all_services),
+                        contentDescription = null, tint = BrandRed)
+                    Spacer(Modifier.width(OoredooTheme.spacing.sm))
+                    Text(
+                        text = browseOtherOptionText,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Ink,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
-
-        /* Sad obot: its centre is on the card's bottom-left corner (icon is 2 x face size) */
+        /* Sad obot: its centre is on the card's bottom-start corner (icon is 2 x face size) */
         ObotSadIcon(
             faceSize = sadFaceSize,
             modifier = Modifier.constrainAs(sadObotRef) {
                 start.linkTo(parent.start)
-                top.linkTo(unableToLoadRef.bottom)
-                bottom.linkTo(unableToLoadRef.bottom)
-                end.linkTo(unableToLoadRef.start)
+                end.linkTo(cardRef.start)
+                top.linkTo(cardRef.bottom)
+                bottom.linkTo(cardRef.bottom)
             }
         )
     }
-
-
-
-
+}
 
 //    val spacing = OoredooTheme.spacing
 //
@@ -360,7 +368,6 @@ fun UnableToLoad(
 ////            )
 ////        }
 //    }
-}
 
 @Composable
 private fun SkeletonGrid(modifier: Modifier = Modifier) {
@@ -461,6 +468,6 @@ private fun SkeletonCard(modifier: Modifier = Modifier) {
 @Composable
 fun UnableToLoadPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
-        UnableToLoad(modifier = Modifier.padding(24.dp))
+        UnableToLoad(modifier = Modifier.padding(24.dp), showBrowseButton = true, btnText1 = stringResource(R.string.common_try_again))
     }
 }

@@ -225,4 +225,6 @@
     <string name="quick_explore_subtitle">اختر من أين تبدأ — أو اسأل أوبوت مباشرة.</string>
     <string name="quick_explore_at_the_summit">في القمة:</string>
     <string name="quick_explore_best_plan_travel">أفضل باقة للسفر</string>
+    <string name="idle_video_error">حدث خطأ أثناء تحميل الفيديو.</string>
+    <string name="common_ok">حسنًا</string>
 </resources>

@@ -225,4 +225,6 @@
     <string name="quick_explore_subtitle">Pick where to start — or just ask obot.</string>
     <string name="quick_explore_at_the_summit">At the summit:</string>
     <string name="quick_explore_best_plan_travel">Best Plan for Travel</string>
+    <string name="idle_video_error">There was some error loading the video.</string>
+    <string name="common_ok">OK</string>
 </resources>

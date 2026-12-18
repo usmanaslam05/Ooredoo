@@ -76,11 +76,13 @@ import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.core.design_system.theme.PillShape
+import com.ooredoo_robot_app.core.design_system.theme.ResponsiveScale
 import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.IdleScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.ObotScreen
 import com.ooredoo_robot_app.ui.components.OoredooHeader
+import com.ooredoo_robot_app.ui.components.UnableToLoad
 import kotlinx.coroutines.Job
 
 private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
@@ -99,7 +101,7 @@ fun IdleScreen(
 //    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
     val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
-
+    var showVideoError by remember { mutableStateOf(false) }
     var hasAudioPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -177,32 +179,42 @@ fun IdleScreen(
 //        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
 //    }
 
-    Box(
+
+    ConstraintLayout(
         modifier = Modifier.fillMaxSize()
-    ){
+    ) {
+        val (videoRef, overlayRef, contentRef, errorRef) = createRefs()
 
         AndroidView(
             factory = { context ->
                 VideoView(context).apply {
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
+
                     setOnPreparedListener { player ->
                         player.isLooping = true
-                        player.setVolume(0f,0f)
+                        player.setVolume(0f, 0f)
                         player.start()
                     }
+
+                    setOnErrorListener { _, what, extra ->
+                        showVideoError = true
+                        true
+                    }
+
                     tag = selectedVideoUri
-                    selectedVideoUri?.let { setVideoURI(it) }
+                    selectedVideoUri?.let {
+                        setVideoURI(it)
+                    }
                 }
             },
-            modifier = Modifier
-                .fillMaxSize(),
-//                    .constrainAs(videoFrame) {
-//                        start.linkTo(parent.start, margin = sideMargin)
-//                        end.linkTo(parent.end, margin = sideMargin)
-//                        top.linkTo(parent.top, margin = topMargin)
-//                        width = Dimension.fillToConstraints
-//                    }
-//                .clip(shape = OoredooShapes.extraLarge),
+            modifier = Modifier.constrainAs(videoRef) {
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
+                top.linkTo(parent.top)
+                bottom.linkTo(parent.bottom)
+                width = Dimension.fillToConstraints
+                height = Dimension.fillToConstraints
+            },
             update = { view ->
                 val uri = selectedVideoUri
                 if (view.tag != uri) {
@@ -216,31 +228,152 @@ fun IdleScreen(
             }
         )
 
-        // 2. Dark overlay ABOVE the video
+        // Dark overlay
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .constrainAs(overlayRef) {
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+                }
                 .background(Color.Black.copy(alpha = 0.68f))
         )
 
-
-        IdleScreenLayout(
-            state = uiState,
-            promotions = promotions,
-            onStart = {
-                // leaving Idle for Home: stop the microphone and close the web socket
-                voiceCommandViewModel.stopAudioListening(
-                    closeWebSocketCOnnection = true,
-                    onResult = {
-                        if(it) {
-                            voiceCommandViewModel.setIsFromIdle(false)
-                            onStart()
-                        }
-                    }
-                )
+        Box(
+            modifier = Modifier.constrainAs(contentRef) {
+                start.linkTo(parent.start)
+                end.linkTo(parent.end)
+                top.linkTo(parent.top)
+                bottom.linkTo(parent.bottom)
             }
-        )
+        ){
+            IdleScreenLayout(
+                state = uiState,
+                promotions = promotions,
+                onStart = {
+                    voiceCommandViewModel.stopAudioListening(
+                        closeWebSocketCOnnection = true,
+                        onResult = {
+                            if (it) {
+                                voiceCommandViewModel.setIsFromIdle(false)
+                                onStart()
+                            }
+                        }
+                    )
+                }
+            )
+        }
+
+        if (showVideoError) {
+            UnableToLoad(
+                modifier = Modifier.constrainAs(errorRef) {
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(parent.bottom)
+
+                    width = Dimension.fillToConstraints
+                    height = Dimension.wrapContent
+                },
+                message = stringResource(R.string.idle_video_error),
+                retryText = "",
+                btnText1 = stringResource(R.string.common_ok),
+                showBrowseButton = false,
+                onRetryClick = {
+                    showVideoError = false
+                }
+            )
+        }
     }
+
+
+
+//    Box(
+//        modifier = Modifier.fillMaxSize()
+//    ){
+//
+//        AndroidView(
+//            factory = { context ->
+//                VideoView(context).apply {
+//                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+//                    setOnPreparedListener { player ->
+//                        player.isLooping = true
+//                        player.setVolume(0f,0f)
+//                        player.start()
+//                    }
+//                    setOnErrorListener { _, what, extra ->
+//                        // Handle video loading/playback error
+//                        showVideoError = true
+//                        true
+//                    }
+//                    tag = selectedVideoUri
+//                    selectedVideoUri?.let { setVideoURI(it) }
+//                }
+//            },
+//            modifier = Modifier
+//                .fillMaxSize(),
+////                    .constrainAs(videoFrame) {
+////                        start.linkTo(parent.start, margin = sideMargin)
+////                        end.linkTo(parent.end, margin = sideMargin)
+////                        top.linkTo(parent.top, margin = topMargin)
+////                        width = Dimension.fillToConstraints
+////                    }
+////                .clip(shape = OoredooShapes.extraLarge),
+//            update = { view ->
+//                val uri = selectedVideoUri
+//                if (view.tag != uri) {
+//                    view.tag = uri
+//                    if (uri == null) {
+//                        view.stopPlayback()
+//                    } else {
+//                        view.setVideoURI(uri)
+//                    }
+//                }
+//            }
+//        )
+//
+//        // 2. Dark overlay ABOVE the video
+//        Box(
+//            modifier = Modifier
+//                .fillMaxSize()
+//                .background(Color.Black.copy(alpha = 0.68f))
+//        )
+//
+//
+//        IdleScreenLayout(
+//            state = uiState,
+//            promotions = promotions,
+//            onStart = {
+//                // leaving Idle for Home: stop the microphone and close the web socket
+//                voiceCommandViewModel.stopAudioListening(
+//                    closeWebSocketCOnnection = true,
+//                    onResult = {
+//                        if(it) {
+//                            voiceCommandViewModel.setIsFromIdle(false)
+//                            onStart()
+//                        }
+//                    }
+//                )
+//            }
+//        )
+//
+//        if (showVideoError) {
+//            UnableToLoad(
+//                modifier = Modifier
+//                    .align(Alignment.CenterEnd)
+////                    .fillMaxWidth()
+//                    .padding(horizontal = 24.dp),
+//                message = "There was some error loading the video.",
+//                retryText = "",
+//                btnText1 = "Ok",
+//                showBrowseButton = false,
+//                onRetryClick = {
+//                    showVideoError = false
+//                },
+//            )
+//        }
+//    }
 
 }
 
