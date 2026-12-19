@@ -137,7 +137,6 @@ dependencies {
     // Qr Code
     implementation(libs.zxing.core)
 
-    implementation(libs.sherpa.onnx)
 
 //    implementation(project(":domain"))
 //    implementation(project(":data"))

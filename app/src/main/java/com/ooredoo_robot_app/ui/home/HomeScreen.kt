@@ -91,6 +91,7 @@ import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
+import com.ooredoo_robot_app.ui.components.Loader
 import com.ooredoo_robot_app.utils.DateTimeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
@@ -428,9 +429,7 @@ private fun HomeScreenContent(
                 }
                 is BaseUiState.Loading -> {
                     if (promotionLoader) {
-                        CircularProgressIndicator(
-                            color = BrandRed
-                        )
+                        Loader()
                     }
                 }
                 is BaseUiState.Success<*> -> {
@@ -459,7 +458,7 @@ private fun HomeScreenContent(
                         },
                         contentAlignment = Alignment.Center
                     ){
-                        CircularProgressIndicator(color = BrandRed)
+                        Loader()
                     }
                 }
             }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.util.Log
 import android.widget.VideoView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -66,7 +67,6 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
@@ -96,12 +96,11 @@ fun IdleScreen(
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
     val context = LocalContext.current
-    // identifies this screen, so leaving it cannot stop the microphone another screen started
-    val owner = remember { Any() }
-//    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
     val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
+    val recognizedText by voiceCommandViewModel.recognizedText.collectAsStateWithLifecycle()
     var showVideoError by remember { mutableStateOf(false) }
+    var isNavigatingHome by remember { mutableStateOf(false) }
     var hasAudioPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -158,168 +157,91 @@ fun IdleScreen(
     ) { isGranted ->
         hasAudioPermission = isGranted
 
-        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
+        if (isGranted) voiceCommandViewModel.startIdleSpeechRecognition()
     }
-
 
     LaunchedEffect(Unit) {
         screenViewModel.fetchPromotionData()
         voiceCommandViewModel.setIsFromIdle(true)
-        /* check for audio record permission */
-        if(!hasAudioPermission){
+        if (!hasAudioPermission) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         } else {
-            voiceCommandViewModel.startAudioListening(owner)
-        }
-        /* check for audio record permission */
-    }
-
-    // leaving Idle does not stop listening, only an explicit stop does
-//    DisposableEffect(Unit) {
-//        onDispose { voiceCommandViewModel.stopMicrophone(owner) }
-//    }
-
-
-    ConstraintLayout(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        val (videoRef, overlayRef, contentRef, errorRef) = createRefs()
-
-        AndroidView(
-            factory = { context ->
-                VideoView(context).apply {
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-
-                    setOnPreparedListener { player ->
-                        player.isLooping = true
-                        player.setVolume(0f, 0f)
-                        player.start()
-                    }
-
-                    setOnErrorListener { _, what, extra ->
-                        showVideoError = true
-                        true
-                    }
-
-                    tag = selectedVideoUri
-                    selectedVideoUri?.let {
-                        setVideoURI(it)
-                    }
-                }
-            },
-            modifier = Modifier.constrainAs(videoRef) {
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                top.linkTo(parent.top)
-                bottom.linkTo(parent.bottom)
-                width = Dimension.fillToConstraints
-                height = Dimension.fillToConstraints
-            },
-            update = { view ->
-                val uri = selectedVideoUri
-                if (view.tag != uri) {
-                    view.tag = uri
-                    if (uri == null) {
-                        view.stopPlayback()
-                    } else {
-                        view.setVideoURI(uri)
-                    }
-                }
-            }
-        )
-
-        // Dark overlay
-        Box(
-            modifier = Modifier
-                .constrainAs(overlayRef) {
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-                }
-                .background(Color.Black.copy(alpha = 0.68f))
-        )
-
-        Box(
-            modifier = Modifier.constrainAs(contentRef) {
-                start.linkTo(parent.start)
-                end.linkTo(parent.end)
-                top.linkTo(parent.top)
-                bottom.linkTo(parent.bottom)
-            }
-        ){
-            IdleScreenLayout(
-                state = uiState,
-                promotions = promotions,
-                onStart = {
-                    voiceCommandViewModel.stopAudioListening(
-                        closeWebSocketCOnnection = true,
-                        onResult = {
-                            if (it) {
-                                voiceCommandViewModel.setIsFromIdle(false)
-                                onStart()
-                            }
-                        }
-                    )
-                }
-            )
-        }
-
-        if (showVideoError) {
-            UnableToLoad(
-                modifier = Modifier.constrainAs(errorRef) {
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    top.linkTo(parent.top)
-                    bottom.linkTo(parent.bottom)
-
-                    width = Dimension.fillToConstraints
-                    height = Dimension.wrapContent
-                },
-                message = stringResource(R.string.idle_video_error),
-                retryText = "",
-                btnText1 = stringResource(R.string.common_ok),
-                showBrowseButton = false,
-                onRetryClick = {
-                    showVideoError = false
-                }
-            )
+            voiceCommandViewModel.startIdleSpeechRecognition()
         }
     }
 
+    val leaveIdle = {
+        if (!isNavigatingHome) {
+            isNavigatingHome = true
+            voiceCommandViewModel.stopIdleSpeechRecognition()
+            voiceCommandViewModel.setIsFromIdle(false)
+            onStart()
+//            voiceCommandViewModel.stopAudioListening(
+//                closeWebSocketCOnnection = true,
+//                onResult = {
+//                    if (it) {
+//                        voiceCommandViewModel.setIsFromIdle(false)
+//                        onStart()
+//                    }
+//                }
+//            )
+        }
+    }
+
+    LaunchedEffect(recognizedText) {
+        Log.d("Idle_Screen","Inside idle screen $recognizedText")
+        val command = recognizedText.filter(Char::isLetterOrDigit)
+        Log.d("Idle_Screen","Command $command")
+        if ( listOf("hi obot","hi oh bought","hiohbought").any { command.equals(it, ignoreCase = true) }) {
+            /* Here after recognizing, greeting words will heard */
+            voiceCommandViewModel.speak("Hello!, Welcome to Ooredoo. How Can I help you?"/*FIXME with proper greeeting message.*/){
+                /* If greeting finished, then we move leave the Idle screen. */
+                leaveIdle()
+            }
+        }
+    }
+
+    DisposableEffect(voiceCommandViewModel) {
+        onDispose { voiceCommandViewModel.stopIdleSpeechRecognition() }
+    }
 
 
-//    Box(
+//    ConstraintLayout(
 //        modifier = Modifier.fillMaxSize()
-//    ){
+//    )
+//    {
+//        val (videoRef, overlayRef, contentRef, errorRef) = createRefs()
 //
 //        AndroidView(
 //            factory = { context ->
 //                VideoView(context).apply {
 //                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+//
 //                    setOnPreparedListener { player ->
 //                        player.isLooping = true
-//                        player.setVolume(0f,0f)
+//                        player.setVolume(0f, 0f)
 //                        player.start()
 //                    }
+//
 //                    setOnErrorListener { _, what, extra ->
-//                        // Handle video loading/playback error
 //                        showVideoError = true
 //                        true
 //                    }
+//
 //                    tag = selectedVideoUri
-//                    selectedVideoUri?.let { setVideoURI(it) }
+//                    selectedVideoUri?.let {
+//                        setVideoURI(it)
+//                    }
 //                }
 //            },
-//            modifier = Modifier
-//                .fillMaxSize(),
-////                    .constrainAs(videoFrame) {
-////                        start.linkTo(parent.start, margin = sideMargin)
-////                        end.linkTo(parent.end, margin = sideMargin)
-////                        top.linkTo(parent.top, margin = topMargin)
-////                        width = Dimension.fillToConstraints
-////                    }
-////                .clip(shape = OoredooShapes.extraLarge),
+//            modifier = Modifier.constrainAs(videoRef) {
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                top.linkTo(parent.top)
+//                bottom.linkTo(parent.bottom)
+//                width = Dimension.fillToConstraints
+//                height = Dimension.fillToConstraints
+//            },
 //            update = { view ->
 //                val uri = selectedVideoUri
 //                if (view.tag != uri) {
@@ -333,47 +255,141 @@ fun IdleScreen(
 //            }
 //        )
 //
-//        // 2. Dark overlay ABOVE the video
+//        // Dark overlay
 //        Box(
 //            modifier = Modifier
-//                .fillMaxSize()
+//                .constrainAs(overlayRef) {
+//                    start.linkTo(parent.start)
+//                    end.linkTo(parent.end)
+//                    top.linkTo(parent.top)
+//                    bottom.linkTo(parent.bottom)
+//                }
 //                .background(Color.Black.copy(alpha = 0.68f))
 //        )
 //
-//
-//        IdleScreenLayout(
-//            state = uiState,
-//            promotions = promotions,
-//            onStart = {
-//                // leaving Idle for Home: stop the microphone and close the web socket
-//                voiceCommandViewModel.stopAudioListening(
-//                    closeWebSocketCOnnection = true,
-//                    onResult = {
-//                        if(it) {
-//                            voiceCommandViewModel.setIsFromIdle(false)
-//                            onStart()
-//                        }
-//                    }
-//                )
+//        Box(
+//            modifier = Modifier.constrainAs(contentRef) {
+//                start.linkTo(parent.start)
+//                end.linkTo(parent.end)
+//                top.linkTo(parent.top)
+//                bottom.linkTo(parent.bottom)
 //            }
-//        )
+//        ){
+//            IdleScreenLayout(
+//                state = uiState,
+//                promotions = promotions,
+//                onStart = {
+//                    voiceCommandViewModel.stopAudioListening(
+//                        closeWebSocketCOnnection = true,
+//                        onResult = {
+//                            if (it) {
+//                                voiceCommandViewModel.setIsFromIdle(false)
+//                                onStart()
+//                            }
+//                        }
+//                    )
+//                }
+//            )
+//        }
 //
 //        if (showVideoError) {
 //            UnableToLoad(
-//                modifier = Modifier
-//                    .align(Alignment.CenterEnd)
-////                    .fillMaxWidth()
-//                    .padding(horizontal = 24.dp),
-//                message = "There was some error loading the video.",
+//                modifier = Modifier.constrainAs(errorRef) {
+//                    start.linkTo(parent.start)
+//                    end.linkTo(parent.end)
+//                    top.linkTo(parent.top)
+//                    bottom.linkTo(parent.bottom)
+//
+//                    width = Dimension.fillToConstraints
+//                    height = Dimension.wrapContent
+//                },
+//                message = stringResource(R.string.idle_video_error),
 //                retryText = "",
-//                btnText1 = "Ok",
+//                btnText1 = stringResource(R.string.common_ok),
 //                showBrowseButton = false,
 //                onRetryClick = {
 //                    showVideoError = false
-//                },
+//                }
 //            )
 //        }
 //    }
+
+
+
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ){
+
+        AndroidView(
+            factory = { context ->
+                VideoView(context).apply {
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    setOnPreparedListener { player ->
+                        player.isLooping = true
+                        player.setVolume(0f,0f)
+                        player.start()
+                    }
+                    setOnErrorListener { _, what, extra ->
+                        // Handle video loading/playback error
+                        showVideoError = true
+                        true
+                    }
+                    tag = selectedVideoUri
+                    selectedVideoUri?.let { setVideoURI(it) }
+                }
+            },
+            modifier = Modifier
+                .fillMaxSize(),
+//                    .constrainAs(videoFrame) {
+//                        start.linkTo(parent.start, margin = sideMargin)
+//                        end.linkTo(parent.end, margin = sideMargin)
+//                        top.linkTo(parent.top, margin = topMargin)
+//                        width = Dimension.fillToConstraints
+//                    }
+//                .clip(shape = OoredooShapes.extraLarge),
+            update = { view ->
+                val uri = selectedVideoUri
+                if (view.tag != uri) {
+                    view.tag = uri
+                    if (uri == null) {
+                        view.stopPlayback()
+                    } else {
+                        view.setVideoURI(uri)
+                    }
+                }
+            }
+        )
+
+        // 2. Dark overlay ABOVE the video
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.68f))
+        )
+
+
+        IdleScreenLayout(
+            state = uiState,
+            promotions = promotions,
+            onStart = leaveIdle
+        )
+
+        if (showVideoError) {
+            UnableToLoad(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+//                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                message = "There was some error loading the video.",
+                retryText = "",
+                btnText1 = "Ok",
+                showBrowseButton = false,
+                onRetryClick = {
+                    showVideoError = false
+                },
+            )
+        }
+    }
 
 }
 

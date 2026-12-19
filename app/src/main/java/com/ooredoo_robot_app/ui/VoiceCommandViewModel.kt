@@ -10,6 +10,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 //import android.os.Bundle
 //import android.speech.RecognitionListener
 //import android.speech.RecognizerIntent
@@ -61,6 +63,7 @@ import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.UtteranceProgressListener
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_REPEATED_SPEECH
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -85,6 +88,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -110,7 +114,7 @@ class VoiceCommandViewModel @Inject constructor(
     private val sendAudioUseCase: SendAudioUseCase,
     private val observeConnectionStateUseCase: ObserveConnectionStateUseCase,
     private val observeMessagesUseCase: ObserveMessagesUseCase
-) : BaseViewModel<BaseUiState>(){
+) : BaseViewModel<BaseUiState>() {
 
     // =====================================================================
     // State exposed to the screens
@@ -245,8 +249,10 @@ class VoiceCommandViewModel @Inject constructor(
 
     private val _isRecognizing = MutableStateFlow(false)
     val isRecognizing = _isRecognizing.asStateFlow()
+    private var isIdleSpeechRecognitionActive = false
+    private var idleRecognitionRestartJob: Job? = null
 
-
+    private var onSpeechCompleted: (() -> Unit)? = null
 
 
     // =====================================================================
@@ -307,11 +313,15 @@ class VoiceCommandViewModel @Inject constructor(
                     Log.d(TAG, "Recognized text: $text")
 
                     _isRecognizing.value = false
+                    scheduleIdleRecognitionRestart()
                 }
 
                 override fun onError(error: Int) {
                     _isRecognizing.value = false
                     Log.e(TAG, "Speech recognition error: $error")
+                    if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        scheduleIdleRecognitionRestart()
+                    }
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
@@ -333,6 +343,11 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     fun startSpeechRecognition() {
+        startSpeechRecognition(Locale.US.toLanguageTag())
+    }
+
+    private fun startSpeechRecognition(languageTag: String) {
+        if (_isRecognizing.value) return
 
         if (ActivityCompat.checkSelfPermission(
                 context,
@@ -348,6 +363,10 @@ class VoiceCommandViewModel @Inject constructor(
         if (speechRecognizer == null) {
             initSpeechRecognizer()
         }
+        val recognizer = speechRecognizer ?: run {
+            Log.e(TAG, "Cannot start speech recognition: recognizer is unavailable")
+            return
+        }
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(
@@ -357,7 +376,7 @@ class VoiceCommandViewModel @Inject constructor(
 
             putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE,
-                Locale.getDefault().toLanguageTag()
+                languageTag
             )
 
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
@@ -366,21 +385,54 @@ class VoiceCommandViewModel @Inject constructor(
 
         try {
             _recognizedText.value = ""
-            speechRecognizer?.startListening(intent)
+            _isRecognizing.value = true
+            recognizer.startListening(intent)
         } catch (e: Exception) {
             Log.e(TAG, "Could not start speech recognition", e)
             _isRecognizing.value = false
+            scheduleIdleRecognitionRestart()
+        }
+    }
+
+    fun startIdleSpeechRecognition() {
+        isIdleSpeechRecognitionActive = true
+        startSpeechRecognition(Locale.US.toLanguageTag())
+    }
+
+    fun stopIdleSpeechRecognition() {
+        isIdleSpeechRecognitionActive = false
+        idleRecognitionRestartJob?.cancel()
+        idleRecognitionRestartJob = null
+        cancelSpeechRecognition()
+    }
+
+    private fun scheduleIdleRecognitionRestart() {
+        if (!isIdleSpeechRecognitionActive) return
+
+        idleRecognitionRestartJob?.cancel()
+        idleRecognitionRestartJob = viewModelScope.launch {
+            delay(IDLE_RECOGNITION_RESTART_DELAY_MS)
+            if (isIdleSpeechRecognitionActive) {
+                startSpeechRecognition(Locale.US.toLanguageTag())
+            }
         }
     }
 
     fun stopSpeechRecognition() {
+        isIdleSpeechRecognitionActive = false
+        idleRecognitionRestartJob?.cancel()
+        idleRecognitionRestartJob = null
         speechRecognizer?.stopListening()
         _isRecognizing.value = false
     }
 
     fun cancelSpeechRecognition() {
+        isIdleSpeechRecognitionActive = false
+        idleRecognitionRestartJob?.cancel()
+        idleRecognitionRestartJob = null
         speechRecognizer?.cancel()
         _isRecognizing.value = false
+        _recognizedText.value = ""
     }
 
 
@@ -868,6 +920,37 @@ class VoiceCommandViewModel @Inject constructor(
                             result != TextToSpeech.LANG_NOT_SUPPORTED
 
                 if (isTtsInit) {
+
+                    textToSpeech.setOnUtteranceProgressListener(
+                        object : UtteranceProgressListener() {
+
+                            override fun onStart(utteranceId: String?) {
+                                // Speaking started
+                                Log.d(TAG,"Speech started $utteranceId")
+                            }
+
+                            override fun onDone(utteranceId: String?) {
+                                if (utteranceId == "TTS_MESSAGE") {
+                                    Handler(Looper.getMainLooper()).post {
+                                        Log.d(TAG,"Speech completed $utteranceId")
+                                        onSpeakingCompleted()
+                                    }
+                                }
+                            }
+
+                            override fun onError(utteranceId: String?) {
+                                if (utteranceId == "TTS_MESSAGE") {
+                                    Handler(Looper.getMainLooper()).post {
+                                        Log.d(TAG,"Speech started $utteranceId")
+                                        onSpeakingError()
+                                    }
+                                }
+                            }
+                        }
+                    )
+
+
+
                     pendingMessage?.let {
                         speak(it)
                         pendingMessage = null
@@ -877,7 +960,12 @@ class VoiceCommandViewModel @Inject constructor(
         }
     }
 
-    private fun speak(message: String) {
+    fun speak(
+        message: String,
+        onCompleted: () -> Unit = {}
+    ) {
+        onSpeechCompleted = onCompleted
+
         if (!isTtsInit) {
             pendingMessage = message
             return
@@ -890,6 +978,19 @@ class VoiceCommandViewModel @Inject constructor(
         )
     }
 
+
+    private fun onSpeakingCompleted() {
+        // TTS finished speaking.
+        // Example: Update your bot status to Ready.
+        val callback = onSpeechCompleted
+        onSpeechCompleted = null
+        callback?.invoke()
+
+    }
+
+    private fun onSpeakingError() {
+        // Handle TTS error.
+    }
 
     // =====================================================================
     // Audio listening service (Idle, Home, All services)
@@ -1217,6 +1318,7 @@ class VoiceCommandViewModel @Inject constructor(
         const val TAG = "VoiceCommandViewModel"
         const val REQUIRED_STABLE_PARTIALS = 2
         const val VOICE_HOLD_MS = 800L
+        const val IDLE_RECOGNITION_RESTART_DELAY_MS = 350L
     }
 
 
