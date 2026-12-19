@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import android.widget.Toast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.domain.remote.http.model.feedback.Feedback
 import com.ooredoo_robot_app.ui.feedback.FeedbackViewModel
@@ -104,7 +105,7 @@ fun SessionEndFlow(
             val context = LocalContext.current
             OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.Thanks) }) {
                 SessionRatingContent(
-                    isLoading = feedbackViewModel.uiState == BaseUiState.Loading,
+                    isLoading = feedbackViewModel.uiState.collectAsStateWithLifecycle() == BaseUiState.Loading,
                     selectedRating = rating,
                     comment = comment,
                     onRatingSelected = { rating = it },

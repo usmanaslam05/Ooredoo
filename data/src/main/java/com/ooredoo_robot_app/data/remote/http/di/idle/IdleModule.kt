@@ -7,6 +7,7 @@ import com.ooredoo_robot_app.domain.remote.http.repository.VoiceCommandRepositor
 import com.ooredoo_robot_app.domain.remote.http.repository.idle.IdleScreenRepo
 import com.ooredoo_robot_app.domain.remote.http.usecase.GetVoiceCommandDestinationUseCase
 import com.ooredoo_robot_app.domain.remote.http.usecase.idle.GetIdlePromotionsDataUseCase
+import com.ooredoo_robot_app.domain.remote.http.usecase.idle.GetIdleVideoUseCase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,6 +21,11 @@ object IdleModule {
         repository: IdleScreenRepo
     ): GetIdlePromotionsDataUseCase =
         GetIdlePromotionsDataUseCase(repository)
+    @Provides
+    fun provideIdleVideoUseCase(
+        repository: IdleScreenRepo
+    ): GetIdleVideoUseCase =
+        GetIdleVideoUseCase(repository)
 
     @Provides
     fun provideIdleScreenRepo(

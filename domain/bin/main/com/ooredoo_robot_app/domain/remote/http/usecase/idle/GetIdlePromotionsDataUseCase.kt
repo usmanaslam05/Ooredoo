@@ -12,10 +12,10 @@ class GetIdlePromotionsDataUseCase(
 ): RemoteBaseUseCase<GetIdlePromotionsDataUseCase.Params,
        Result<List<IdlePromotion>>> {
     override suspend fun invoke(params: Params): Result<List<IdlePromotion>> {
-        return repo.getIdlePromotions()
+        return repo.getIdlePromotions(params.robotId)
     }
 
     data class Params(
-        val screen: String
+        val robotId: String
     )
 }

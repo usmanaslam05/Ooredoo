@@ -14,10 +14,10 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface OoredooApi {
-    @POST("/GetIdlePromotions")
-    suspend fun getIdlePromotionsData(
-        @Body screenName: String
-    ): Response<IdlePromotions>
+    @POST("/api/get-promotions/{robotId}")//FIXME with correct endpoint
+    suspend fun getPromotionsData(
+        @Path("robotId") robotId: String
+    ): Response<BaseResponseData<List<IdlePromotions>>>
 
     @GET("/api/product-plans")
     suspend fun getAllServices(): Response<BaseResponseData<List<ServiceProductData>>>
@@ -43,4 +43,10 @@ interface OoredooApi {
     suspend fun submitFeedback(
         @Body request: FeedbackRequestData
     ): Response<BaseResponseData<Any>>
+
+
+    @GET("/api/get-idle-video/{robotId}")
+    suspend fun getIdleVideo(
+        @Path("robotId") robotId: String
+    ): Response<BaseResponseData<String>>
 }

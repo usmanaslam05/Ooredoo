@@ -9,6 +9,7 @@ import android.content.Context
 //import android.media.audiofx.AcousticEchoCanceler
 //import android.media.audiofx.NoiseSuppressor
 import android.util.Log
+import androidx.lifecycle.viewModelScope
 //import androidx.core.app.ActivityCompat
 //import androidx.lifecycle.viewModelScope
 import com.ooredoo_robot_app.base.BaseUiState
@@ -16,6 +17,7 @@ import com.ooredoo_robot_app.base.BaseViewModel
 import com.ooredoo_robot_app.domain.remote.http.model.idle.IdlePromotion
 import com.ooredoo_robot_app.domain.remote.http.usecase.idle.GetIdlePromotionsDataUseCase
 import com.ooredoo_robot_app.domain.remote.http.usecase.idle.GetIdlePromotionsDataUseCase.Params
+import com.ooredoo_robot_app.domain.remote.http.usecase.idle.GetIdleVideoUseCase
 import com.ooredoo_robot_app.domain.utils.Result
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,10 +35,14 @@ import javax.inject.Inject
 @HiltViewModel
 class IdleScreenViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val getIdlePromotionsDataUseCase: GetIdlePromotionsDataUseCase
+    private val getIdlePromotionsDataUseCase: GetIdlePromotionsDataUseCase,
+    private val getIdleVideoUseCase: GetIdleVideoUseCase,
 ) : BaseViewModel<BaseUiState>() {
     private val _promotions = MutableStateFlow<List<IdlePromotion>>(emptyList())
     val promotions: StateFlow<List<IdlePromotion>> = _promotions.asStateFlow()
+
+    private val _idleVideo = MutableStateFlow<String>("")
+    val idleVideo: StateFlow<String> = _idleVideo.asStateFlow()
 
     override fun createInitialState() = BaseUiState.Idle
 
@@ -44,13 +50,13 @@ class IdleScreenViewModel @Inject constructor(
     // Promotions
     // =====================================================================
 
-    fun fetchPromotionData() {
+    fun fetchPromotionData(robotId: String) {
         launch {
             try {
                 setState { BaseUiState.Loading }
                 /* Call use case for getting promotions data */
 
-                when (val result = getIdlePromotionsDataUseCase(Params(""))) {
+                when (val result = getIdlePromotionsDataUseCase(Params(robotId))) {
                     is Result.Error -> {
                         setState { BaseUiState.Error(
                             status = 0,
@@ -78,6 +84,52 @@ class IdleScreenViewModel @Inject constructor(
             }
         }
     }
+
+    // =====================================================================
+    // Idle Video
+    // =====================================================================
+
+
+    fun getIdleVideo(robotId: String, onResult: (String) -> Unit){
+        viewModelScope.launch {
+            try {
+                setState { BaseUiState.Loading }
+                when(val result = getIdleVideoUseCase(
+                    GetIdleVideoUseCase.Params(
+                        robotId = robotId
+                    )
+                )){
+                    is Result.Error -> {
+                        Log.e(TAG,"Video Result: ${result.error}")
+                        onResult("")
+                        setState { BaseUiState.Error(
+                            status = 0,
+                            msg = result.error.msg,
+                            response = result
+                        ) }
+                    }
+                    is Result.Success<String> -> {
+                        Log.d(TAG,"Video Result: ${result.data}")
+                        _idleVideo.value = result.data
+                        onResult(result.data)
+                        setState { BaseUiState.Success(
+                            status = 1,
+                            msg = "Success",
+                            response = result.data
+                        ) }
+                    }
+                }
+            } catch (e: Exception){
+                Log.e(TAG,"Video Result: $e")
+                setState { BaseUiState.Error(
+                    status = 0,
+                    msg = "${e.message}",
+                    response = e.cause
+                ) }
+            }
+        }
+    }
+
 
     companion object{
          val TAG = IdleScreenViewModel::class.java.simpleName

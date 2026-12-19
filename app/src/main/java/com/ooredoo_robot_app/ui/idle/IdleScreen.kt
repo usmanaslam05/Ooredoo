@@ -84,6 +84,8 @@ import com.ooredoo_robot_app.ui.components.ObotScreen
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.UnableToLoad
 import kotlinx.coroutines.Job
+import androidx.core.net.toUri
+import com.ooredoo_robot_app.utils.AppManager
 
 private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
 private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
@@ -98,6 +100,7 @@ fun IdleScreen(
     val context = LocalContext.current
     val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
     val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
+    val idleVideo by screenViewModel.idleVideo.collectAsStateWithLifecycle()
     val recognizedText by voiceCommandViewModel.recognizedText.collectAsStateWithLifecycle()
     var showVideoError by remember { mutableStateOf(false) }
     var isNavigatingHome by remember { mutableStateOf(false) }
@@ -146,11 +149,11 @@ fun IdleScreen(
         }
     }
 
-    LaunchedEffect(selectedVideoUri) {
-        if (selectedVideoUri == null && !isPreview) {
-            videoPickerLauncher?.launch(arrayOf("video/mp4"))
-        }
-    }
+//    LaunchedEffect(selectedVideoUri) {
+////        if (selectedVideoUri == null && !isPreview) {
+////            videoPickerLauncher?.launch(arrayOf("video/mp4"))
+////        }
+//    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -161,7 +164,21 @@ fun IdleScreen(
     }
 
     LaunchedEffect(Unit) {
-        screenViewModel.fetchPromotionData()
+        screenViewModel.fetchPromotionData(
+            AppManager.getDeviceId(context)
+        )
+        screenViewModel.getIdleVideo(
+            AppManager.getDeviceId(context)
+        ){ videoUri ->
+            Log.d("Video_Result",videoUri)
+            if(videoUri.isEmpty()){
+                if (selectedVideoUri == null && !isPreview) {
+                    videoPickerLauncher?.launch(arrayOf("video/mp4"))
+                }
+            } else {
+                selectedVideoUri = videoUri.toUri()
+            }
+        }
         voiceCommandViewModel.setIsFromIdle(true)
         if (!hasAudioPermission) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
