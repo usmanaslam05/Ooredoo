@@ -17,15 +17,18 @@ import androidx.compose.material3.Text
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +57,7 @@ import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.OutfitFamily
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.core.design_system.theme.PaperGray
+import com.ooredoo_robot_app.core.design_system.theme.RubikFamily
 import com.ooredoo_robot_app.core.design_system.theme.labelColor
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import com.ooredoo_robot_app.utils.PreviewDimen
@@ -74,12 +78,14 @@ fun ProductServicesEnquiries(
     // voice footer state (defaults keep the old look for screens that are not wired yet)
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
+    watchOnPhone: Boolean,
     recognizedText: String,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     chatMessages: List<ChatMessage>,
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
+    onVideoQrClick: () -> Unit,
     onMessageSend: (String) -> Unit = {}, // typed chat message
     onObotExpandedChange: (Boolean) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
@@ -129,6 +135,7 @@ fun ProductServicesEnquiries(
                 recognizedText = recognizedText,
                 isSwipeForMore = isSwipeForMore,
                 onEndConversation = onEndConversation,
+                watchOnPhone = watchOnPhone,
                 onObotExpandedChange = onObotExpandedChange,
                 content = content,
                 modifier = Modifier.constrainAs(contentRef) {
@@ -140,7 +147,8 @@ fun ProductServicesEnquiries(
                     height = Dimension.fillToConstraints
                 },
                 onMessageSend = onMessageSend,
-                onStartSpeechRecognition = onStartSpeechRecognition
+                onStartSpeechRecognition = onStartSpeechRecognition,
+                onVideoQrClick = onVideoQrClick
             )
 
             /* Ooredoo Foooter */
@@ -174,7 +182,8 @@ fun ProductServicesEnquiries(
 @Composable
 fun ProductServicesEnquiriesContent(
     modifier: Modifier = Modifier,
-    backLabel: String = stringResource(R.string.header_home),
+    watchOnPhone: Boolean,
+    backLabel: String = if(!watchOnPhone)stringResource(R.string.header_home) else "",
     isSwipeForMore: Boolean,
     isObotExpanded: Boolean,
     showInputText: Boolean,
@@ -185,8 +194,8 @@ fun ProductServicesEnquiriesContent(
     subtitle: String = "Plans, devices and more — for you or your business.",
     recognizedText: String,
     onBack: () -> Unit = {},
+    onVideoQrClick: () -> Unit,
     onEndConversation: () -> Unit = {},
-    watchOnPhone: Boolean = false,
     onObotExpandedChange: (Boolean) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
@@ -206,35 +215,48 @@ fun ProductServicesEnquiriesContent(
         val (backLink, titleText, subtitleText, body,
             obotChatConstraint, swipeTextConstraint, watchOnPhoneConstraint) = createRefs()
 
+        // with the video there is no title / subtitle: the body starts under the back link and the "Watch on your phone" pill
+        val watchBarrier = if (watchOnPhone) createBottomBarrier(backLink, watchOnPhoneConstraint) else null
+
 
         if(watchOnPhone){
             /* Red pill: white circle with the icon + "Watch on your phone" */
-            ConstraintLayout(
-                modifier = Modifier
-                    .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
-                    .clip(PillShape)
-                    .background(BrandRed)
-                    .clickable(onClick = {})
-                    .padding(spacing.sm)
-                    .constrainAs(watchOnPhoneConstraint) {
-                        end.linkTo(parent.end)
-                        top.linkTo(backLink.top)
-                        bottom.linkTo(titleText.top)
-                    }
-            ) {
-                val (iconCircle, label) = createRefs()
 
+            Button(
+                onClick = {
+                    onVideoQrClick()
+                },
+                shape = PillShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BrandRed
+                ),
+                contentPadding = PaddingValues(
+                    start = 14.dp,
+                    end = 28.dp,
+                    top = 12.dp,
+                    bottom = 12.dp
+                ),
+                modifier = Modifier
+                    .constrainAs(watchOnPhoneConstraint) {
+                        // same side margin as the content below, on the same row as the back link
+                        end.linkTo(parent.end, margin = 50.dp)
+                        top.linkTo(backLink.top, margin = 10.dp)
+                        bottom.linkTo(body.top)
+                    }
+//                    .width(353.dp)
+//                    .height(72.dp)
+            ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(OoredooTheme.sizes.iconButton)
                         .clip(RoundShape)
                         .background(Color.White)
-                        .constrainAs(iconCircle) {
-                            start.linkTo(parent.start)
-                            top.linkTo(parent.top)
-                            bottom.linkTo(parent.bottom)
-                        }
+//                        .constrainAs(iconCircle) {
+//                            start.linkTo(parent.start)
+//                            top.linkTo(parent.top)
+//                            bottom.linkTo(parent.bottom)
+//                        }
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_qr),
@@ -244,18 +266,67 @@ fun ProductServicesEnquiriesContent(
                     )
                 }
 
+                Spacer(modifier = Modifier.width(14.dp))
+
                 Text(
-                    text = stringResource(R.string.psi_watch_on_phone),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    modifier = Modifier.constrainAs(label) {
-                        start.linkTo(iconCircle.end, margin = spacing.md)
-                        end.linkTo(parent.end, margin = spacing.lg)
-                        top.linkTo(parent.top)
-                        bottom.linkTo(parent.bottom)
-                    }
+                    text = "Watch on phone",
+                    fontFamily = RubikFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    color = Color.White
                 )
             }
+
+//            ConstraintLayout(
+//                modifier = Modifier
+//                    .wrapContentSize()
+////                    .shadow(16.dp, PillShape, ambientColor = BrandRed.copy(alpha = 0.4f), spotColor = BrandRed.copy(alpha = 0.4f))
+//                    .clip(PillShape)
+//                    .background(BrandRed)
+//                    .clickable(onClick = {})
+////                    .padding(spacing.sm)
+//                    .constrainAs(watchOnPhoneConstraint) {
+//                        // same side margin as the content below, on the same row as the back link
+//                        end.linkTo(parent.end, margin = 10.dp)
+//                        top.linkTo(backLink.top)
+//                        bottom.linkTo(body.top)
+//                    }
+//            ) {
+//                val (iconCircle, label) = createRefs()
+//
+//                Box(
+//                    contentAlignment = Alignment.Center,
+//                    modifier = Modifier
+//                        .size(OoredooTheme.sizes.iconButton)
+//                        .clip(RoundShape)
+//                        .background(Color.White)
+//                        .constrainAs(iconCircle) {
+//                            start.linkTo(parent.start)
+//                            top.linkTo(parent.top)
+//                            bottom.linkTo(parent.bottom)
+//                        }
+//                ) {
+//                    Icon(
+//                        painter = painterResource(R.drawable.ic_qr),
+//                        contentDescription = stringResource(R.string.common_qr_code),
+//                        tint = BrandRed,
+//                        modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+//                    )
+//                }
+//
+//                Text(
+//                    text = stringResource(R.string.psi_watch_on_phone),
+//                    style = MaterialTheme.typography.titleLarge,
+//                    color = Color.White,
+//                    modifier = Modifier.constrainAs(label) {
+//                        start.linkTo(iconCircle.end, margin = spacing.md)
+//                        end.linkTo(parent.end, margin = spacing.lg)
+//                        top.linkTo(parent.top)
+//                        bottom.linkTo(parent.bottom)
+//                    }
+//                )
+//            }
         }
 
         if(isSwipeForMore){
@@ -312,24 +383,26 @@ fun ProductServicesEnquiriesContent(
         }
 
         // Title
-        Text(
-            text = title,
-            style = TextStyle(
-                fontFamily = OutfitFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 72.sp,
-                lineHeight = 68.4.sp, // 95% of 72
-                letterSpacing = (-2.16).sp // -3% of 72
-            ),
-            color = Color(0xFF141414),
-            modifier = Modifier.constrainAs(titleText) {
-                start.linkTo(parent.start)
-                top.linkTo(backLink.bottom, margin = spacing.xs)
-            }.padding(horizontal = OoredooTheme.spacing.screenHorizontal)
-        )
+        if(!watchOnPhone){
+            Text(
+                text = title,
+                style = TextStyle(
+                    fontFamily = OutfitFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 72.sp,
+                    lineHeight = 68.4.sp, // 95% of 72
+                    letterSpacing = (-2.16).sp // -3% of 72
+                ),
+                color = Color(0xFF141414),
+                modifier = Modifier.constrainAs(titleText) {
+                    start.linkTo(parent.start)
+                    top.linkTo(backLink.bottom, margin = spacing.xs)
+                }.padding(horizontal = OoredooTheme.spacing.screenHorizontal)
+            )
+        }
 
         // Subtitle: hidden while the chat is dragged up
-        if (!isObotExpanded) Text(
+        if (!isObotExpanded && !watchOnPhone) Text(
             text = subtitle,
             style = TextStyle(
                 fontFamily = OutfitFamily,
@@ -351,7 +424,8 @@ fun ProductServicesEnquiriesContent(
                 .constrainAs(body) {
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
-                    top.linkTo(if (isObotExpanded) titleText.bottom else subtitleText.bottom, margin = spacing.lg)
+                    if (watchBarrier != null) top.linkTo(watchBarrier, margin = spacing.lg)
+                    else top.linkTo(if (isObotExpanded) titleText.bottom else subtitleText.bottom, margin = spacing.lg)
                     bottom.linkTo(obotChatConstraint.top)
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
@@ -414,6 +488,8 @@ fun ProductServicesEnquiriesPreview(){
             onStartSpeechRecognition = {},
             recognizedText = "",
             onHomeClick = {},
+            watchOnPhone = true,
+            onVideoQrClick = {},
             chatMessages = listOf(
                 ChatMessage(
                     text = "Question",

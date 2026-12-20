@@ -13,6 +13,7 @@ object OoredooAppConstants {
     // FIXME: confirm the event name with the server team
     const val EVENT_ASK_QUESTION = "ASK_QUESTION"
     const val STATUS = "status"
+    const val VIDEO_URL = "videoUrl"
     const val STATUS_OK = 200
     const val STATUS_FAILED = 100
     const val SCREEN = "screen"

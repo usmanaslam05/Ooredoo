@@ -86,6 +86,7 @@ import com.ooredoo_robot_app.ui.components.CompareValue
 import com.ooredoo_robot_app.ui.components.CompareValueType
 import com.ooredoo_robot_app.ui.components.Loader
 import com.ooredoo_robot_app.ui.components.OoredooTabs
+import com.ooredoo_robot_app.ui.components.OoredooVideoView
 import com.ooredoo_robot_app.ui.components.PlanCardGrid
 import com.ooredoo_robot_app.ui.components.PlanDetailsContent
 import com.ooredoo_robot_app.ui.components.PlanTab
@@ -97,17 +98,22 @@ import com.ooredoo_robot_app.ui.components.UnableToLoad
 import com.ooredoo_robot_app.ui.components.QuickExploreContent
 import com.ooredoo_robot_app.ui.home.HomeScreenViewModel
 import com.ooredoo_robot_app.ui.rememberAudioListening
+import com.ooredoo_robot_app.utils.OoredooAppConstants.VIDEO_URL
 import com.ooredoo_robot_app.utils.extensions.toQrCode
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import kotlin.text.orEmpty
 
 /**
  * The one screen behind the "All services" tile. It shows the services list (Personal / Business tabs)
  * and, once a tile is tapped, the plans of that service, inside the same frame, chat and voice footer.
  * [initialServiceId] opens the plans straight away (voice navigation, Home shortcuts).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServicesScreen(
     isQuickExplore: Boolean = false,
+    displayMedia: Boolean = false,
     initialServiceId: String? = null,
     onBack: () -> Unit = {},
     onHomeCLick: () -> Unit,
@@ -129,7 +135,26 @@ fun ServicesScreen(
     val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     val chatMessages by voiceCommandViewModel.chatMessages.collectAsStateWithLifecycle()
     val recognizedText by voiceCommandViewModel.recognizedText.collectAsStateWithLifecycle()
+    val latestMessage by voiceCommandViewModel.latestMessage.collectAsStateWithLifecycle()
+    var serverVideoUrl by remember { mutableStateOf<String?>(null) }
+    var showVideoQrCode by remember { mutableStateOf<Boolean>(false) }
     val startAudioListening = rememberAudioListening(voiceCommandViewModel, connectOnStart = true)
+    val videoQrSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(latestMessage) {
+
+        /* If latest message is not null, then check for video url.
+        * If video present, then show video view. */
+
+        latestMessage?.let { message ->
+            val receivedUrl = runCatching {
+                JSONObject(latestMessage?.payload.orEmpty()).optString(VIDEO_URL)
+            }.getOrNull()
+            if (!receivedUrl.isNullOrBlank()) {
+                serverVideoUrl = receivedUrl
+            }
+        }
+    }
 
     /* Which content is shown: null = services list, an id = the plans of that service */
     var selectedServiceId by rememberSaveable { mutableStateOf(initialServiceId?.let(::categoryOfServiceId)) }
@@ -144,6 +169,7 @@ fun ServicesScreen(
     val personalContent by allServicesViewModel.personalContent.collectAsStateWithLifecycle()
     val businessContent by allServicesViewModel.businessContent.collectAsStateWithLifecycle()
     val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     // offers sent by the server are appended to the plans being shown
     LaunchedEffect(Unit) { voiceCommandViewModel.planOffers.collect { plansViewModel.appendOffer(it) } }
@@ -213,6 +239,7 @@ fun ServicesScreen(
         audioLevel = { audioLevel.value },
         botStatus = botStatus,
         chatMessages = chatMessages,
+        watchOnPhone = serverVideoUrl != null,
         onSpeakClick = startAudioListening,
         // explicit stop: stops the microphone and closes the web socket
         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) },
@@ -226,11 +253,55 @@ fun ServicesScreen(
             /* Start Speech Recognition */
             voiceCommandViewModel.startSpeechRecognition()
         },
+        onVideoQrClick = {
+            showVideoQrCode = true
+        },
         recognizedText = recognizedText,
         onHomeClick = onHomeCLick
     ) { expanded ->
+
+        /* Here check if serverVideoUrl is not null, then show video view. */
         val serviceId = selectedServiceId
-        if (showQuickExplore && serviceId == null) {
+        val videoUrl = serverVideoUrl
+        if(videoUrl != null){
+            ResponsiveScale {
+                OoredooVideoView(
+                    videoUrl = videoUrl
+                )
+            }
+
+            if (showVideoQrCode) {
+                ModalBottomSheet(
+                    onDismissRequest = { showVideoQrCode = false },
+                    sheetState = videoQrSheetState,
+                    sheetMaxWidth = Dp.Unspecified,
+                    shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                    containerColor = Color.White
+                ) {
+                    ResponsiveScale {
+                        QRCodeScanner(
+                            category = stringResource(R.string.plan_category_plans, serverVideoUrl.orEmpty()),
+                            title = serverVideoUrl ?: "",
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            onCloseClick = {
+                                scope.launch { videoQrSheetState.hide() }.invokeOnCompletion { showVideoQrCode = false }
+                            },
+                            qrCode = {
+                                serverVideoUrl?.let { qr ->
+                                    qr.toQrCode(400)?.let {
+                                        Image(
+                                            bitmap = it.asImageBitmap(),
+                                            contentDescription = ""
+                                        )
+                                    }
+
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        } else if (showQuickExplore && serviceId == null) {
             QuickExploreContent(
                 categories = homeCategories,
                 // same as Home: every category opens the postpaid plans, "View all services" the list
@@ -247,7 +318,7 @@ fun ServicesScreen(
 //                    .padding(20.dp)
                     .verticalScroll(rememberScrollState())
             )
-        } else {
+        }  else {
             if (serviceId == null) {
                 AllServicesBody(
                     content = when (selectedTab) {
@@ -950,6 +1021,8 @@ private fun ServicesPreviewFrame(
             showInputText = true,
             onStartSpeechRecognition = {},
             recognizedText = "",
+            watchOnPhone = true,
+            onVideoQrClick = {},
             onHomeClick = {}
         )
     }

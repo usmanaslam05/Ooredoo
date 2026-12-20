@@ -4,9 +4,12 @@ import com.ooredoo_robot_app.R
 import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Log
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,23 +55,28 @@ import com.ooredoo_robot_app.utils.PreviewDimen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URL
+import java.util.Locale
 
 /**
- * Video card for a YouTube video: thumbnail, red play button, duration chip, title and subtitle.
- * Tapping the card replaces the thumbnail with the embedded YouTube player (autoplay).
- *
- * [videoId] is the id in the link: youtube.com/watch?v=**dQw4w9WgXcQ**
+ * Plays direct video URLs with Android's native player and YouTube URLs in an embedded player.
  */
 @Composable
 fun OoredooVideoView(
-    videoId: String,
+    videoUrl: String,
     modifier: Modifier = Modifier,
     title: String = "How to set up your eSIM",
     subtitle: String = "Step-by-step · English & Arabic captions",
     duration: String = "1:24"
-) {
+)
+{
+    val youtubeVideoId = remember(videoUrl) { extractYouTubeVideoId(videoUrl) }
+    if (youtubeVideoId == null) {
+        DirectVideoPlayer(videoUrl = videoUrl, modifier = modifier)
+        return
+    }
+
     val spacing = OoredooTheme.spacing
-    var isPlaying by remember(videoId) { mutableStateOf(false) }
+    var isPlaying by remember(videoUrl) { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -78,9 +86,9 @@ fun OoredooVideoView(
             .background(Color(0xFF1A1A1A))
     ) {
         if (isPlaying) {
-            YouTubePlayer(videoId = videoId, modifier = Modifier.fillMaxSize())
+            YouTubePlayer(videoId = youtubeVideoId, modifier = Modifier.fillMaxSize())
         } else {
-            val thumbnail = rememberYouTubeThumbnail(videoId)
+            val thumbnail = rememberYouTubeThumbnail(youtubeVideoId)
 
             ConstraintLayout(
                 modifier = Modifier
@@ -184,6 +192,78 @@ fun OoredooVideoView(
     }
 }
 
+@Composable
+private fun DirectVideoPlayer(videoUrl: String, modifier: Modifier) {
+    var playbackError by remember(videoUrl) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(390f / 210f)
+            .clip(OoredooShapes.extraLarge)
+            .background(Color.Black)
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                VideoView(context).apply {
+                    tag = videoUrl
+                    setOnPreparedListener { player -> player.start() }
+                    setOnErrorListener { _, what, extra ->
+                        playbackError = true
+                        Log.e("OoredooVideoView", "Video playback failed (what=$what, extra=$extra)")
+                        true
+                    }
+                    setVideoURI(Uri.parse(videoUrl))
+                }
+            },
+            update = { view ->
+                if (view.tag != videoUrl) {
+                    playbackError = false
+                    view.tag = videoUrl
+                    view.stopPlayback()
+                    view.setVideoURI(Uri.parse(videoUrl))
+                }
+            },
+            onRelease = VideoView::stopPlayback
+        )
+        if (playbackError) {
+            Text(
+                text = stringResource(R.string.idle_video_error),
+                color = Color.White,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+    }
+}
+
+private fun extractYouTubeVideoId(videoUrl: String): String? {
+    val uri = Uri.parse(videoUrl)
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+    val pathSegments = uri.pathSegments
+
+    val videoId = when {
+        host == "youtu.be" -> pathSegments.firstOrNull()
+        host in YOUTUBE_HOSTS && uri.path == "/watch" -> uri.getQueryParameter("v")
+        host in YOUTUBE_HOSTS && pathSegments.firstOrNull()?.let { it in YOUTUBE_VIDEO_PATHS } == true ->
+            pathSegments.getOrNull(1)
+        else -> null
+    }
+
+    return videoId?.takeIf { it.isNotBlank() && it.matches(YOUTUBE_ID_REGEX) }
+}
+
+private val YOUTUBE_HOSTS = setOf(
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com"
+)
+private val YOUTUBE_VIDEO_PATHS = setOf("embed", "shorts", "live", "v")
+private val YOUTUBE_ID_REGEX = Regex("[A-Za-z0-9_-]{6,}")
+
 /** Small dark pill with a clock icon and the video length. */
 @Composable
 private fun DurationChip(text: String, modifier: Modifier = Modifier) {
@@ -247,42 +327,225 @@ private fun rememberYouTubeThumbnail(videoId: String): ImageBitmap? {
 
 /** The embedded YouTube player (an iframe inside a WebView), starts playing automatically. */
 @SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun YouTubePlayer(videoId: String, modifier: Modifier = Modifier) {
-    if (LocalInspectionMode.current) {
-        Box(modifier = modifier.background(Color.Black))
-        return
-    }
 
+
+@Composable
+fun YouTubePlayer(
+    videoId: String,
+    modifier: Modifier = Modifier
+) {
     AndroidView(
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
-                settings.javaScriptEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
+
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    mediaPlaybackRequiresUserGesture = false
+                }
+
                 webViewClient = WebViewClient()
                 webChromeClient = WebChromeClient()
 
-                val html = """
-                    <html><body style="margin:0;background:#000">
-                    <iframe width="100%" height="100%" frameborder="0" allowfullscreen
-                        allow="autoplay; encrypted-media"
-                        src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0">
-                    </iframe>
-                    </body></html>
-                """.trimIndent()
-                // the youtube.com base URL lets the embed identify the app (avoids "video unavailable")
-                loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+                loadUrl("https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0")
             }
         },
-        // stop playback and free the WebView when the card leaves the screen or is tapped away
         onRelease = { webView ->
+            webView.stopLoading()
             webView.loadUrl("about:blank")
             webView.destroy()
         }
     )
 }
+
+
+//@Composable
+//private fun YouTubePlayer(videoId: String, modifier: Modifier = Modifier) {
+////    if (LocalInspectionMode.current) {
+////        Box(
+////            modifier = modifier.background(Color.Black)
+////        )
+////        return
+////    }
+//
+//    val context = LocalContext.current
+//
+//    if (LocalInspectionMode.current) {
+//        Box(modifier = modifier.background(Color.Black))
+//        return
+//    }
+//
+//    AndroidView(
+//        modifier = modifier,
+//        factory = { context ->
+//
+//            WebView(context).apply {
+//
+//                setBackgroundColor(android.graphics.Color.BLACK)
+//
+//                settings.apply {
+//                    javaScriptEnabled = true
+//                    domStorageEnabled = true
+//                    mediaPlaybackRequiresUserGesture = false
+//                }
+//
+//                webViewClient = object : WebViewClient() {
+//
+//                    override fun onReceivedError(
+//                        view: WebView,
+//                        request: WebResourceRequest,
+//                        error: WebResourceError
+//                    ) {
+//                        Log.e(
+//                            "YouTubePlayer",
+//                            "Web error: ${error.description}"
+//                        )
+//                    }
+//                }
+//
+//                webChromeClient = object : WebChromeClient() {
+//
+//                    override fun onConsoleMessage(
+//                        message: ConsoleMessage
+//                    ): Boolean {
+//                        Log.d(
+//                            "YouTubePlayer",
+//                            "JS: ${message.message()}"
+//                        )
+//                        return true
+//                    }
+//                }
+//
+//                val html = """
+//                    <!DOCTYPE html>
+//                    <html>
+//                    <head>
+//                        <meta name="viewport"
+//                              content="width=device-width,
+//                              initial-scale=1.0">
+//
+//                        <style>
+//                            html, body {
+//                                margin: 0;
+//                                padding: 0;
+//                                width: 100%;
+//                                height: 100%;
+//                                background: black;
+//                                overflow: hidden;
+//                            }
+//
+//                            #player {
+//                                width: 100%;
+//                                height: 100%;
+//                            }
+//                        </style>
+//                    </head>
+//
+//                    <body>
+//                        <div id="player"></div>
+//
+//                        <script>
+//                            var tag = document.createElement('script');
+//                            tag.src =
+//                              "https://www.youtube.com/iframe_api";
+//
+//                            document.head.appendChild(tag);
+//
+//                            var player;
+//
+//                            function onYouTubeIframeAPIReady() {
+//
+//                                player = new YT.Player('player', {
+//                                    width: '100%',
+//                                    height: '100%',
+//
+//                                    videoId: '$videoId',
+//
+//                                    playerVars: {
+//                                        autoplay: 1,
+//                                        playsinline: 1,
+//                                        rel: 0,
+//                                        controls: 1
+//                                    },
+//
+//                                    events: {
+//                                        onReady: function(event) {
+//                                            console.log(
+//                                                'YouTube player ready'
+//                                            );
+//                                            event.target.playVideo();
+//                                        },
+//
+//                                        onError: function(event) {
+//                                            console.error(
+//                                                'YouTube error code: '
+//                                                + event.data
+//                                            );
+//                                        }
+//                                    }
+//                                });
+//                            }
+//                        </script>
+//                    </body>
+//                    </html>
+//                """.trimIndent()
+//
+//                loadDataWithBaseURL(
+//                    "https://www.youtube.com",
+//                    html,
+//                    "text/html",
+//                    "UTF-8",
+//                    null
+//                )
+//            }
+//        },
+//
+//        onRelease = { webView ->
+//            webView.stopLoading()
+//            webView.loadUrl("about:blank")
+//            webView.destroy()
+//        }
+//    )
+//
+//
+//
+//
+////    if (LocalInspectionMode.current) {
+////        Box(modifier = modifier.background(Color.Black))
+////        return
+////    }
+////
+////    AndroidView(
+////        modifier = modifier,
+////        factory = { context ->
+////            WebView(context).apply {
+////                setBackgroundColor(android.graphics.Color.BLACK)
+////                settings.javaScriptEnabled = true
+////                settings.mediaPlaybackRequiresUserGesture = false
+////                webViewClient = WebViewClient()
+////                webChromeClient = WebChromeClient()
+////
+////                val html = """
+////                    <html><body style="margin:0;background:#000">
+////                    <iframe width="100%" height="100%" frameborder="0" allowfullscreen
+////                        allow="autoplay; encrypted-media"
+////                        src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0">
+////                    </iframe>
+////                    </body></html>
+////                """.trimIndent()
+////                // the youtube.com base URL lets the embed identify the app (avoids "video unavailable")
+////                loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+////            }
+////        },
+////        // stop playback and free the WebView when the card leaves the screen or is tapped away
+////        onRelease = { webView ->
+////            webView.loadUrl("about:blank")
+////            webView.destroy()
+////        }
+////    )
+//}
 
 @Preview(
     showBackground = true,
@@ -294,7 +557,7 @@ private fun YouTubePlayer(videoId: String, modifier: Modifier = Modifier) {
 fun OoredooVideoViewPreview() {
     Ooredoo_Robot_AppTheme(darkTheme = false) {
         OoredooVideoView(
-            videoId = "dQw4w9WgXcQ",
+            videoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             modifier = Modifier.padding(24.dp)
         )
     }

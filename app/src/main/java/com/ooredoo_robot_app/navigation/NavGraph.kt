@@ -74,6 +74,7 @@ fun AppNavGraph(
         ) { backStackEntry ->
             ServicesScreen(
                 isQuickExplore = checkNotNull(backStackEntry.arguments?.getBoolean(Screen.QuickExplore.quickExploreArg)),
+                displayMedia = false,
                 onBack = { navController.popBackStack() },
                 onOpenBooths = { navController.navigate(Screen.Booths.route) },
                 onEndConversation = endConversation,
@@ -94,6 +95,7 @@ fun AppNavGraph(
             Screen.AllServices.route
         ) {
             ServicesScreen(
+                displayMedia = false,
                 onBack = { navController.popBackStack() },
                 onEndConversation = endConversation,
                 onHomeCLick = {
@@ -111,6 +113,7 @@ fun AppNavGraph(
             arguments = listOf(navArgument(Screen.Plans.serviceIdArg) { type = NavType.StringType })
         ) { backStackEntry ->
             ServicesScreen(
+                displayMedia = true,
                 initialServiceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
                 onBack = { navController.popBackStack() },
                 onEndConversation = endConversation,
