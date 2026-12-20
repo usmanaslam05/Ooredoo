@@ -136,15 +136,26 @@ fun HomeScreen(
 //    }
 
     // connection / microphone failures
-    LaunchedEffect(Unit) {
-        voiceCommandViewModel.voiceError.collect {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-        }
-    }
+//    LaunchedEffect(Unit) {
+////        voiceCommandViewModel.voiceError.collect {
+////            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+////        }
+//    }
 
     LaunchedEffect(Unit) {
         homeScreenViewModel.getAllHomePromotions()
         homeScreenViewModel.getAllHomeCategories()
+
+
+        /* When we land on home screen we initiate a visitor session.
+        * For visitor session we will start the web socket connection.*/
+
+        voiceCommandViewModel.establishWebSocketConnection()
+
+        /* For any web socket connection error */
+        voiceCommandViewModel.voiceError.collect {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+        }
     }
 
 

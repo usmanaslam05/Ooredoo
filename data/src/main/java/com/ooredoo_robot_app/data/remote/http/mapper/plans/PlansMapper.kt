@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.data.remote.http.mapper.plans
 
+import com.google.gson.Gson
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanOfferData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanPricingData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanProductData
@@ -46,6 +47,13 @@ fun List<PlanProductData>.toPlansCatalog(category: String) = PlansCatalog(
     plans = map { it.toDomain() }
 )
 
+/** One product (also received over the web socket as PLAN_PRODUCT_DATA) -> the offer the plans screen shows. */
+fun PlanProductData.toPlanOffer(): PlanOffer = toDomain()
+
+/** Json of one product (web socket PLAN_PRODUCT_DATA payload) -> the offer; throws when the json is invalid. */
+fun planOfferFromJson(json: String): PlanOffer =
+    Gson().fromJson(json, PlanProductData::class.java).toPlanOffer()
+
 private fun PlanProductData.toDomain(): PlanOffer {
     val a = allowances
     val features = listOfNotNull(
@@ -79,7 +87,8 @@ private fun PlanProductData.toDomain(): PlanOffer {
         ).filter { it.features.isNotEmpty() },
         terms = terms.clean(),
         description = benefitList.take(2).joinToString(" · "),
-        link = sourceUrl ?: "https://www.ooredoo.qa/web/en/"
+        link = sourceUrl ?: "https://www.ooredoo.qa/web/en/",
+        isRecommended = isRecommended
     )
 }
 

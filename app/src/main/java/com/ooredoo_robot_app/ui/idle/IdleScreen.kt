@@ -85,6 +85,7 @@ import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.UnableToLoad
 import kotlinx.coroutines.Job
 import androidx.core.net.toUri
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import com.ooredoo_robot_app.utils.AppManager
 
 private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
@@ -100,7 +101,7 @@ fun IdleScreen(
     val context = LocalContext.current
     val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
     val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
-    val idleVideo by screenViewModel.idleVideo.collectAsStateWithLifecycle()
+    val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val recognizedText by voiceCommandViewModel.recognizedText.collectAsStateWithLifecycle()
     var showVideoError by remember { mutableStateOf(false) }
     var isNavigatingHome by remember { mutableStateOf(false) }
@@ -187,6 +188,17 @@ fun IdleScreen(
         }
     }
 
+    LaunchedEffect(connectionState) {
+        when(connectionState){
+            is WebSocketConnectionState.Connected -> {
+                voiceCommandViewModel.disconnectWebSocket { status, msg ->
+                    Toast.makeText(context,msg, Toast.LENGTH_LONG).show()
+                }
+            }
+            else  -> {}
+        }
+    }
+
     val leaveIdle = {
         if (!isNavigatingHome) {
             isNavigatingHome = true
@@ -210,11 +222,15 @@ fun IdleScreen(
         val command = recognizedText.filter(Char::isLetterOrDigit)
         Log.d("Idle_Screen","Command $command")
         if ( listOf("hi obot","hi oh bought","hiohbought").any { command.equals(it, ignoreCase = true) }) {
-            /* Here after recognizing, greeting words will heard */
-            voiceCommandViewModel.speak("Hello!, Welcome to Ooredoo. How Can I help you?"/*FIXME with proper greeeting message.*/){
-                /* If greeting finished, then we move leave the Idle screen. */
-                leaveIdle()
-            }
+
+            leaveIdle()
+
+
+//            /* Here after recognizing, greeting words will heard */
+//            voiceCommandViewModel.speak("Hello!, Welcome to Ooredoo. How Can I help you?"/*FIXME with proper greeeting message.*/){
+//                /* If greeting finished, then we move leave the Idle screen. */
+//                leaveIdle()
+//            }
         }
     }
 

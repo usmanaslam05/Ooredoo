@@ -74,6 +74,9 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLANS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
+import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
@@ -85,6 +88,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -168,6 +172,10 @@ class VoiceCommandViewModel @Inject constructor(
     val connectionState: StateFlow<WebSocketConnectionState> = _connectionState.asStateFlow()
 
     /** Voice failures the screen shows to the user (connect failed, microphone could not start). */
+    /* PLAN_PRODUCT_DATA: offers to append to the plans on the Services screen */
+    private val _planOffers = MutableSharedFlow<PlanOffer>(extraBufferCapacity = 8)
+    val planOffers: SharedFlow<PlanOffer> = _planOffers.asSharedFlow()
+
     private val _voiceError = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val voiceError: SharedFlow<String> = _voiceError.asSharedFlow()
     private var connectJob: Job? = null
@@ -499,6 +507,7 @@ class VoiceCommandViewModel @Inject constructor(
     ): Boolean {
 //        _uiState.value = BaseUiState.Loading
 
+        startCollectingMessages()
         when (val result = connectUseCase(ConnectUseCase.Params())) {
             is Result.Error -> showError(result.error)
             is Result.Success -> when (val state = result.data) {
@@ -506,9 +515,7 @@ class VoiceCommandViewModel @Inject constructor(
 //                    _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
                     // Start listening only once the connection is established.
 
-                    /* Microphone will be enabled if connection is successfully established. */
-                    startCollectingMessages()
-                    sendHelloMessage()
+//                    sendHelloMessage()
                     onResult(true)
                     return true
                 }
@@ -625,11 +632,13 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     private suspend fun startCollectingMessages() {
-        launch {
+        if (messagesJob?.isActive == true) return
 
-            messagesJob?.cancel()
-            when (val result = observeMessagesUseCase(ObserveMessagesUseCase.Params())) {
-                is Result.Success -> messagesJob = viewModelScope.launch {
+        when (val result = observeMessagesUseCase(ObserveMessagesUseCase.Params())) {
+            is Result.Success -> {
+                messagesJob = viewModelScope.launch(
+                    start = CoroutineStart.UNDISPATCHED
+                ) {
                     result.data
                         .catch { Log.e(TAG, "Message stream failed", it) }
                         .collect { message ->
@@ -738,6 +747,13 @@ class VoiceCommandViewModel @Inject constructor(
                                     _isSilenceDetected.value = true
                                 }
 
+                                /* A product / service sent by the server: same data as the product plans API */
+                                message.event.equals(PLAN_PRODUCT_DATA, ignoreCase = true) -> {
+                                    runCatching { planOfferFromJson(message.payload.orEmpty()) }
+                                        .onSuccess { _planOffers.tryEmit(it) }
+                                        .onFailure { Log.e(TAG, "Invalid PLAN_PRODUCT_DATA: ${it.message}") }
+                                }
+
                                 /* Case 3: Actions  */
 
                                 message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
@@ -811,8 +827,9 @@ class VoiceCommandViewModel @Inject constructor(
 //                        }
                         }
                 }
-                is Result.Error -> Log.e(TAG, "Could not observe messages: ${result.error.msg}")
+                Log.i(TAG, "WebSocket message collection subscribed")
             }
+            is Result.Error -> Log.e(TAG, "Could not observe messages: ${result.error.msg}")
         }
     }
 

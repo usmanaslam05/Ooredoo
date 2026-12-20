@@ -8,6 +8,7 @@ object OoredooAppConstants {
     const val EVENT_SERVER_STATUS = "SERVER_STATUS"
     const val EVENT_I_DONT_KNOW = "I_DONT_KNOW"
     const val EVENT_REPEATED_SPEECH = "EVENT_REPEATED_SPEECH"
+    const val PLAN_PRODUCT_DATA = "PLAN_PRODUCT_DATA"
     const val SILENCE_DETECTED = "SILENCE_DETECTED"
     // FIXME: confirm the event name with the server team
     const val EVENT_ASK_QUESTION = "ASK_QUESTION"

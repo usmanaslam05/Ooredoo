@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.data.remote.web_socket_copy.core
 
+import android.util.Log
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -76,6 +77,7 @@ abstract class BaseWebSocketClient(
                 webSocket: WebSocket,
                 response: Response
             ) {
+                Log.i(TAG, "WebSocket opened (HTTP ${response.code})")
                 onConnected()
                 _events.tryEmit(WebSocketEvent.Connected)
             }
@@ -84,7 +86,12 @@ abstract class BaseWebSocketClient(
                 webSocket: WebSocket,
                 text: String
             ) {
-                _incomingMessages.trySend(text)
+                val result = _incomingMessages.trySend(text)
+                if (result.isSuccess) {
+                    Log.d(TAG, "WebSocket frame received (${text.length} characters)")
+                } else {
+                    Log.e(TAG, "Could not queue incoming WebSocket frame", result.exceptionOrNull())
+                }
             }
 
             override fun onClosing(
@@ -100,6 +107,7 @@ abstract class BaseWebSocketClient(
                 code: Int,
                 reason: String
             ) {
+                Log.i(TAG, "WebSocket closed (code=$code, reason=$reason)")
                 clearIfCurrent(webSocket)
                 onDisconnected(code, reason)
                 _events.tryEmit(WebSocketEvent.Disconnected(code, reason))
@@ -110,6 +118,7 @@ abstract class BaseWebSocketClient(
                 t: Throwable,
                 response: Response?
             ) {
+                Log.e(TAG, "WebSocket failure (HTTP ${response?.code ?: "no response"})", t)
                 clearIfCurrent(webSocket)
                 onError(t)
                 _events.tryEmit(WebSocketEvent.Error(t))
@@ -122,6 +131,7 @@ abstract class BaseWebSocketClient(
     }
 
     companion object {
+        private const val TAG = "WebSocketClient"
         private const val NORMAL_CLOSURE = 1000
     }
 }

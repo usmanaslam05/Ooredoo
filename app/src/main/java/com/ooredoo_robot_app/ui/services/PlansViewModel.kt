@@ -3,6 +3,7 @@ package com.ooredoo_robot_app.ui.services
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.base.BaseViewModel
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesAudience
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
 import com.ooredoo_robot_app.domain.remote.http.usecase.plans.GetPlansUseCase
 import com.ooredoo_robot_app.domain.utils.Result
@@ -19,6 +20,23 @@ class PlansViewModel @Inject constructor(
     private val getPlansUseCase: GetPlansUseCase
 ) : BaseViewModel<PlansScreenState>() {
     override fun createInitialState() = PlansScreenState()
+
+    /** An offer sent by the server (PLAN_PRODUCT_DATA): added to the loaded plans, replaced when the id exists. */
+    fun appendOffer(offer: PlanOffer) {
+        setState {
+            val current = catalog ?: return@setState this // nothing loaded yet, so nothing to append to
+            val plans = if (current.plans.any { it.id == offer.id }) {
+                current.plans.map { if (it.id == offer.id) offer else it }
+            } else {
+                current.plans + offer
+            }
+            val updated = current.copy(plans = plans)
+            copy(
+                catalog = updated,
+                uiState = BaseUiState.Success(1, "Loaded ${updated.title}", updated)
+            )
+        }
+    }
 
     fun loadPlans(category: String, audience: AllServicesAudience = AllServicesAudience.Personal) {
         launch {

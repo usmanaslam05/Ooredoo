@@ -18,6 +18,7 @@ data class PlanProductData(
     val entertainmentOptions: List<String?>?,
     val entertainmentChoiceCount: Int?,
     val terms: List<String?>?,
+    val isRecommended: Boolean,
     val lines: PlanLinesData?
 )
 

@@ -31,6 +31,12 @@ import dagger.hilt.android.AndroidEntryPoint
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import com.csjbot.sdk.core.RobotSDK
+import com.csjbot.sdk.core.SpeakOptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -66,8 +72,19 @@ class MainActivity : ComponentActivity() {
 //        val commandViewModel = voiceCommandViewModel
 
         /* New Scene SDK */
-
-
+       lifecycleScope.launch {
+           try {
+               RobotSDK.speech.speak(
+                   text = "Hello, I am Obot.",
+                   options = SpeakOptions(
+                       language = "en"
+                   )
+               )
+                   .onFailure { Log.e(TAG, "Speak failed: ${it.message}") }
+           }catch (e: Exception){
+                Log.e(TAG,"SPeaking Exception: $e")
+           }
+       }
 
 
 

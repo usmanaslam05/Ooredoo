@@ -70,6 +70,7 @@ import com.ooredoo_robot_app.ui.components.OoredooCheckBoxGrid
 import com.ooredoo_robot_app.ui.components.QuestionContent
 import androidx.compose.ui.tooling.preview.Preview
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
+import com.ooredoo_robot_app.core.design_system.theme.ResponsiveScale
 import com.ooredoo_robot_app.ui.components.ChatMessage
 import com.ooredoo_robot_app.utils.PreviewDimen
 import com.ooredoo_robot_app.ui.BotStatus
@@ -144,6 +145,8 @@ fun ServicesScreen(
     val businessContent by allServicesViewModel.businessContent.collectAsStateWithLifecycle()
     val plansState by plansViewModel.uiState.collectAsStateWithLifecycle()
 
+    // offers sent by the server are appended to the plans being shown
+    LaunchedEffect(Unit) { voiceCommandViewModel.planOffers.collect { plansViewModel.appendOffer(it) } }
     LaunchedEffect(Unit) { if (isQuickExplore) homeScreenViewModel.getAllHomeCategories() }
     // services are fetched on every landing
     LaunchedEffect(Unit) { allServicesViewModel.fetchAllServices() }
@@ -639,21 +642,23 @@ private fun PlansContent(
                         btnText1 = stringResource(R.string.common_try_again),
                         showBrowseButton = true
                     )
-                    is BaseUiState.Success<*> -> PlanCardGrid(
-                        horizontalOrientation = isObotExpanded,
-                        onViewPlanClick = {
-                            selectedSheetTab = 0
-                            selectedPlan = it
-                        },
-                        onQrClick = {
-                            qrPlan = it
-                            showQrCode = true
-                        },
-                        isSwitchLayout = listOf("switch", "add", "ons")
-                            .any { catalog?.title?.contains(it, ignoreCase = true) == true },
-                        plans = catalog?.plans.orEmpty()
-                            .filter { selectedCategory == AllTabKey || it.category == selectedCategory }
-                    )
+                    is BaseUiState.Success<*> -> ResponsiveScale {
+                        PlanCardGrid(
+                            horizontalOrientation = isObotExpanded,
+                            onViewPlanClick = {
+                                selectedSheetTab = 0
+                                selectedPlan = it
+                            },
+                            onQrClick = {
+                                qrPlan = it
+                                showQrCode = true
+                            },
+                            isSwitchLayout = listOf("switch", "add", "ons")
+                                .any { catalog?.title?.contains(it, ignoreCase = true) == true },
+                            plans = catalog?.plans.orEmpty()
+                                .filter { selectedCategory == AllTabKey || it.category == selectedCategory }
+                        )
+                    }
                 }
             }
             /* Plan Cards */
@@ -695,40 +700,42 @@ private fun PlansContent(
         ) {
                 // FIXME: replace Home placeholders with the real icons and plan details from the API
                 val icon = Icons.Default.Home
-                PlanDetailsContent(
-                    category = stringResource(R.string.plan_category_plans, plan.category),
-                    title = plan.name,
-                    tabs = planTabs.map { it.title },
-                    selectedTabIndex = selectedSheetTab,
-                    features = selectedFeatures.map { SheetFeature(it, "", icon) },
-                    terms = plan.terms.map { SheetTerm(it, icon) },
-                    price = plan.price,
-                    period = plan.pricePeriod,
-                    // scrollable so the content can be reached while the sheet is only half open
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    onTabClick = { selectedSheetTab = it },
-                    isListening = isListening,
-                    botStatus = botStatus,
-                    audioLevel = audioLevel,
-                    onSpeakClick = onSpeakClick,
-                    onStopClick = onStopClick,
-                    showQrButton = true,
-                    onQrClick = {
-                        qrPlan = plan
-                        showQrCode = true
-                    },
-                    onCompareClick = { showCompare = true },
-                    onCloseClick = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion { selectedPlan = null }
-                    },
-                    onSelectPlanClick = {
-                        //FIXME with navigating to a particular screen on plan selection.
-                        qrPlan = plan
-                        showQrCode = true
-                    }
-                )
+                ResponsiveScale {
+                    PlanDetailsContent(
+                        category = stringResource(R.string.plan_category_plans, plan.category),
+                        title = plan.name,
+                        tabs = planTabs.map { it.title },
+                        selectedTabIndex = selectedSheetTab,
+                        features = selectedFeatures.map { SheetFeature(it, "", icon) },
+                        terms = plan.terms.map { SheetTerm(it, icon) },
+                        price = plan.price,
+                        period = plan.pricePeriod,
+                        // scrollable so the content can be reached while the sheet is only half open
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        onTabClick = { selectedSheetTab = it },
+                        isListening = isListening,
+                        botStatus = botStatus,
+                        audioLevel = audioLevel,
+                        onSpeakClick = onSpeakClick,
+                        onStopClick = onStopClick,
+                        showQrButton = true,
+                        onQrClick = {
+                            qrPlan = plan
+                            showQrCode = true
+                        },
+                        onCompareClick = { showCompare = true },
+                        onCloseClick = {
+                            scope.launch { sheetState.hide() }.invokeOnCompletion { selectedPlan = null }
+                        },
+                        onSelectPlanClick = {
+                            //FIXME with navigating to a particular screen on plan selection.
+                            qrPlan = plan
+                            showQrCode = true
+                        }
+                    )
+                }
         }
     }
 
@@ -742,37 +749,39 @@ private fun PlansContent(
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             containerColor = Color.White
         ) {
-            ComparePlansContent(
-                planName = selectedPlan?.name ?: "",
-                tabs = compareTabs.map { tabLabel(it) },
-                selectedTabIndex = compareTab.coerceIn(0, (compareTabs.size - 1).coerceAtLeast(0)),
-                plans = visibleComparePlans,
-                totalSelectedCount = comparePlans.count { it.isSelected || it.isCurrent },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                onTabClick = { compareTab = it },
-                onPlanClick = { index ->
-                    val clickedPlanId = visibleComparePlans.getOrNull(index)?.id
-                    // max 2 plans selected in total (the current plan counts as one)
-                    val selectedCount = comparePlans.count { it.isSelected || it.isCurrent }
-                    comparePlans = comparePlans.map { plan ->
-                        when {
-                            plan.id != clickedPlanId -> plan
-                            plan.isSelected -> plan.copy(isSelected = false)
-                            selectedCount < 2 -> plan.copy(isSelected = true)
-                            else -> plan
+            ResponsiveScale {
+                ComparePlansContent(
+                    planName = selectedPlan?.name ?: "",
+                    tabs = compareTabs.map { tabLabel(it) },
+                    selectedTabIndex = compareTab.coerceIn(0, (compareTabs.size - 1).coerceAtLeast(0)),
+                    plans = visibleComparePlans,
+                    totalSelectedCount = comparePlans.count { it.isSelected || it.isCurrent },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    onTabClick = { compareTab = it },
+                    onPlanClick = { index ->
+                        val clickedPlanId = visibleComparePlans.getOrNull(index)?.id
+                        // max 2 plans selected in total (the current plan counts as one)
+                        val selectedCount = comparePlans.count { it.isSelected || it.isCurrent }
+                        comparePlans = comparePlans.map { plan ->
+                            when {
+                                plan.id != clickedPlanId -> plan
+                                plan.isSelected -> plan.copy(isSelected = false)
+                                selectedCount < 2 -> plan.copy(isSelected = true)
+                                else -> plan
+                            }
                         }
+                    },
+                    onCloseClick = {
+                        scope.launch { compareSheetState.hide() }.invokeOnCompletion { showCompare = false }
+                    },
+                    onCompareClick = {
+                        // needs the current plan plus one picked plan
+                        if (comparePlans.any { it.isSelected }) showCompareDetails = true
                     }
-                },
-                onCloseClick = {
-                    scope.launch { compareSheetState.hide() }.invokeOnCompletion { showCompare = false }
-                },
-                onCompareClick = {
-                    // needs the current plan plus one picked plan
-                    if (comparePlans.any { it.isSelected }) showCompareDetails = true
-                }
-            )
+                )
+            }
         }
     }
     /* Compare Plans Bottom Sheet */
@@ -792,34 +801,36 @@ private fun PlansContent(
                 containerColor = Color.White
             ) {
                 val newlyIncludedFeature = other.features.firstOrNull { it !in current.features }
-                ComparePlansDetailsContent(
-                    title = stringResource(
-                        R.string.compare_title_vs,
-                        "${current.category} ${current.name.removePrefix(current.category).trim()}",
-                        other.name.removePrefix(current.category).trim()
-                    ),
-                    insight = newlyIncludedFeature?.let {
-                        stringResource(R.string.compare_insight_extra, other.name, it, current.name)
-                    } ?: stringResource(R.string.compare_insight_same),
-                    firstPlan = CompareColumn(stringResource(R.string.compare_current), current.name.removePrefix(current.category).trim(), current.price),
-                    secondPlan = CompareColumn(current.category, other.name.removePrefix(current.category).trim(), other.price),
-                    rows = (current.features + other.features).distinct().map { feature ->
-                        CompareRow(
-                            feature,
-                            if (feature in current.features) CompareValue(stringResource(R.string.compare_included))
-                            else CompareValue(stringResource(R.string.compare_not_included), CompareValueType.NotIncluded),
-                            if (feature in other.features) CompareValue(stringResource(R.string.compare_included))
-                            else CompareValue(stringResource(R.string.compare_not_included), CompareValueType.NotIncluded)
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    onCloseClick = {
-                        scope.launch { compareDetailsSheetState.hide() }
-                            .invokeOnCompletion { showCompareDetails = false }
-                    }
-                )
+                ResponsiveScale {
+                    ComparePlansDetailsContent(
+                        title = stringResource(
+                            R.string.compare_title_vs,
+                            "${current.category} ${current.name.removePrefix(current.category).trim()}",
+                            other.name.removePrefix(current.category).trim()
+                        ),
+                        insight = newlyIncludedFeature?.let {
+                            stringResource(R.string.compare_insight_extra, other.name, it, current.name)
+                        } ?: stringResource(R.string.compare_insight_same),
+                        firstPlan = CompareColumn(stringResource(R.string.compare_current), current.name.removePrefix(current.category).trim(), current.price),
+                        secondPlan = CompareColumn(current.category, other.name.removePrefix(current.category).trim(), other.price),
+                        rows = (current.features + other.features).distinct().map { feature ->
+                            CompareRow(
+                                feature,
+                                if (feature in current.features) CompareValue(stringResource(R.string.compare_included))
+                                else CompareValue(stringResource(R.string.compare_not_included), CompareValueType.NotIncluded),
+                                if (feature in other.features) CompareValue(stringResource(R.string.compare_included))
+                                else CompareValue(stringResource(R.string.compare_not_included), CompareValueType.NotIncluded)
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        onCloseClick = {
+                            scope.launch { compareDetailsSheetState.hide() }
+                                .invokeOnCompletion { showCompareDetails = false }
+                        }
+                    )
+                }
             }
         }
     }
@@ -836,25 +847,27 @@ private fun PlansContent(
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             containerColor = Color.White
         ) {
-            QRCodeScanner(
-                category = stringResource(R.string.plan_category_plans, qrPlan?.category.orEmpty()),
-                title = qrPlan?.name ?: "",
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                onCloseClick = {
-                    scope.launch { qrSheetState.hide() }.invokeOnCompletion { showQrCode = false }
-                },
-                qrCode = {
-                    qrPlan?.let { qr ->
-                        qr.link.toQrCode(400)?.let {
-                            Image(
-                                bitmap = it.asImageBitmap(),
-                                contentDescription = ""
-                            )
-                        }
+            ResponsiveScale {
+                QRCodeScanner(
+                    category = stringResource(R.string.plan_category_plans, qrPlan?.category.orEmpty()),
+                    title = qrPlan?.name ?: "",
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    onCloseClick = {
+                        scope.launch { qrSheetState.hide() }.invokeOnCompletion { showQrCode = false }
+                    },
+                    qrCode = {
+                        qrPlan?.let { qr ->
+                            qr.link.toQrCode(400)?.let {
+                                Image(
+                                    bitmap = it.asImageBitmap(),
+                                    contentDescription = ""
+                                )
+                            }
 
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
     /* QR Code Scanning  */
