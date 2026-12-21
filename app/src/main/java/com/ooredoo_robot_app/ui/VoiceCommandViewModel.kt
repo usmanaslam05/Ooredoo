@@ -76,6 +76,20 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
 import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INACTIVITY
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INTERRUPT
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LANGUAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_PHRASE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_STATE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TRANSCRIPT
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_AUDIO
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_BUTTON_PRESS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_CHAT_MESSAGE
+import android.util.Base64
+import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
+import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
@@ -176,6 +190,11 @@ class VoiceCommandViewModel @Inject constructor(
     private val _planOffers = MutableSharedFlow<List<PlanOffer>>(extraBufferCapacity = 8)
     val planOffers: SharedFlow<List<PlanOffer>> = _planOffers.asSharedFlow()
 
+    /* The robot's voice (response.audio.delta) */
+    private val agentPlayer = AgentAudioPlayer()
+    /* Last thing the visitor said or typed: shown on the fallback card */
+    private var lastUserText = ""
+
     private val _voiceError = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val voiceError: SharedFlow<String> = _voiceError.asSharedFlow()
     private var connectJob: Job? = null
@@ -242,7 +261,7 @@ class VoiceCommandViewModel @Inject constructor(
     val audioLevel = _audioLevel.asStateFlow()
     private var listeningJob: Job? = null
 
-    private val sampleRate = 16_000
+    private val sampleRate = 24_000 // the agent expects PCM16, 24 kHz, mono
     private val bufferSize = 2048
     private val voiceThreshold = 900.0
 
@@ -545,14 +564,15 @@ class VoiceCommandViewModel @Inject constructor(
                 return@launch
             }
             val request = WebSocketMessage(
-                event = EVENT_SENDING_MESSAGE,
+                event = SEND_CHAT_MESSAGE,
                 // JSONObject escapes quotes and new lines in the typed text
-                payload = JSONObject().put("message", message).toString()
+                payload = JSONObject().put("text", message).toString()
             )
             when (val result = sendMessageUseCase(SendMessageUseCase.Params(request))) {
                 is Result.Error -> showError(result.error)
                 is Result.Success -> {
                     _uiState.value = if (result.data) {
+                        lastUserText = message
                         setChatMessages(
                             text, //FIXME by dealing with null and empty
                             isUser = true
@@ -642,7 +662,8 @@ class VoiceCommandViewModel @Inject constructor(
                     result.data
                         .catch { Log.e(TAG, "Message stream failed", it) }
                         .collect { message ->
-                            Log.d(TAG, "Message received: $message")
+                            // voice chunks are large and frequent, they are not logged
+                            if (message.event != AGENT_AUDIO_DELTA) Log.d(TAG, "Message received: $message")
                             _latestMessage.value = message
                             /* Here when message is recieved we will check if it is out of the following
                             * 1. Screen Navigation
@@ -754,6 +775,77 @@ class VoiceCommandViewModel @Inject constructor(
                                         .onFailure { Log.e(TAG, "Invalid PLAN_PRODUCT_DATA: ${it.message}") }
                                 }
 
+                                /* ---- Agent events (envelope format, content in message.payload) ---- */
+
+                                /* The robot's voice: play the chunk */
+                                message.event.equals(AGENT_AUDIO_DELTA, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()).optString("delta") }
+                                        .getOrNull()?.let(agentPlayer::play)
+                                }
+
+                                /* Stop playback now */
+                                message.event.equals(AGENT_INTERRUPT, ignoreCase = true) -> agentPlayer.interrupt()
+
+                                /* listening | thinking | speaking */
+                                message.event.equals(AGENT_STATE, ignoreCase = true) -> {
+                                    val value = runCatching { JSONObject(message.payload.orEmpty()).optString("value") }
+                                        .getOrDefault("")
+                                    _serverStatus.value = BotStatus.fromServer(value)
+                                }
+
+                                /* One final line per visitor message and per robot answer */
+                                message.event.equals(AGENT_TRANSCRIPT, ignoreCase = true) -> {
+                                    val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
+                                    val text = data?.optString("text").orEmpty()
+                                    if (data != null && text.isNotBlank()) {
+                                        if (data.optString("role") == "user") {
+                                            lastUserText = text
+                                            // typed messages are already in the chat (see sendTypedMessage)
+                                            if (data.optString("channel") != "chat") setChatMessages(text, isUser = true)
+                                        } else if (!data.has("phrase")) {
+                                            // approved phrases are shown by their ui.phrase event
+                                            setChatMessages(text, isUser = false)
+                                        }
+                                    }
+                                }
+
+                                /* An approved phrase: fallback keys open the fallback card, the others go to the chat */
+                                message.event.equals(AGENT_PHRASE, ignoreCase = true) -> {
+                                    val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
+                                    val key = data?.optString("key").orEmpty()
+                                    when (key) {
+                                        "repeated_failure" -> {
+                                            _isRepeatedSpeech.value = true
+                                            _fallbackQuestion.value = lastUserText
+                                        }
+                                        "not_understood", "no_info", "out_of_scope", "product_unavailable" -> {
+                                            _isRepeatedSpeech.value = false
+                                            _fallbackQuestion.value = lastUserText
+                                        }
+                                        else -> data?.optString("text").orEmpty().takeIf { it.isNotBlank() }
+                                            ?.let { setChatMessages(it, isUser = false) }
+                                    }
+                                }
+
+                                /* "Still there?": the same dialog as SILENCE_DETECTED */
+                                message.event.equals(AGENT_INACTIVITY, ignoreCase = true) -> {
+                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
+                                        .getOrDefault("")
+                                    if (status == "warning") _isSilenceDetected.value = true
+                                }
+
+                                /* The visitor asked to change the language by voice */
+                                message.event.equals(AGENT_LANGUAGE, ignoreCase = true) -> {
+                                    val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
+                                    if (data?.optString("source") == "visitor_request") {
+                                        LanguageManager.changeLanguage(context, data.optString("language").lowercase(Locale.ROOT))
+                                    }
+                                }
+
+                                /* The agent cannot reach its voice service */
+                                message.event.equals(AGENT_ERROR, ignoreCase = true) ->
+                                    _voiceError.tryEmit(message.msg ?: message.error ?: context.getString(R.string.voice_connection_lost))
+
                                 /* Case 3: Actions  */
 
                                 message.event.equals(EVENT_ACTION,ignoreCase = true) -> {
@@ -835,6 +927,7 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     private fun stopCollectingMessages() {
+        agentPlayer.interrupt()
         messagesJob?.cancel()
         messagesJob = null
         _latestMessage.value = null
@@ -1083,7 +1176,10 @@ class VoiceCommandViewModel @Inject constructor(
                             _isVoiceDetected.value = false
                         }
 
-                        if (rms > voiceThreshold) {
+                        // The agent detects speech itself, so every chunk is streamed while connected.
+                        if (_connectionState.value is WebSocketConnectionState.Connected) {
+                            sendAudioStream(buffer.toPcmByteArray(read))
+                        } else if (rms > voiceThreshold) {
                             // Voice detected.
                             // Process or send this audio here.
                             Log.d("AudioCapture", "Voice detected: $rms")
@@ -1204,7 +1300,7 @@ class VoiceCommandViewModel @Inject constructor(
     /** Stops the microphone first (so it never keeps running), then closes the web socket. */
     fun stopAudioListening(
         onResult: (Boolean) -> Unit,
-        closeWebSocketCOnnection: Boolean
+        closeWebSocketCOnnection: Boolean = true
     ) {
         stopMicrophone()
         if(closeWebSocketCOnnection){
@@ -1277,9 +1373,9 @@ class VoiceCommandViewModel @Inject constructor(
                 val result = sendAudioUseCase(
                     Params(
                         audio = WebSocketMessage(
-                            msg = "Android speech",
-                            event = "SENDING_MSG_IDLE",
-                            payload = JSONObject().put("audio", bytes).toString()
+                            event = SEND_AUDIO,
+                            // PCM16, 24 kHz, mono as base64
+                            payload = JSONObject().put("audio", Base64.encodeToString(bytes, Base64.NO_WRAP)).toString()
                         )
                     )
                 )
@@ -1327,7 +1423,23 @@ class VoiceCommandViewModel @Inject constructor(
     // Lifecycle and constants
     // =====================================================================
 
+    /** A button of a server phrase / dialog was pressed (continue, end_chat, keep_chatting, end_session ...). */
+    fun sendButton(id: String) {
+        if (_connectionState.value !is WebSocketConnectionState.Connected) return
+        viewModelScope.launch {
+            sendMessageUseCase(
+                SendMessageUseCase.Params(
+                    WebSocketMessage(
+                        event = SEND_BUTTON_PRESS,
+                        payload = JSONObject().put("id", id).toString()
+                    )
+                )
+            )
+        }
+    }
+
     override fun onCleared() {
+        agentPlayer.release()
         messagesJob?.cancel()
         super.onCleared()
     }

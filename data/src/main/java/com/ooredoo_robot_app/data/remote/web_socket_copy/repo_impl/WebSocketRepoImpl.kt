@@ -35,7 +35,6 @@ class WebSocketRepositoryImpl @Inject constructor(
     }
 
     override fun sendAudio(audio: WebSocketMessage): Boolean {
-        Log.d("WEB_SOCKET_AUDIO",audio.toString())
         val requestDto = audio.toRequestDto()
         val json = gson.toJson(requestDto)
 
@@ -50,7 +49,8 @@ class WebSocketRepositoryImpl @Inject constructor(
             .mapNotNull { event ->
                 when (event) {
                     is WebSocketEvent.MessageReceived -> {
-                        Log.d(TAG, "Raw frame received: ${event.message}")
+                        // the robot's voice chunks are large and frequent, they are not logged
+                        if (!event.message.contains("response.audio.delta")) Log.d(TAG, "Raw frame received: ${event.message}")
                         runCatching {
                             gson.fromJson(
                                 event.message,

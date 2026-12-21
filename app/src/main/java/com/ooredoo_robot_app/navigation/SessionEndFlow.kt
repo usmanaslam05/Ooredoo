@@ -61,9 +61,13 @@ fun SessionEndFlow(
 
         SessionEndStep.Confirm -> OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
             EndSessionContent(
-                onKeepChattingClick = { onStepChange(SessionEndStep.None) },
+                onKeepChattingClick = {
+                    voiceCommandViewModel.sendButton("keep_chatting")
+                    onStepChange(SessionEndStep.None)
+                },
                 onEndSessionClick = {
-                    // stop listening first, otherwise a detected voice would reopen the socket
+                    // tell the agent first, then stop listening (otherwise a detected voice would reopen the socket)
+                    voiceCommandViewModel.sendButton("end_chat")
                     voiceCommandViewModel.stopMicrophone()
                     voiceCommandViewModel.disconnectWebSocket { status, msg ->
                         if(status == OoredooAppConstants.STATUS_OK){
@@ -79,6 +83,7 @@ fun SessionEndFlow(
             val progress = remember { Animatable(1f) }
             val exitChat = {
                 // stop listening first, then close the socket, then say thanks (even if the close fails)
+                voiceCommandViewModel.sendButton("end_chat")
                 voiceCommandViewModel.stopMicrophone()
                 voiceCommandViewModel.disconnectWebSocket { _, _ -> }
                 onStepChange(SessionEndStep.Voice_Thanks)
@@ -91,7 +96,10 @@ fun SessionEndFlow(
             OoredooTimer(
                 secondsLeft = ceil(SilenceSeconds * progress.value).toInt().coerceAtLeast(1),
                 progress = progress.value,
-                onStillHereClick = { onStepChange(SessionEndStep.None) },
+                onStillHereClick = {
+                    voiceCommandViewModel.sendButton("continue")
+                    onStepChange(SessionEndStep.None)
+                },
                 onEndSessionClick = exitChat
             )
 //            OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {

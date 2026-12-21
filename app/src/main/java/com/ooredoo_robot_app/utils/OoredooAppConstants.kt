@@ -25,4 +25,17 @@ object OoredooAppConstants {
     const val PLANS = "plans"
     const val PLAN = "plan"
     const val CHANGE_LANGUAGE = "CHANGE_LANGUAGE"
+
+    /* Agent web socket events (envelope format), see the websocket messages document */
+    const val AGENT_STATE = "ui.state"
+    const val AGENT_TRANSCRIPT = "ui.transcript"
+    const val AGENT_PHRASE = "ui.phrase"
+    const val AGENT_INTERRUPT = "ui.interrupt"
+    const val AGENT_INACTIVITY = "ui.inactivity"
+    const val AGENT_LANGUAGE = "ui.language"
+    const val AGENT_ERROR = "agent.error"
+    const val AGENT_AUDIO_DELTA = "response.audio.delta"
+    const val SEND_CHAT_MESSAGE = "chat.message"
+    const val SEND_BUTTON_PRESS = "button.press"
+    const val SEND_AUDIO = "input_audio_buffer.append"
 }

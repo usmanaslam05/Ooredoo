@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
@@ -85,7 +87,6 @@ import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.UnableToLoad
 import kotlinx.coroutines.Job
 import androidx.core.net.toUri
-import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
 import com.ooredoo_robot_app.utils.AppManager
 
 private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
@@ -99,6 +100,9 @@ fun IdleScreen(
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
     val context = LocalContext.current
+    // identifies this screen, so leaving it cannot stop the microphone another screen started
+    val owner = remember { Any() }
+//    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
     val promotions by screenViewModel.promotions.collectAsStateWithLifecycle()
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
@@ -161,6 +165,7 @@ fun IdleScreen(
     ) { isGranted ->
         hasAudioPermission = isGranted
 
+//        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
         if (isGranted) voiceCommandViewModel.startIdleSpeechRecognition()
     }
 

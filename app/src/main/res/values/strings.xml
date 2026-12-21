@@ -214,11 +214,6 @@
     <!-- Added for localisation -->
     <string name="video_play_description">Play video</string>
     <string name="common_back_button">Back</string>
-    <string name="voice_mic_unavailable">Microphone is not available.</string>
-    <string name="voice_mic_permission">Microphone permission is required.</string>
-    <string name="voice_mic_start_failed">Could not start the microphone.</string>
-    <string name="voice_connect_failed">Could not connect to the server. Please try again.</string>
-    <string name="voice_connection_lost">Connection lost. Please try again.</string>
 
     <!-- Added for localisation -->
     <string name="quick_explore_title">Quick explore</string>
@@ -227,4 +222,9 @@
     <string name="quick_explore_best_plan_travel">Best Plan for Travel</string>
     <string name="idle_video_error">There was some error loading the video.</string>
     <string name="common_ok">OK</string>
+    <string name="voice_mic_unavailable">Microphone is not available.</string>
+    <string name="voice_mic_permission">Microphone permission is required.</string>
+    <string name="voice_mic_start_failed">Could not start the microphone.</string>
+    <string name="voice_connect_failed">Could not connect to the server. Please try again.</string>
+    <string name="voice_connection_lost">Connection lost. Please try again.</string>
 </resources>
