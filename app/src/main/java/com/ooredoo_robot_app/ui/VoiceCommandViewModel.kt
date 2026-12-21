@@ -173,8 +173,8 @@ class VoiceCommandViewModel @Inject constructor(
 
     /** Voice failures the screen shows to the user (connect failed, microphone could not start). */
     /* PLAN_PRODUCT_DATA: offers to append to the plans on the Services screen */
-    private val _planOffers = MutableSharedFlow<PlanOffer>(extraBufferCapacity = 8)
-    val planOffers: SharedFlow<PlanOffer> = _planOffers.asSharedFlow()
+    private val _planOffers = MutableSharedFlow<List<PlanOffer>>(extraBufferCapacity = 8)
+    val planOffers: SharedFlow<List<PlanOffer>> = _planOffers.asSharedFlow()
 
     private val _voiceError = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val voiceError: SharedFlow<String> = _voiceError.asSharedFlow()

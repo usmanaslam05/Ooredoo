@@ -22,21 +22,52 @@ class PlansViewModel @Inject constructor(
     override fun createInitialState() = PlansScreenState()
 
     /** An offer sent by the server (PLAN_PRODUCT_DATA): added to the loaded plans, replaced when the id exists. */
-    fun appendOffer(offer: PlanOffer) {
+
+    fun appendOffer(offers: List<PlanOffer>) {
         setState {
-            val current = catalog ?: return@setState this // nothing loaded yet, so nothing to append to
-            val plans = if (current.plans.any { it.id == offer.id }) {
-                current.plans.map { if (it.id == offer.id) offer else it }
-            } else {
-                current.plans + offer
+            val current = catalog ?: return@setState this
+
+            val plans = current.plans.toMutableList()
+
+            offers.forEach { offer ->
+                val index = plans.indexOfFirst { it.id == offer.id }
+
+                if (index != -1) {
+                    plans[index] = offer
+                } else {
+                    plans.add(offer)
+                }
             }
-            val updated = current.copy(plans = plans)
+
+            val updated = current.copy(plans = plans.toList())
+
             copy(
                 catalog = updated,
-                uiState = BaseUiState.Success(1, "Loaded ${updated.title}", updated)
+                uiState = BaseUiState.Success(
+                    1,
+                    "Loaded ${updated.title}",
+                    updated
+                )
             )
         }
     }
+
+
+//    fun appendOffer(offers: List<PlanOffer>) {
+//        setState {
+//            val current = catalog ?: return@setState this // nothing loaded yet, so nothing to append to
+//            val plans = if (current.plans.any { it.id == offers.id }) {
+//                current.plans.map { if (it.id == offers.id) offers else it }
+//            } else {
+//                current.plans + offers
+//            }
+//            val updated = current.copy(plans = plans)
+//            copy(
+//                catalog = updated,
+//                uiState = BaseUiState.Success(1, "Loaded ${updated.title}", updated)
+//            )
+//        }
+//    }
 
     fun loadPlans(category: String, audience: AllServicesAudience = AllServicesAudience.Personal) {
         launch {

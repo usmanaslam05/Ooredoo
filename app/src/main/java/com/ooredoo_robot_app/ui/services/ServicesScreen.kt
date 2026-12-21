@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.services
 
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesAudience
@@ -337,6 +338,22 @@ fun ServicesScreen(
                     onBrowseOther = goBack
                 )
             } else {
+
+                /* Check for latest message */
+
+                LaunchedEffect(latestMessage) {
+                    Log.d("Latest_Message",latestMessage.toString())
+
+                    latestMessage?.let { message ->
+                        val receivedUrl = runCatching {
+                            JSONObject(latestMessage?.payload.orEmpty()).optString(VIDEO_URL)
+                        }.getOrNull()
+                        if (!receivedUrl.isNullOrBlank()) {
+                            serverVideoUrl = receivedUrl
+                        }
+                    }
+                }
+
                 // a new service starts with fresh plan tabs and sheets
                 key(serviceId) {
                     PlansContent(
