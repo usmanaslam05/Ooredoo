@@ -9,6 +9,7 @@ import android.util.Log
 import android.widget.VideoView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -189,6 +190,8 @@ fun IdleScreen(
         if (!hasAudioPermission) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         } else {
+            /* Start robot listening mode  */
+//            voiceCommandViewModel.startRobotListening() //FIXME (ROBOT) When you connect for robot hardware.
             voiceCommandViewModel.startIdleSpeechRecognition()
         }
     }
@@ -240,7 +243,10 @@ fun IdleScreen(
     }
 
     DisposableEffect(voiceCommandViewModel) {
-        onDispose { voiceCommandViewModel.stopIdleSpeechRecognition() }
+        onDispose {
+//            voiceCommandViewModel.stopRobotListening() //FIXME (ROBOT) When connecting to robot
+            voiceCommandViewModel.stopIdleSpeechRecognition()
+        }
     }
 
 
@@ -352,6 +358,11 @@ fun IdleScreen(
 //        }
 //    }
 
+
+    BackHandler(enabled = true) {
+        // Leave empty to completely block the back press,
+        // or show a Toast / confirmation dialog here.
+    }
 
 
     Box(

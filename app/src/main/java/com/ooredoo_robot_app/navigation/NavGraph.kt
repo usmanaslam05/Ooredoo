@@ -21,6 +21,7 @@ import com.ooredoo_robot_app.ui.booths.BoothsScreen
 import com.ooredoo_robot_app.ui.home.HomeScreen
 import com.ooredoo_robot_app.ui.idle.IdleScreen
 import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
+import com.ooredoo_robot_app.utils.OoredooAppConstants
 
 /*
  * App flow:
@@ -41,10 +42,33 @@ fun AppNavGraph(
     val voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
     val isSilenceDetected by voiceCommandViewModel.isSilenceDetected.collectAsStateWithLifecycle()
-    LaunchedEffect(isSilenceDetected) {
+    val isSessionEndDetected by voiceCommandViewModel.isSessionEndDetected.collectAsStateWithLifecycle()
+    LaunchedEffect(isSilenceDetected, isSessionEndDetected) {
         if (isSilenceDetected) {
             if (sessionStep == SessionEndStep.None) sessionStep = SessionEndStep.Silence
             voiceCommandViewModel.dismissSilence()
+        }
+
+        when(isSessionEndDetected){
+            "confirmed" -> {
+                if(sessionStep == SessionEndStep.Confirm){
+                    voiceCommandViewModel.sendButton("end_chat")
+                    voiceCommandViewModel.stopMicrophone()
+                    voiceCommandViewModel.disconnectWebSocket { status, msg ->
+                        if(status == OoredooAppConstants.STATUS_OK){
+                            sessionStep = SessionEndStep.Rating
+                        }
+                    }
+                }
+            }
+            "cancelled" -> {
+                if(sessionStep == SessionEndStep.Confirm){
+                    sessionStep = SessionEndStep.None
+                }
+            }
+            "open" -> {
+                sessionStep = SessionEndStep.Confirm
+            }
         }
     }
 

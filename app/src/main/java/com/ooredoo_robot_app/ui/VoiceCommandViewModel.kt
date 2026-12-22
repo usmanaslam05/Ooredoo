@@ -91,6 +91,7 @@ import android.util.Base64
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
 import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
+import com.ooredoo_robot_app.utils.OoredooAppConstants.CONFIRM_END
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
@@ -154,8 +155,15 @@ class VoiceCommandViewModel @Inject constructor(
     private val _isSilenceDetected = MutableStateFlow(false)
     val isSilenceDetected = _isSilenceDetected.asStateFlow()
 
+    private val _isSessionEndDetected = MutableStateFlow("")
+    val isSessionEndDetected = _isSessionEndDetected.asStateFlow()
+
     fun dismissSilence() {
         _isSilenceDetected.value = false
+    }
+
+    fun dismissEndSession() {
+        _isSessionEndDetected.value = ""
     }
 
     /* ASK_QUESTION: the server asks the visitor a question, shown in a bottom sheet. The text is the question, null = no sheet. */
@@ -461,6 +469,84 @@ class VoiceCommandViewModel @Inject constructor(
         _isRecognizing.value = false
         _recognizedText.value = ""
     }
+
+
+    // =====================================================================
+    // Robot SDK Methods Starts
+    // =====================================================================
+
+    private var wakeupJob: Job? = null
+    private var speechJob: Job? = null
+
+    fun startRobotListening(){
+
+        // 1. Listen for visitor direction
+        wakeupJob = viewModelScope.launch {
+            RobotSDK.asr.onWakeupDetail().collect { detail ->
+
+                Log.d("Robot", "Voice angle: ${detail.angle}")
+
+                rotateTowardsVisitor(detail.angle)
+            }
+        }
+
+        // 2. Listen for recognized speech
+        speechJob = viewModelScope.launch {
+            RobotSDK.asr.onSpeechResult().collect { result ->
+
+                if (result.isFinal && result.error == null) {
+                    handleVisitorSpeech(result.text)
+                }
+            }
+        }
+
+        // 3. Enable wake-up and start ASR
+        viewModelScope.launch {
+
+            RobotSDK.asr.setWakeupEnabled(true)
+                .onFailure {
+                    Log.e("Robot", "Wakeup failed", it)
+                }
+
+            RobotSDK.asr.startListening()
+                .onFailure {
+                    Log.e("Robot", "ASR failed", it)
+                }
+        }
+
+
+//        viewModelScope.launch {
+//            RobotSDK.asr.startListening()
+//                .onFailure { Log.e("ASR", "Start listening failed: ${it.message}") }
+//        }
+    }
+
+    private fun rotateTowardsVisitor(angle: Int) {
+        viewModelScope.launch {
+            val radians =
+                Math.toRadians(angle.toDouble()).toFloat()
+
+            RobotSDK.navigation.rotateTo(radians)
+        }
+    }
+
+    private fun handleVisitorSpeech(text: String) {
+        // Process visitor request.
+    }
+
+    fun stopRobotListening(){
+        wakeupJob?.cancel()
+        speechJob?.cancel()
+
+        viewModelScope.launch {
+            RobotSDK.asr.stopListening()
+        }
+    }
+
+
+    // =====================================================================
+    // Robot SDK Methods Ends
+    // =====================================================================
 
 
 
@@ -849,6 +935,27 @@ class VoiceCommandViewModel @Inject constructor(
                                 /* The agent cannot reach its voice service */
                                 message.event.equals(AGENT_ERROR, ignoreCase = true) ->
                                     _voiceError.tryEmit(message.msg ?: message.error ?: context.getString(R.string.voice_connection_lost))
+
+
+                                message.event.equals(CONFIRM_END,ignoreCase = true) -> {
+                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
+                                        .getOrDefault("")
+                                    _isSessionEndDetected.value = status
+//                                    when(status){
+//                                        "confirmed" -> {
+//
+//                                        }
+//                                        "cancelled" -> {
+//                                            _isSessionEndDetected.value = false
+//                                        }
+//                                        "open" -> {
+//                                            _isSessionEndDetected.value = true
+//                                        }
+//                                    }
+                                }
+
+                                /* ---- Agent events (envelope format, content in message.payload) ---- */
+
 
                                 /* Case 3: Actions  */
 

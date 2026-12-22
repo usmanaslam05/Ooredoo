@@ -33,6 +33,7 @@ object OoredooAppConstants {
     const val AGENT_INTERRUPT = "ui.interrupt"
     const val AGENT_INACTIVITY = "ui.inactivity"
     const val AGENT_LANGUAGE = "ui.language"
+    const val CONFIRM_END = "ui.confirm_end"
     const val AGENT_ERROR = "agent.error"
     const val AGENT_AUDIO_DELTA = "response.audio.delta"
     const val SEND_CHAT_MESSAGE = "chat.message"

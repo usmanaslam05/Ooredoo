@@ -110,10 +110,11 @@ fun SessionEndFlow(
         SessionEndStep.Rating -> {
             var rating by remember { mutableStateOf<Int?>(null) }
             var comment by remember { mutableStateOf("") }
+            val feedBackState by feedbackViewModel.uiState.collectAsStateWithLifecycle()
             val context = LocalContext.current
             OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.Thanks) }) {
                 SessionRatingContent(
-                    isLoading = feedbackViewModel.uiState.collectAsStateWithLifecycle() == BaseUiState.Loading,
+                    isLoading = feedBackState == BaseUiState.Loading,
                     selectedRating = rating,
                     comment = comment,
                     onRatingSelected = { rating = it },
