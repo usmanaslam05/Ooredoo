@@ -815,6 +815,10 @@ class VoiceCommandViewModel @Inject constructor(
                                     val key = data?.optString("key").orEmpty()
                                     when (key) {
                                         "repeated_failure" -> {
+                                            stopAudioListening(
+                                                onResult = {},
+                                                closeWebSocketCOnnection = false
+                                            )
                                             _isRepeatedSpeech.value = true
                                             _fallbackQuestion.value = lastUserText
                                         }
@@ -1300,7 +1304,7 @@ class VoiceCommandViewModel @Inject constructor(
     /** Stops the microphone first (so it never keeps running), then closes the web socket. */
     fun stopAudioListening(
         onResult: (Boolean) -> Unit,
-        closeWebSocketCOnnection: Boolean = true
+        closeWebSocketCOnnection: Boolean = false
     ) {
         stopMicrophone()
         if(closeWebSocketCOnnection){

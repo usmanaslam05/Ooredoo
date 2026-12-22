@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -9,12 +11,29 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+val apimSubscriptionKey =
+    localProperties.getProperty("APIM_SUBSCRIPTION_KEY", "")
+
 android {
     namespace = "com.ooredoo_robot_app.data"
     compileSdk = 36
 
     defaultConfig {
         minSdk = 31
+
+        buildConfigField(
+            "String",
+            "APIM_SUBSCRIPTION_KEY",
+            "\"$apimSubscriptionKey\""
+        )
     }
 
     compileOptions {
@@ -27,14 +46,21 @@ android {
         create("dev") { // For Development Environment
             dimension = "environment"
             //For Build Config Base Url
-            buildConfigField("String", "OOREDOO_DEV_URL", "\"http://192.168.1.17:5147\"")//FIXME with correct URL
-            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://192.168.1.13:8080\"")
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"http://192.168.1.7:5147\"")//FIXME with correct URL
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://192.168.1.5:8080\"")
         }
         create("uat") { // For Client Environment
             dimension = "environment"
             //For Build Config Base Url
             buildConfigField("String", "OOREDOO_UAT_URL", "\"http://192.168.1.1:5050\"")//FIXME with correct URL
             buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"Some URL\"")
+        }
+
+        create("qa") { // For Development Environment
+            dimension = "environment"
+            //For Build Config Base Url
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"https://appfe-robot-backend-dev-aca4huhvahcmgffy.swedencentral-01.azurewebsites.net\"")//FIXME with correct URL
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://apim-ai-hub-non-prod.azure-api.net/robot-realtime-dev\"")
         }
     }
 

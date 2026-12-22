@@ -24,43 +24,43 @@ class OoredooApp : Application() {
 
         /* Go Bot R2 SDK initialization */
 
-        if (packageName != getProcessName()) return
-
-        RobotSDK.init(this, SDKConfig.DEFAULT)
-        RobotSDK.setOnReadyListener { result ->
-            when (result) {
-                is InitResult.Success -> {
-                    Log.i(TAG, "SDK ready: ${result.readyCapabilities.joinToString()}")
-                    Log.i(TAG, "SDK ready Result: $result.")
-                    runBlocking {
-                        val lang = SpeakOptions()
-                        RobotSDK.speech.speak("Hello, I am go bot", options = lang.copy(
-                            language = "en"
-                        ))
-                        RobotSDK.robotState.collect { state ->
-                            Log.i("ROBOT_STATE","Battery: ${state.battery?.level}")
-                            RobotSDK.speech.speak(
-                                text = "Battery level is  ${state.battery?.level}",
-                                options = lang.copy(
-                                    language = "en"
-                                )
-                            )
-                        }
-                        RobotSDK.asr.startListening()
-                    }
-                }
-                is InitResult.PartialSuccess ->
-                    Log.w(
-                        TAG,
-                        "SDK partially ready, failed: " +
-                            result.failedCapabilities.joinToString { it.capabilityName }
-                    )
-                is InitResult.Failure ->
-                    Log.e(TAG, "SDK init failed: ${result.diagnostics}")
-                InitResult.AlreadyInitialized ->
-                    Log.i(TAG, "SDK already initialized")
-            }
-        }
+//        if (packageName != getProcessName()) return
+//
+//        RobotSDK.init(this, SDKConfig.DEFAULT)
+//        RobotSDK.setOnReadyListener { result ->
+//            when (result) {
+//                is InitResult.Success -> {
+//                    Log.i(TAG, "SDK ready: ${result.readyCapabilities.joinToString()}")
+//                    Log.i(TAG, "SDK ready Result: $result.")
+//                    runBlocking {
+//                        val lang = SpeakOptions()
+//                        RobotSDK.speech.speak("Hello, I am go bot", options = lang.copy(
+//                            language = "en"
+//                        ))
+//                        RobotSDK.robotState.collect { state ->
+//                            Log.i("ROBOT_STATE","Battery: ${state.battery?.level}")
+//                            RobotSDK.speech.speak(
+//                                text = "Battery level is  ${state.battery?.level}",
+//                                options = lang.copy(
+//                                    language = "en"
+//                                )
+//                            )
+//                        }
+//                        RobotSDK.asr.startListening()
+//                    }
+//                }
+//                is InitResult.PartialSuccess ->
+//                    Log.w(
+//                        TAG,
+//                        "SDK partially ready, failed: " +
+//                            result.failedCapabilities.joinToString { it.capabilityName }
+//                    )
+//                is InitResult.Failure ->
+//                    Log.e(TAG, "SDK init failed: ${result.diagnostics}")
+//                InitResult.AlreadyInitialized ->
+//                    Log.i(TAG, "SDK already initialized")
+//            }
+//        }
         /* Go Bot R2 SDK initialization */
 
 

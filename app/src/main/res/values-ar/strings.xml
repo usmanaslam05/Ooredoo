@@ -98,7 +98,7 @@
     <string name="footer_tap_to_stop">المس للإيقاف</string>
     <string name="footer_connecting">جارٍ الاتصال ...</string>
     <string name="footer_disconnecting">جارٍ قطع الاتصال ...</string>
-    <string name="bot_status_ready">جاهز</string>
+    <string name="bot_status_ready">متصل</string>
     <string name="bot_status_listening">أستمع إليك</string>
     <string name="bot_status_thinking">أفكر ...</string>
     <string name="bot_status_speaking">أتحدث ...</string>

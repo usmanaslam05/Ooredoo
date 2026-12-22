@@ -98,7 +98,7 @@
     <string name="footer_tap_to_stop">Tap to stop</string>
     <string name="footer_connecting">Connecting ...</string>
     <string name="footer_disconnecting">Disconnecting ...</string>
-    <string name="bot_status_ready">Ready</string>
+    <string name="bot_status_ready">Online</string>
     <string name="bot_status_listening">Listening</string>
     <string name="bot_status_thinking">Thinking ...</string>
     <string name="bot_status_speaking">Speaking ...</string>

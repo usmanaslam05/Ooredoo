@@ -45,6 +45,10 @@ android {
             dimension = "environment"
             versionNameSuffix = "-uat"
         }
+        create("qa") { // For Client Environment
+            dimension = "environment"
+            versionNameSuffix = "-qa"
+        }
     }
 
     compileOptions {
