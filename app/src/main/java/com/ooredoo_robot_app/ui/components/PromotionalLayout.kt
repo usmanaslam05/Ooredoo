@@ -318,7 +318,7 @@ private fun IdlePromotionCard(promotion: IdlePromotion) {
 
 @Composable
 fun HomeScreenPromotionContent(
-    onViewOfferClick: () -> Unit = {},
+    onViewOfferClick: (String) -> Unit = {},
     promotions: List<HomePromotion> = emptyList()
 ) {
     if (promotions.isEmpty()) return
@@ -347,7 +347,7 @@ fun HomeScreenPromotionContent(
         ) { page ->
             HomePromotionCard(
                 promotion = promotions[page],
-                onViewOfferClick = onViewOfferClick
+                onViewOfferClick = { onViewOfferClick(promotions[page].title) }
             )
         }
 

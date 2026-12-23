@@ -11,7 +11,11 @@ object LanguageManager {
      * LocaleManager is used directly (minSdk 33): AppCompatDelegate.setApplicationLocales() does nothing
      * when no AppCompatActivity exists, and MainActivity is a ComponentActivity.
      */
-    fun changeLanguage(context: Context, languageCode: String) {
+    /** Called when the app language is changed by the visitor (not by the server), so the agent can be told. */
+    var onLanguageChanged: ((String) -> Unit)? = null
+
+    fun changeLanguage(context: Context, languageCode: String, notify: Boolean = true) {
+        if (notify) onLanguageChanged?.invoke(languageCode)
         context.getSystemService(LocaleManager::class.java)
             .applicationLocales = LocaleList.forLanguageTags(languageCode)
     }

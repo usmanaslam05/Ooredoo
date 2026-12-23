@@ -104,7 +104,7 @@ fun HomeScreen(
     // Activity-scoped: must be the same instance MainActivity collects `destinations` from.
     voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
-    onOpenPlans: () -> Unit = {},
+    onOpenPlans: (String) -> Unit = {},
     onOpenAllServices: (isQuickExplore: Boolean) -> Unit = {_,->},
     onOpenBooths: () -> Unit = {},
     onHomeClick: () -> Unit = {}
@@ -193,8 +193,14 @@ fun HomeScreen(
         audioLevel = { audioLevel.value },
         promotionsLoader = promotionsLoader,
         categoriesLoader = categoriesLoader,
-        onOpenPlans = onOpenPlans,
-        onOpenAllServices = onOpenAllServices,
+        onOpenPlans = {
+            voiceCommandViewModel.sendButton(it)
+            onOpenPlans(it)
+        },
+        onOpenAllServices = {
+            voiceCommandViewModel.sendButton(id = "view_all_services")
+            onOpenAllServices(it)
+        },
         onOpenBooths = onOpenBooths,
         onHomeClick = onHomeClick,
         onSpeakClick = startAudioListening,
@@ -222,7 +228,7 @@ private fun HomeScreenLayout(
     isListening: Boolean,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
-    onOpenPlans: () -> Unit,
+    onOpenPlans: (String) -> Unit,
     onOpenAllServices: (isQuickExplore: Boolean) -> Unit,
     onOpenBooths: () -> Unit,
     onHomeClick: () -> Unit,
@@ -262,7 +268,9 @@ private fun HomeScreenLayout(
                 categories = categories,
                 promotionLoader = promotionsLoader,
                 categoriesLoader = categoriesLoader,
-                onOpenPlans = onOpenPlans,
+                onOpenPlans = { id ->
+                    onOpenPlans(id)
+                },
                 onOpenAllServices = onOpenAllServices,
                 onOpenBooths = onOpenBooths,
                 modifier = Modifier.constrainAs(contentRef) {
@@ -325,11 +333,11 @@ private val TileModifier = Modifier.fillMaxWidth().height(170.dp)
 @Composable
 private fun HomeCategoryTile(
     category: HomeCategory.Tile,
-    onClick: () -> Unit
+    onClick: (String) -> Unit
 ) {
     CategoryTile(
         title = category.title,
-        onClick = onClick,
+        onClick = { onClick(category.title) },
         modifier = TileModifier,
         icon = when (category.iconKey) {
             "home" -> R.drawable.ic_home_1
@@ -354,7 +362,7 @@ private fun HomeScreenContent(
     categories: List<HomeCategory>,
     promotionLoader: Boolean,
     categoriesLoader: Boolean,
-    onOpenPlans: () -> Unit,
+    onOpenPlans: (String) -> Unit,
     onOpenAllServices: (isQuickExplore: Boolean) -> Unit,
     onOpenBooths: () -> Unit,
     modifier: Modifier = Modifier
@@ -505,7 +513,9 @@ private fun HomeScreenContent(
                                 title = mobilePlans.title,
                                 subtitle = mobilePlans.subtitle,
                                 modifier = Modifier.weight(309f),
-                                onClick = onOpenPlans
+                                onClick = { id ->
+                                    onOpenPlans(id)
+                                }
                             )
                         }
 

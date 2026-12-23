@@ -227,4 +227,5 @@
     <string name="quick_explore_best_plan_travel">أفضل باقة للسفر</string>
     <string name="idle_video_error">حدث خطأ أثناء تحميل الفيديو.</string>
     <string name="common_ok">حسنًا</string>
+    <string name="agent_assist_requested">تم استدعاء فريق أوريدو لمساعدتك.</string>
 </resources>

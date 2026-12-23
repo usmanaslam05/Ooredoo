@@ -35,6 +35,13 @@ object OoredooAppConstants {
     const val AGENT_LANGUAGE = "ui.language"
     const val CONFIRM_END = "ui.confirm_end"
     const val AGENT_ERROR = "agent.error"
+    const val AGENT_SESSION = "ui.session"
+    const val AGENT_FEEDBACK = "ui.feedback"
+    const val AGENT_SHOW_PLANS = "ui.show_plans"
+    const val AGENT_DISMISS = "ui.dismiss"
+    const val AGENT_ASSIST = "ui.assist"
+    /* events the app does not act on yet */
+    val AGENT_LOG_ONLY = setOf("tool.command", "ui.navigation", "ui.tour", "ui.input", "ui.fallback", "ack")
     const val AGENT_AUDIO_DELTA = "response.audio.delta"
     const val SEND_CHAT_MESSAGE = "chat.message"
     const val SEND_BUTTON_PRESS = "button.press"

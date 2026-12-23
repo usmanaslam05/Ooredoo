@@ -69,6 +69,18 @@ fun AppNavGraph(
             "open" -> {
                 sessionStep = SessionEndStep.Confirm
             }
+            /* ui.session ended: the visitor ended it -> rating form, otherwise (inactivity, battery ...) only thanks */
+            "ended" -> {
+                voiceCommandViewModel.stopMicrophone()
+                voiceCommandViewModel.disconnectWebSocket { _, _ -> }
+                if (sessionStep != SessionEndStep.Rating && sessionStep != SessionEndStep.Thanks &&
+                    sessionStep != SessionEndStep.Voice_Thanks
+                ) {
+                    sessionStep = if (voiceCommandViewModel.isFeedbackOpen.value) SessionEndStep.Rating
+                    else SessionEndStep.Voice_Thanks
+                }
+                voiceCommandViewModel.dismissEndSession()
+            }
         }
     }
 
@@ -78,7 +90,7 @@ fun AppNavGraph(
         }
         composable(Screen.Home.route) {
             HomeScreen(
-                onOpenPlans = { navController.navigate(Screen.Plans.createRoute("postpaid")) },
+                onOpenPlans = { navController.navigate(Screen.Plans.createRoute(it)) },
                 onOpenAllServices = { isQuickExplore ->
 
                     if(isQuickExplore){

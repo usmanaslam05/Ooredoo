@@ -331,7 +331,10 @@ fun ServicesScreen(
                     onTabSelected = { selectedTab = it },
                     isObotExpanded = expanded,
                     lazyListState = lazyListState,
-                    onOpenPlans = { selectedServiceId = it.title }, // title = the API category
+                    onOpenPlans = {
+                        voiceCommandViewModel.sendButton(it.title)
+                        selectedServiceId = it.title
+                    }, // title = the API category
                     onRetry = {
                         allServicesViewModel.fetchAllServices()
                     },
@@ -374,6 +377,9 @@ fun ServicesScreen(
                         botStatus = botStatus,
                         audioLevel = { audioLevel.value },
                         onSpeakClick = startAudioListening,
+                        onViewPlanClicked = {
+                            voiceCommandViewModel.sendButton(it)
+                        },
                         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) }
                     )
                 }
@@ -576,7 +582,7 @@ private fun AllServicesGrid(
 @Composable
 private fun AllServiceTile(
     item: AllServiceItem,
-    onItemClick: () -> Unit,
+    onItemClick: (String) -> Unit,
     modifier: Modifier
 ) {
     CategoryTile(
@@ -589,7 +595,9 @@ private fun AllServiceTile(
         style = CategoryTileStyle.Light,
         showSubtitle = true,
         subtitle = item.subtitle,
-        onClick = onItemClick,
+        onClick = {
+            onItemClick(item.title)
+        },
         modifier = modifier
     )
 }
@@ -606,6 +614,7 @@ private fun PlansContent(
     isListening: Boolean = false,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
+    onViewPlanClicked: (String) -> Unit,
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {}
 ) {
@@ -736,6 +745,7 @@ private fun PlansContent(
                             onViewPlanClick = {
                                 selectedSheetTab = 0
                                 selectedPlan = it
+                                onViewPlanClicked(it.name)
                             },
                             onQrClick = {
                                 qrPlan = it
@@ -1090,7 +1100,8 @@ private fun ServicesPlansPreview() {
             uiState = BaseUiState.Success(1, "Loaded", PreviewCatalog),
             isObotExpanded = expanded,
             onRetry = {},
-            onBrowseOther = {}
+            onBrowseOther = {},
+            onViewPlanClicked = {}
         )
     }
 }

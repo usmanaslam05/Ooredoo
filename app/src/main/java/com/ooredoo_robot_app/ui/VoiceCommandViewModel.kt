@@ -77,6 +77,12 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
 import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LOG_ONLY
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INACTIVITY
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INTERRUPT
@@ -154,6 +160,11 @@ class VoiceCommandViewModel @Inject constructor(
     /* EVENT_REPEATED_SPEECH: the server could not recognise the speech again and again (same card slot, other content). */
     private val _isSilenceDetected = MutableStateFlow(false)
     val isSilenceDetected = _isSilenceDetected.asStateFlow()
+
+    /* ui.feedback open: the rating form follows the end of the session */
+    private val _isFeedbackOpen = MutableStateFlow(false)
+    val isFeedbackOpen = _isFeedbackOpen.asStateFlow()
+    private var sessionId = ""
 
     private val _isSessionEndDetected = MutableStateFlow("")
     val isSessionEndDetected = _isSessionEndDetected.asStateFlow()
@@ -298,6 +309,23 @@ class VoiceCommandViewModel @Inject constructor(
         initTts()
         observeConnectionState()
         initSpeechRecognizer()
+        // the visitor changed the language in the app: tell the agent (screen.language)
+        LanguageManager.onLanguageChanged = ::sendScreenLanguage
+    }
+
+    /** screen.language: the screen's own language button, so the agent follows the screen. */
+    private fun sendScreenLanguage(language: String) {
+        if (_connectionState.value !is WebSocketConnectionState.Connected) return
+        viewModelScope.launch {
+            sendMessageUseCase(
+                SendMessageUseCase.Params(
+                    WebSocketMessage(
+                        event = "screen.language",
+                        payload = JSONObject().put("language", language).toString()
+                    )
+                )
+            )
+        }
     }
 
 //    init {
@@ -863,6 +891,49 @@ class VoiceCommandViewModel @Inject constructor(
 
                                 /* ---- Agent events (envelope format, content in message.payload) ---- */
 
+                                /* ui.session: started keeps the id, ended closes the session (the server closes the socket next) */
+                                message.event.equals(AGENT_SESSION, ignoreCase = true) -> {
+                                    val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
+                                    when (data?.optString("status")) {
+                                        "started" -> {
+                                            sessionId = data.optString("session_id")
+                                            _isFeedbackOpen.value = false
+                                        }
+                                        "ended" -> _isSessionEndDetected.value = "ended"
+                                    }
+                                }
+
+                                /* ui.feedback open: the rating form is shown after the session ended */
+                                message.event.equals(AGENT_FEEDBACK, ignoreCase = true) -> {
+                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
+                                        .getOrDefault("")
+                                    if (status == "open") _isFeedbackOpen.value = true
+                                }
+
+                                /* ui.show_plans: plans that come with their full product data are added to the plans screen.
+                                   FIXME: cards that only have {name, source} are ignored until there is an API to load them. */
+                                message.event.equals(AGENT_SHOW_PLANS, ignoreCase = true) -> {
+                                    runCatching {
+                                        val products = org.json.JSONArray()
+                                        val plans = JSONObject(message.payload.orEmpty()).optJSONArray("plans")
+                                        for (i in 0 until (plans?.length() ?: 0)) {
+                                            plans?.optJSONObject(i)?.takeIf { it.has("pricing") }?.let(products::put)
+                                        }
+                                        if (products.length() > 0) _planOffers.tryEmit(planOfferFromJson(products.toString()))
+                                    }.onFailure { Log.e(TAG, "Invalid ui.show_plans: ${it.message}") }
+                                }
+
+                                /* ui.dismiss: the phrase on screen no longer applies */
+                                message.event.equals(AGENT_DISMISS, ignoreCase = true) -> dismissFallback()
+
+                                /* ui.assist: the Ooredoo team is called */
+                                message.event.equals(AGENT_ASSIST, ignoreCase = true) ->
+                                    _voiceError.tryEmit(context.getString(R.string.agent_assist_requested))
+
+                                /* FIXME: no robot navigation, tour, keyboard or ack handling yet, these only show in the log:
+                                   tool.command (navigate_to, needs tool.result), ui.navigation, ui.tour, ui.input, ui.fallback, ack */
+                                message.event in AGENT_LOG_ONLY -> Log.d(TAG, "Not handled yet: ${message.event}")
+
                                 /* The robot's voice: play the chunk */
                                 message.event.equals(AGENT_AUDIO_DELTA, ignoreCase = true) -> {
                                     runCatching { JSONObject(message.payload.orEmpty()).optString("delta") }
@@ -925,10 +996,17 @@ class VoiceCommandViewModel @Inject constructor(
                                 }
 
                                 /* The visitor asked to change the language by voice */
+                                /* ui.language {language, mode, source}: the screen language. "frontend" is the answer to our own
+                                   screen.language, so only opening / visitor_request change the app (and only when it differs). */
                                 message.event.equals(AGENT_LANGUAGE, ignoreCase = true) -> {
                                     val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
-                                    if (data?.optString("source") == "visitor_request") {
-                                        LanguageManager.changeLanguage(context, data.optString("language").lowercase(Locale.ROOT))
+                                    val language = data?.optString("language").orEmpty().lowercase(Locale.ROOT)
+                                    val current = context.resources.configuration.locales[0].language
+                                    if (data?.optString("source") != "frontend" &&
+                                        (language == "en" || language == "ar") && language != current
+                                    ) {
+                                        // notify = false: the server already knows, do not send screen.language back
+                                        LanguageManager.changeLanguage(context, language, notify = false)
                                     }
                                 }
 
@@ -1550,6 +1628,7 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        LanguageManager.onLanguageChanged = null
         agentPlayer.release()
         messagesJob?.cancel()
         super.onCleared()

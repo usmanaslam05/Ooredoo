@@ -51,7 +51,7 @@ fun MobilePlans(
     title: String? = null,
     subtitle: String? = null,
     modifier: Modifier = Modifier.width(309.dp),
-    onClick: () -> Unit = {}
+    onClick: (String) -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
     val displayedTitle = title ?: stringResource(R.string.home_mobile_plans_title)
@@ -67,7 +67,7 @@ fun MobilePlans(
                 shape = OoredooShapes.large
             )
             .height(360.dp)
-            .clickable(onClick = onClick)
+            .clickable(onClick = { onClick(displayedTitle) })
     ) {
 
 //        // Background Image
