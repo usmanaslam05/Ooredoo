@@ -113,6 +113,7 @@ fun ProductServicesEnquiries(
                 onHomeClick = onHomeClick,
                 showHomeButton = true,
                 showAccessibility = false,
+                sendLanguageChangeEvent = {},
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)
                     start.linkTo(parent.start)

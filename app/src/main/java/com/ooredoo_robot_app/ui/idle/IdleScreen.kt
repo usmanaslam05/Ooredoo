@@ -86,9 +86,10 @@ import com.ooredoo_robot_app.ui.components.IdleScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.ObotScreen
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.UnableToLoad
-import kotlinx.coroutines.Job
 import androidx.core.net.toUri
+import com.ooredoo_robot_app.ui.components.AppLanguages
 import com.ooredoo_robot_app.utils.AppManager
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LANGUAGE
 
 private const val IDLE_VIDEO_PREFERENCES = "idle_video_preferences"
 private const val SELECTED_VIDEO_URI_KEY = "selected_video_uri"
@@ -420,7 +421,10 @@ fun IdleScreen(
         IdleScreenLayout(
             state = uiState,
             promotions = promotions,
-            onStart = leaveIdle
+            onStart = leaveIdle,
+            sendLanguageChangeEvent = { languages ->
+                voiceCommandViewModel.sendButton(id = languages.languageTag, event = AGENT_LANGUAGE)
+            }
         )
 
         if (showVideoError) {
@@ -446,7 +450,8 @@ fun IdleScreen(
 private fun IdleScreenLayout(
     state: BaseUiState,
     promotions: List<IdlePromotion>,
-    onStart: () -> Unit
+    onStart: () -> Unit,
+    sendLanguageChangeEvent: (AppLanguages) -> Unit
 ) {
     val context = LocalContext.current
 
@@ -463,7 +468,7 @@ private fun IdleScreenLayout(
                 )
                 .padding(top = OoredooTheme.spacing.lg)
         ) {
-            OoredooHeader(context, showHomeButton = true)
+            OoredooHeader(context, showHomeButton = true, sendLanguageChangeEvent = sendLanguageChangeEvent)
             IdleScreenContent(
                 context = context,
                 state = state,
@@ -984,7 +989,8 @@ private fun IdleScreenPreviewContent(loadState: IdlePreviewLoadState) {
     IdleScreenLayout(
         state = state,
         promotions = promotions,
-        onStart = {}
+        onStart = {},
+        sendLanguageChangeEvent = {}
     )
 }
 

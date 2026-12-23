@@ -63,7 +63,8 @@ fun OoredooHeader(
     showHomeButton: Boolean = false,
     showAccessibility: Boolean = false, // round accessibility button at the end (Plans & Services screens)    // white "Home" pill at the end (Home screen)
     clockColor: Color = BrandWhite,
-    onHomeClick: () -> Unit = {}
+    onHomeClick: () -> Unit = {},
+    sendLanguageChangeEvent: (AppLanguages) -> Unit
 ){
     val sideMargin = OoredooTheme.spacing.screenHorizontal
 
@@ -106,7 +107,7 @@ fun OoredooHeader(
                     clockColor = clockColor
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                LanguageToggle(context = context)
+                LanguageToggle(sendLanguageChangeEvent = sendLanguageChangeEvent,context = context)
                 if (showAccessibility) {
                     Spacer(modifier = Modifier.width(10.dp))
                     Box(
@@ -225,6 +226,7 @@ enum class AppLanguages(val languageTag: String, val labelRes: Int) {
 
 @Composable
 private fun LanguageToggle(
+    sendLanguageChangeEvent: (AppLanguages) -> Unit,
     context: Context
 ) {
     val appLanguage = LocalConfiguration.current.locales[0]?.language
@@ -265,6 +267,7 @@ private fun LanguageToggle(
                         role = Role.RadioButton,
                         onClick = {
                             if (!isSelected) {
+                                sendLanguageChangeEvent(selectedLanguage)
                                 LanguageManager.changeLanguage(
                                     context,
                                     language.languageTag
@@ -466,7 +469,7 @@ private fun LanguageToggle(
 fun OoredooHeaderPreview(){
     val context = LocalContext.current
     Ooredoo_Robot_AppTheme(darkTheme = true) {
-        OoredooHeader(context)
+        OoredooHeader(context, sendLanguageChangeEvent = {})
     }
 }
 

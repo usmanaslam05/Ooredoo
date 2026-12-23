@@ -52,7 +52,7 @@ fun AppNavGraph(
         when(isSessionEndDetected){
             "confirmed" -> {
                 if(sessionStep == SessionEndStep.Confirm){
-                    voiceCommandViewModel.sendButton("end_chat")
+                    voiceCommandViewModel.sendButton(id = "end_chat")
                     voiceCommandViewModel.stopMicrophone()
                     voiceCommandViewModel.disconnectWebSocket { status, msg ->
                         if(status == OoredooAppConstants.STATUS_OK){

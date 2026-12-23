@@ -270,7 +270,9 @@ fun OoredooTimer(
                 }
             )
         }
-        OoredooHeader()
+        OoredooHeader(
+            sendLanguageChangeEvent = {}
+        )
     }
 
 }

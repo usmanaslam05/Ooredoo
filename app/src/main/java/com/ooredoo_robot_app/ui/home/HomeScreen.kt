@@ -257,7 +257,8 @@ private fun HomeScreenLayout(
                     end.linkTo(parent.end)
                     width = Dimension.fillToConstraints
                 },
-                clockColor = Color.Black
+                clockColor = Color.Black,
+                sendLanguageChangeEvent = {}
             )
 
             // Fills the space between the header and the footer

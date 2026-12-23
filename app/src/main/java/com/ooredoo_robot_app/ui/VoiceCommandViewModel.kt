@@ -560,6 +560,9 @@ class VoiceCommandViewModel @Inject constructor(
 
     private fun handleVisitorSpeech(text: String) {
         // Process visitor request.
+        viewModelScope.launch {
+            Log.d(TAG,"Visitor Speech $text")
+        }
     }
 
     fun stopRobotListening(){
@@ -1613,13 +1616,15 @@ class VoiceCommandViewModel @Inject constructor(
     // =====================================================================
 
     /** A button of a server phrase / dialog was pressed (continue, end_chat, keep_chatting, end_session ...). */
-    fun sendButton(id: String) {
+    fun sendButton(id: String, event: String = "") {
         if (_connectionState.value !is WebSocketConnectionState.Connected) return
         viewModelScope.launch {
             sendMessageUseCase(
                 SendMessageUseCase.Params(
                     WebSocketMessage(
-                        event = SEND_BUTTON_PRESS,
+                        event = event.ifEmpty {
+                            SEND_BUTTON_PRESS
+                        },
                         payload = JSONObject().put("id", id).toString()
                     )
                 )

@@ -19,7 +19,8 @@ class OoredooApp : Application() {
             return
         }
 
-        RobotSDK.init(this, SDKConfig.DEFAULT)
+        val result = RobotSDK.init(this, SDKConfig.DEFAULT)
+        Log.d(TAG,result.toString())
         RobotSDK.setOnReadyListener { result ->
             when (result) {
                 is InitResult.Success ->

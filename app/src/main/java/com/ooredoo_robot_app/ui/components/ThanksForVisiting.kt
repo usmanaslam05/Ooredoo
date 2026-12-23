@@ -214,7 +214,7 @@ fun ThanksForVisiting(
                 }
             )
         }
-        OoredooHeader()
+        OoredooHeader(sendLanguageChangeEvent = {})
     }
 }
 

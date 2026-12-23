@@ -47,7 +47,7 @@ android {
             dimension = "environment"
             //For Build Config Base Url
             buildConfigField("String", "OOREDOO_DEV_URL", "\"http://192.168.1.7:5147\"")//FIXME with correct URL
-            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://192.168.1.5:8080\"")
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://192.168.1.14:8080\"")
         }
         create("uat") { // For Client Environment
             dimension = "environment"
