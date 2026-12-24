@@ -9,7 +9,10 @@ import android.content.Context
 //import android.media.audiofx.AcousticEchoCanceler
 //import android.media.audiofx.NoiseSuppressor
 import android.util.Log
+import android.view.View
 import androidx.lifecycle.viewModelScope
+import com.csjbot.coshandler.core.CsjRobot
+import com.csjbot.coshandler.listener.OnGoRotationListener
 //import androidx.core.app.ActivityCompat
 //import androidx.lifecycle.viewModelScope
 import com.ooredoo_robot_app.base.BaseUiState
@@ -130,6 +133,13 @@ class IdleScreenViewModel @Inject constructor(
         }
     }
 
+    fun turnRight60Degrees(rotation: Int) {
+        CsjRobot.getInstance().action.moveAngle(rotation, object : OnGoRotationListener {
+            override fun response(i: Int) {
+                Log.d(TAG,i.toString())
+            }
+        })
+    }
 
     companion object{
          val TAG = IdleScreenViewModel::class.java.simpleName

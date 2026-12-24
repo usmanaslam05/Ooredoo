@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -441,6 +442,24 @@ fun IdleScreen(
                     showVideoError = false
                 },
             )
+        }
+
+        Row(modifier = Modifier.fillMaxSize()){
+            Button(
+                onClick = {
+                    screenViewModel.turnRight60Degrees(60)
+                }
+            ) {
+                Text("Turn Right 60")
+            }
+
+            Button(
+                onClick = {
+                    screenViewModel.turnRight60Degrees(-60)
+                }
+            ) {
+                Text("Turn Left 60")
+            }
         }
     }
 

@@ -99,6 +99,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
 import com.ooredoo_robot_app.utils.RobotFlowLogger
+import com.ooredoo_robot_app.utils.RobotSession
 import com.ooredoo_robot_app.utils.extensions.toPcmByteArray
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -526,7 +527,7 @@ class VoiceCommandViewModel @Inject constructor(
         /* Implementation for waking up the robot starts */
         RobotFlowLogger.log(context, "Initializing robot connection.")
         val robot = try {
-            CsjRobot.getInstance().also { it.init(context.applicationContext) }
+            obtainRobot()
         } catch (exception: RuntimeException) {
             RobotFlowLogger.log(context, "Robot SDK initialization failed.", exception)
             throw exception
@@ -679,6 +680,84 @@ class VoiceCommandViewModel @Inject constructor(
         } catch (exception: RuntimeException) {
             Log.e(TAG, "Could not send chassis rotation command.", exception)
             RobotFlowLogger.log(context, "Could not send chassis rotation command.", exception)
+        }
+    }
+
+    /** The SDK instance, initialised once (like the demo's Application.onCreate does). */
+    @Synchronized
+    private fun obtainRobot(): CsjRobot {
+        val robot = CsjRobot.getInstance()
+        if (!RobotSession.isInitialized) {
+            robot.init(context.applicationContext)
+            RobotSession.isInitialized = true
+            RobotFlowLogger.log(context, "Robot SDK initialized.")
+        }
+        return robot
+    }
+
+    /* Rotation asked before the robot is connected: it runs when the connection is established (latest tap only) */
+    private var pendingRobotAction: ((CsjRobot) -> Unit)? = null
+    private val waitForConnectionListener = object : OnConnectListener {
+        override fun success() {
+            RobotFlowLogger.log(context, "Robot connection established; running the waiting command.")
+            val robot = CsjRobot.getInstance()
+            robot.unRegisterConnectListener(this)
+            pendingRobotAction?.invoke(robot)
+            pendingRobotAction = null
+        }
+
+        override fun faild() {
+            RobotFlowLogger.log(context, "Robot connection failed; the waiting command was not sent.")
+        }
+
+        override fun timeout() {
+            RobotFlowLogger.log(context, "Robot connection timed out; the waiting command was not sent.")
+        }
+
+        override fun disconnect() {
+            RobotFlowLogger.log(context, "Robot disconnected.")
+        }
+    }
+
+    /**
+     * Same order as the SDK demo: authenticated (MainActivity) -> init (once) -> robot connected -> then the command.
+     * When the robot is not connected yet, the command waits for the connection.
+     */
+    private fun withConnectedRobot(purpose: String, action: (CsjRobot) -> Unit) {
+        if (!RobotSession.isAuthenticated) {
+            RobotFlowLogger.log(context, "Cannot $purpose: the robot is not authenticated yet.")
+            return
+        }
+        val robot = try {
+            obtainRobot()
+        } catch (exception: RuntimeException) {
+            RobotFlowLogger.log(context, "Cannot $purpose: robot SDK initialization failed.", exception)
+            return
+        }
+        if (robot.getState()?.isConnect() == true) {
+            action(robot)
+        } else {
+            RobotFlowLogger.log(context, "Robot not connected; '$purpose' waits for the connection.")
+            pendingRobotAction = action
+            robot.unRegisterConnectListener(waitForConnectionListener)
+            robot.registerConnectListener(waitForConnectionListener)
+        }
+    }
+
+    fun rotateRobotByDegrees(degrees: Int) {
+        withConnectedRobot("rotate manually by $degrees degrees") { robot -> sendManualRotation(robot, degrees) }
+    }
+
+    private fun sendManualRotation(robot: CsjRobot, degrees: Int) {
+        RobotFlowLogger.log(context, "Sending manual chassis rotation: $degrees degrees.")
+        try {
+            robot.getAction().moveAngle(degrees, OnGoRotationListener { code ->
+                Log.d(TAG, "Manual robot rotation response: $code")
+                RobotFlowLogger.log(context, "Manual chassis rotation response code=$code.")
+            })
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Could not send manual chassis rotation.", exception)
+            RobotFlowLogger.log(context, "Could not send manual chassis rotation.", exception)
         }
     }
 
