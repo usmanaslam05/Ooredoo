@@ -133,9 +133,9 @@ dependencies {
     ksp(libs.hilt.compiler)
 
     // 7. GoBot R2 SDK
-    implementation(libs.bundles.csjbot)
+//    implementation(libs.bundles.csjbot)
 
-//    implementation(project(":newSceneSDK"))
+    implementation(project(":newSceneSDK"))
 
 
     // Qr Code

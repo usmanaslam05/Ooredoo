@@ -1050,6 +1050,9 @@ public class CsjRobot {
     public void unRegisterSpeechListener(OnSpeechListener listener) {
         if (listener != null) {
             onSpeechListeners.remove(listener);
+            if (onSpeechListener == listener) {
+                onSpeechListener = null;
+            }
         }
     }
 
@@ -1074,7 +1077,9 @@ public class CsjRobot {
 //        if (listener != null && onWakeupListeners.contains(listener)) {
 //            onWakeupListeners.remove(listener);
 //        }
-        onWakeupListener = null;
+        if (onWakeupListener == listener) {
+            onWakeupListener = null;
+        }
     }
 
     /**

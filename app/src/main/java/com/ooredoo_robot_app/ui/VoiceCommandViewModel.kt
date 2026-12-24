@@ -1,10 +1,18 @@
 package com.ooredoo_robot_app.ui
 
-import com.ooredoo_robot_app.R
+//import android.content.Intent
+//import android.os.Bundle
+//import android.speech.RecognitionListener
+//import android.speech.RecognizerIntent
+//import android.speech.SpeechRecognizer
+//import com.csjbot.sdk.core.RobotSDK
+//import com.csjbot.coshandler.core.CsjRobot
+//import com.csjbot.coshandler.listener.OnAuthenticationListener
+//import com.csjbot.coshandler.core.CsjRobot
+//import com.csjbot.coshandler.listener.OnAuthenticationListener
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-//import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -12,121 +20,114 @@ import android.media.MediaRecorder
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-//import android.os.Bundle
-//import android.speech.RecognitionListener
-//import android.speech.RecognizerIntent
-//import android.speech.SpeechRecognizer
+import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Base64
 import android.util.Log
-import androidx.compose.runtime.mutableStateListOf
 import androidx.core.app.ActivityCompat
-import androidx.core.net.toUri
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.csjbot.sdk.core.RobotSDK
-//import com.csjbot.coshandler.core.CsjRobot
-//import com.csjbot.coshandler.listener.OnAuthenticationListener
-//import com.csjbot.coshandler.core.CsjRobot
-//import com.csjbot.coshandler.listener.OnAuthenticationListener
+import com.csjbot.coshandler.core.CsjRobot
+import com.csjbot.coshandler.core.Speech
+import com.csjbot.coshandler.listener.OnConnectListener
+import com.csjbot.coshandler.listener.OnGoRotationListener
+import com.csjbot.coshandler.listener.OnSpeechListener
+import com.csjbot.coshandler.listener.OnWakeupListener
+import com.csjbot.coshandler.log.Csjlogger
+import com.csjbot.coshandler.tts.ISpeechSpeak
+import com.csjbot.coshandler.tts.SpeechFactory
+import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.base.BaseViewModel
-import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandDestination
+import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.domain.remote.http.usecase.GetVoiceCommandDestinationUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionState
-import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandAction
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandDestination
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.WebSocketMessage
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ConnectUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.DisconnectUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveConnectionStateUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.ObserveMessagesUseCase
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendAudioUseCase
-import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendAudioUseCase.*
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendAudioUseCase.Params
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.usecase.SendMessageUseCase
 import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
-import com.ooredoo_robot_app.navigation.Screen
-import com.ooredoo_robot_app.ui.components.AppLanguages
 import com.ooredoo_robot_app.ui.components.ChatMessage
 import com.ooredoo_robot_app.utils.LanguageManager
-import com.ooredoo_robot_app.utils.OoredooAppConstants
 import com.ooredoo_robot_app.utils.OoredooAppConstants.ACTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INACTIVITY
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INTERRUPT
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LANGUAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LOG_ONLY
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_PHRASE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_STATE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TRANSCRIPT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.ALL_SERVICES
 import com.ooredoo_robot_app.utils.OoredooAppConstants.CHANGE_LANGUAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.CONFIRM_END
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ACTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_I_DONT_KNOW
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_NAVIGATE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_REPEATED_SPEECH
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SENDING_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_SERVER_STATUS
-import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS
-import android.os.SystemClock
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
-import android.speech.tts.UtteranceProgressListener
-import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_REPEATED_SPEECH
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import com.ooredoo_robot_app.utils.OoredooAppConstants.HOME
 import com.ooredoo_robot_app.utils.OoredooAppConstants.LANGUAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLANS
-import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
-import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
-import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LOG_ONLY
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INACTIVITY
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INTERRUPT
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LANGUAGE
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_PHRASE
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_STATE
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TRANSCRIPT
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_AUDIO
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_BUTTON_PRESS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_CHAT_MESSAGE
-import android.util.Base64
-import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
-import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
-import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
-import com.ooredoo_robot_app.utils.OoredooAppConstants.CONFIRM_END
-import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_OK
-import com.ooredoo_robot_app.utils.SpeechToTextUtils
+import com.ooredoo_robot_app.utils.RobotFlowLogger
 import com.ooredoo_robot_app.utils.extensions.toPcmByteArray
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.Locale
-import javax.inject.Inject
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONException
 import org.json.JSONObject
+import java.util.Locale
+import javax.inject.Inject
 import kotlin.math.sqrt
 
 @HiltViewModel
@@ -503,75 +504,228 @@ class VoiceCommandViewModel @Inject constructor(
     // Robot SDK Methods Starts
     // =====================================================================
 
-    private var wakeupJob: Job? = null
-    private var speechJob: Job? = null
+    @Volatile
+    private var isRobotListening = false
+    @Volatile
+    private var isRobotSpeechStarted = false
+    @Volatile
+    private var hasLoggedRobotAudio = false
+    private var robotInstance: CsjRobot? = null
+    private var robotConnectListener: OnConnectListener? = null
+    private var robotSpeechListener: OnSpeechListener? = null
+    private var robotWakeupListener: OnWakeupListener? = null
+    var speechSpeak: ISpeechSpeak? = null
 
-    fun startRobotListening(){
-
-        // 1. Listen for visitor direction
-        wakeupJob = viewModelScope.launch {
-            RobotSDK.asr.onWakeupDetail().collect { detail ->
-
-                Log.d("Robot", "Voice angle: ${detail.angle}")
-
-                rotateTowardsVisitor(detail.angle)
-            }
+    @Synchronized
+    fun startRobotListening() {
+        if (isRobotListening) {
+            RobotFlowLogger.log(context, "Ignoring duplicate robot-listening start request.")
+            return
         }
 
-        // 2. Listen for recognized speech
-        speechJob = viewModelScope.launch {
-            RobotSDK.asr.onSpeechResult().collect { result ->
+        /* Implementation for waking up the robot starts */
+        RobotFlowLogger.log(context, "Initializing robot connection.")
+        val robot = try {
+            CsjRobot.getInstance().also { it.init(context.applicationContext) }
+        } catch (exception: RuntimeException) {
+            RobotFlowLogger.log(context, "Robot SDK initialization failed.", exception)
+            throw exception
+        }
+        robotInstance = robot
+        RobotFlowLogger.log(context, "Robot SDK initialized.")
 
-                if (result.isFinal && result.error == null) {
-                    handleVisitorSpeech(result.text)
+        speechSpeak = try {
+            SpeechFactory.createSpeech(context, SpeechFactory.SpeechType.GOOGLE)
+        } catch (exception: RuntimeException) {
+            robotInstance = null
+            RobotFlowLogger.log(context, "Robot speech output initialization failed.", exception)
+            throw exception
+        }
+        isRobotListening = true
+
+        val wakeupListener = OnWakeupListener { angle ->
+            RobotFlowLogger.log(context, "Wake event detected; CAE angle=$angle.")
+            rotateTowardsVisitor(angle)
+        }
+        robotWakeupListener = wakeupListener
+        robot.registerWakeupListener(wakeupListener)
+
+        val speechListener = object : OnSpeechListener {
+            override fun speechInfo(s: String, i: Int) {
+                Csjlogger.debug("speechInfo: type = $i")
+                RobotFlowLogger.log(context, "Speech event received; type=$i.")
+
+                when (i) {
+                    Speech.SPEECH_RECOGNITION_RESULT -> {
+                        try {
+                            val json = JSONObject(s)
+                            val text = json.getString("text")
+                            val isLast = json.getBoolean("isLast")
+
+                            if (isLast) {
+                                RobotFlowLogger.log(
+                                    context,
+                                    "Final speech result received; character count=${text.length}."
+                                )
+                            }
+                        } catch (e: JSONException) {
+                            Log.e("Robot", "Speech parsing failed", e)
+                            RobotFlowLogger.log(context, "Speech result parsing failed.", e)
+                        }
+                    }
+
+                    Speech.SPEECH_RECOGNITION_AND_ANSWER_RESULT -> {
+                        try {
+                            val say = JSONObject(s)
+                                .getJSONObject("result")
+                                .getJSONObject("data")
+                                .getString("say")
+
+                            RobotFlowLogger.log(context, "Recognized answer received; starting TTS.")
+                            speechSpeak?.startSpeaking(say, null)
+                        } catch (e: JSONException) {
+                            Log.e("Robot", "Answer parsing failed", e)
+                            RobotFlowLogger.log(context, "Speech answer parsing failed.", e)
+                        }
+                    }
                 }
             }
+
+            override fun onAudio(audioData: ByteArray?) {
+                if (!hasLoggedRobotAudio && audioData != null && audioData.isNotEmpty()) {
+                    hasLoggedRobotAudio = true
+                    RobotFlowLogger.log(context, "Robot audio stream is active.")
+                }
+            }
+        }
+        robotSpeechListener = speechListener
+        robot.registerSpeechListener(speechListener)
+        RobotFlowLogger.log(context, "Robot wake and speech listeners registered.")
+
+        val connectListener = object : OnConnectListener {
+            override fun success() {
+                RobotFlowLogger.log(context, "Robot connection established.")
+                startRobotSpeech(robot)
+            }
+
+            override fun faild() {
+                Log.e(TAG, "Robot connection failed; wake-word listening was not started.")
+                RobotFlowLogger.log(context, "Robot connection failed; listening was not started.")
+            }
+
+            override fun timeout() {
+                Log.e(TAG, "Robot connection timed out; wake-word listening was not started.")
+                RobotFlowLogger.log(context, "Robot connection timed out; listening was not started.")
+            }
+
+            override fun disconnect() {
+                isRobotSpeechStarted = false
+                Log.w(TAG, "Robot disconnected; wake-word listening stopped.")
+                RobotFlowLogger.log(context, "Robot disconnected; wake-word listening stopped.")
+            }
+        }
+        robotConnectListener = connectListener
+        robot.registerConnectListener(connectListener)
+        RobotFlowLogger.log(context, "Robot connection listener registered.")
+
+        if (robot.getState()?.isConnect() == true) {
+            RobotFlowLogger.log(context, "Robot was already connected.")
+            startRobotSpeech(robot)
+        } else {
+            RobotFlowLogger.log(context, "Waiting for robot connection before starting listening.")
         }
 
-        // 3. Enable wake-up and start ASR
-        viewModelScope.launch {
+        /* Implementation for waking up the robot ends */
+    }
 
-            RobotSDK.asr.setWakeupEnabled(true)
-                .onFailure {
-                    Log.e("Robot", "Wakeup failed", it)
-                }
+    @Synchronized
+    private fun startRobotSpeech(robot: CsjRobot) {
+        if (!isRobotListening || isRobotSpeechStarted) return
 
-            RobotSDK.asr.startListening()
-                .onFailure {
-                    Log.e("Robot", "ASR failed", it)
-                }
+        try {
+            RobotFlowLogger.log(context, "Starting robot speech service and wake-word recognition.")
+            robot.getSpeech().startSpeechService()
+            robot.getSpeech().startIsr()
+            isRobotSpeechStarted = true
+            RobotFlowLogger.log(context, "Robot speech service and wake-word recognition started.")
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Could not start robot wake-word listening.", exception)
+            RobotFlowLogger.log(context, "Could not start robot wake-word listening.", exception)
         }
-
-
-//        viewModelScope.launch {
-//            RobotSDK.asr.startListening()
-//                .onFailure { Log.e("ASR", "Start listening failed: ${it.message}") }
-//        }
     }
 
     private fun rotateTowardsVisitor(angle: Int) {
-        viewModelScope.launch {
-            val radians =
-                Math.toRadians(angle.toDouble()).toFloat()
-
-            RobotSDK.navigation.rotateTo(radians)
+        if (!isRobotListening) {
+            RobotFlowLogger.log(context, "Ignoring wake angle because robot listening is stopped.")
+            return
         }
+        val robot = robotInstance
+        if (robot == null) {
+            RobotFlowLogger.log(context, "Cannot rotate: robot instance is unavailable.")
+            return
+        }
+        val rotation = normalizeRobotRotation(angle)
+        if (rotation == 0) {
+            RobotFlowLogger.log(context, "Visitor direction is forward; no rotation required.")
+            return
+        }
+
+        RobotFlowLogger.log(context, "Sending chassis rotation; wake angle=$angle, relative rotation=$rotation.")
+        try {
+            robot.getAction().moveAngle(rotation, OnGoRotationListener { code ->
+                Log.d(TAG, "Robot rotation response: $code")
+                RobotFlowLogger.log(context, "Chassis rotation response code=$code.")
+            })
+        } catch (exception: RuntimeException) {
+            Log.e(TAG, "Could not send chassis rotation command.", exception)
+            RobotFlowLogger.log(context, "Could not send chassis rotation command.", exception)
+        }
+    }
+
+    private fun normalizeRobotRotation(angle: Int): Int {
+        val wrappedAngle = Math.floorMod(angle, 360)
+        return if (wrappedAngle > 180) wrappedAngle - 360 else wrappedAngle
     }
 
     private fun handleVisitorSpeech(text: String) {
-        // Process visitor request.
         viewModelScope.launch {
-            Log.d(TAG,"Visitor Speech $text")
+            RobotFlowLogger.log(
+                context,
+                "Visitor speech received; character count=${text.length}."
+            )
         }
     }
 
-    fun stopRobotListening(){
-        wakeupJob?.cancel()
-        speechJob?.cancel()
-
-        viewModelScope.launch {
-            RobotSDK.asr.stopListening()
+    @Synchronized
+    fun stopRobotListening() {
+        isRobotListening = false
+        val robot = robotInstance
+        if (robot == null) {
+            RobotFlowLogger.log(context, "Robot listening stop requested; no active robot instance.")
+            return
         }
+
+        RobotFlowLogger.log(context, "Stopping robot wake-word listening.")
+        robotConnectListener?.let(robot::unRegisterConnectListener)
+        robotWakeupListener?.let(robot::unRegisterWakeupListener)
+        robotSpeechListener?.let(robot::unRegisterSpeechListener)
+        if (isRobotSpeechStarted) {
+            try {
+                robot.getSpeech().stopIsr()
+            } catch (exception: RuntimeException) {
+                Log.e(TAG, "Could not stop robot wake-word listening.", exception)
+                RobotFlowLogger.log(context, "Could not stop robot wake-word listening.", exception)
+            }
+        }
+
+        robotConnectListener = null
+        robotWakeupListener = null
+        robotSpeechListener = null
+        robotInstance = null
+        isRobotSpeechStarted = false
+        hasLoggedRobotAudio = false
+        speechSpeak = null
+        RobotFlowLogger.log(context, "Robot listeners unregistered.")
     }
 
 

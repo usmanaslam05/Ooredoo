@@ -94,5 +94,5 @@ dependencies {
     testImplementation(libs.junit)
 
     // 7. GoBot R2 SDK
-    implementation(libs.bundles.csjbot)
+//    implementation(libs.bundles.csjbot)
 }

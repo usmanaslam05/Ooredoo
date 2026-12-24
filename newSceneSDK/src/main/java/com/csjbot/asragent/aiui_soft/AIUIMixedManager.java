@@ -1249,7 +1249,7 @@ public class AIUIMixedManager {
         public void onWakeup(int angle, int beam) {
             BaseLogger.debug("AIUI ======[wakeup]====== 唤醒成功, angle:" + angle + " beam:" + "AIUI listener = " + (msgCollentListener != null));
             String ntf = String.format(Locale.getDefault(), "{\"msg_id\":\"%s\",\"wakeType\":0,\"angle\":%d,\"error_code\":0}",
-                    NTFConstants.SPEECH_ISR_WAKEUP_NTF, 0);
+                    NTFConstants.SPEECH_ISR_WAKEUP_NTF, angle);
 //             BaseLogger.debug("AIUI listener = {}", msgCollentListener);
             if (msgCollentListener != null) {
                 msgCollentListener.collentMessage(ntf);

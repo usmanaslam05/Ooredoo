@@ -1,9 +1,15 @@
 package com.ooredoo_robot_app.ui
 
+import android.content.Intent
 import android.content.res.Resources
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
 import android.util.Log
+import java.io.IOException
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -32,18 +38,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import com.csjbot.coshandler.core.CsjRobot
+import com.csjbot.coshandler.listener.OnAuthenticationListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.ooredoo_robot_app.utils.RobotFlowLogger
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var hasRequestedMicrophonePermission = false
+    private var robotAuthenticationStarted = false
 
-    private val permissionLauncher =
+    private val storagePermissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
-        ) { result ->
-            // Handle the result here
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
+                authenticateRobot()
+            } else {
+                Log.e(TAG, "All-files access was denied; robot authentication was skipped.")
+            }
         }
 
 
@@ -104,8 +118,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-        /* New Scene SDK */
-
+        checkStorageThenAuthenticate()
 
         val metrics = Resources.getSystem().displayMetrics
 
@@ -197,6 +210,52 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+    }
+
+    private fun checkStorageThenAuthenticate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            storagePermissionLauncher.launch(intent)
+            return
+        }
+
+        authenticateRobot()
+    }
+
+    private fun authenticateRobot() {
+        if (robotAuthenticationStarted) return
+
+        val logFile = try {
+            RobotFlowLogger.ensureLogFile(this)
+        } catch (exception: IOException) {
+            Log.e(TAG, "Could not prepare robot log file; robot authentication was skipped.", exception)
+            return
+        } catch (exception: SecurityException) {
+            Log.e(TAG, "Storage access denied; robot authentication was skipped.", exception)
+            return
+        }
+
+        robotAuthenticationStarted = true
+        Log.i(TAG, "Robot log file is ready: ${logFile.absolutePath}")
+        CsjRobot.authentication(
+            this,
+            "d4a61373-b07e-4de9-bc8e-e7d983d6a905",
+            "5113A3B3F36144D0FFC5AA835F824FCB",
+            object : OnAuthenticationListener {
+                override fun success() {
+                    Log.d(TAG, "Authorization succeeded!")
+                    RobotFlowLogger.log(this@MainActivity, "Authorization succeeded!")
+                }
+
+                override fun error() {
+                    Log.e(TAG, "Robot authorization failed.")
+                    RobotFlowLogger.log(this@MainActivity, "Authorization failed.")
+                }
+            }
+        )
     }
 }
 

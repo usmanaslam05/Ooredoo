@@ -168,7 +168,7 @@ fun IdleScreen(
         hasAudioPermission = isGranted
 
 //        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
-        if (isGranted) voiceCommandViewModel.startIdleSpeechRecognition()
+        if (isGranted) voiceCommandViewModel.startRobotListening()//FIXME
     }
 
     LaunchedEffect(Unit) {
@@ -192,8 +192,8 @@ fun IdleScreen(
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         } else {
             /* Start robot listening mode  */
-//            voiceCommandViewModel.startRobotListening() //FIXME (ROBOT) When you connect for robot hardware.
-            voiceCommandViewModel.startIdleSpeechRecognition()
+            voiceCommandViewModel.startRobotListening() //FIXME (ROBOT) When you connect for robot hardware.
+//            voiceCommandViewModel.startIdleSpeechRecognition()
         }
     }
 
@@ -245,8 +245,8 @@ fun IdleScreen(
 
     DisposableEffect(voiceCommandViewModel) {
         onDispose {
-//            voiceCommandViewModel.stopRobotListening() //FIXME (ROBOT) When connecting to robot
-            voiceCommandViewModel.stopIdleSpeechRecognition()
+            voiceCommandViewModel.stopRobotListening()
+//            voiceCommandViewModel.stopIdleSpeechRecognition()
         }
     }
 

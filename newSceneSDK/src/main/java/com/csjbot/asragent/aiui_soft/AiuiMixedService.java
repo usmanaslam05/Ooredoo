@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.RemoteException;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -324,6 +325,11 @@ public class AiuiMixedService extends Service {
     }
 
     private void createFloatView() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            BaseLogger.warn("Skipping AIUI float view: overlay permission is not granted");
+            return;
+        }
+
         WindowManager.LayoutParams wmParams = new WindowManager.LayoutParams();
         //获取WindowManagerImpl.CompatModeWrapper
         //创建浮动窗口设置布局参数的对象
