@@ -89,6 +89,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INTERRUPT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LANGUAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_PHRASE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_STATE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SUGGESTIONS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TRANSCRIPT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_AUDIO
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_BUTTON_PRESS
@@ -105,7 +106,9 @@ import com.ooredoo_robot_app.utils.SpeechToTextUtils
 import com.ooredoo_robot_app.utils.extensions.toPcmByteArray
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
@@ -126,6 +129,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.sqrt
 
@@ -196,6 +200,9 @@ class VoiceCommandViewModel @Inject constructor(
     private val _isListening = MutableStateFlow(false)
     val isListening = _isListening.asStateFlow()
 
+    private val _isSoundEnabled = MutableStateFlow(true)
+    val isSoundEnabled = _isSoundEnabled.asStateFlow()
+
     /* Web socket, shared by every screen through this activity-scoped ViewModel. */
 
     private val _connectionState =
@@ -239,6 +246,9 @@ class VoiceCommandViewModel @Inject constructor(
     private val _chatMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val chatMessages = _chatMessages
 
+    private val _suggestions = MutableStateFlow<List<String>>(emptyList())
+    val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
+
     private var messagesJob: Job? = null
 
 
@@ -249,9 +259,13 @@ class VoiceCommandViewModel @Inject constructor(
     /* Text to speech */
 
     var isTtsInit = false
+    private var isTtsInitializing = false
     private var pendingMessage: String? = null
-
     private lateinit var textToSpeech: TextToSpeech
+    private val ttsAudioPlayer = TtsAudioPlayer()
+    private val ttsHandler = Handler(Looper.getMainLooper())
+    private val ttsSynthesisFiles = mutableMapOf<String, File>()
+    private var activeTtsUtteranceId: String? = null
 
 
     // =====================================================================
@@ -325,6 +339,31 @@ class VoiceCommandViewModel @Inject constructor(
                     )
                 )
             )
+        }
+    }
+
+    fun removeSuggestion(suggestion: String) {
+        _suggestions.update { currentSuggestions ->
+            currentSuggestions.toMutableList().apply { remove(suggestion) }
+        }
+    }
+
+    private fun parseSuggestions(payload: String?): List<String> {
+        val json = payload?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw IllegalArgumentException("Payload is empty")
+        val suggestions = when {
+            json.startsWith("[") -> JSONArray(json)
+            json.startsWith("{") -> JSONObject(json).optJSONArray("suggestions")
+                ?: throw IllegalArgumentException("Payload has no suggestions array")
+            else -> throw IllegalArgumentException("Payload must be a JSON array or object")
+        }
+
+        return buildList(suggestions.length()) {
+            for (index in 0 until suggestions.length()) {
+                val value = suggestions.opt(index) as? String
+                    ?: throw IllegalArgumentException("Suggestion at index $index is not a string")
+                value.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+            }
         }
     }
 
@@ -728,6 +767,7 @@ class VoiceCommandViewModel @Inject constructor(
                             }
                         }
                         _chatMessages.value = emptyList()
+                        _suggestions.value = emptyList()
                         disconnectCallBack(
                             STATUS_OK,
                             "Disconnected"
@@ -933,6 +973,14 @@ class VoiceCommandViewModel @Inject constructor(
                                 message.event.equals(AGENT_ASSIST, ignoreCase = true) ->
                                     _voiceError.tryEmit(context.getString(R.string.agent_assist_requested))
 
+                                message.event.equals(AGENT_SUGGESTIONS, ignoreCase = true) -> {
+                                    runCatching { parseSuggestions(message.payload) }
+                                        .onSuccess { _suggestions.value = it }
+                                        .onFailure {
+                                            Log.e(TAG, "Invalid ui.suggesstions data", it)
+                                        }
+                                }
+
                                 /* FIXME: no robot navigation, tour, keyboard or ack handling yet, these only show in the log:
                                    tool.command (navigate_to, needs tool.result), ui.navigation, ui.tour, ui.input, ui.fallback, ack */
                                 message.event in AGENT_LOG_ONLY -> Log.d(TAG, "Not handled yet: ${message.event}")
@@ -989,6 +1037,10 @@ class VoiceCommandViewModel @Inject constructor(
                                         else -> data?.optString("text").orEmpty().takeIf { it.isNotBlank() }
                                             ?.let { setChatMessages(it, isUser = false) }
                                     }
+                                    data?.optString("text").orEmpty().takeIf { it.isNotBlank() }
+                                        ?.let {
+                                            speak(it)
+                                        }
                                 }
 
                                 /* "Still there?": the same dialog as SILENCE_DETECTED */
@@ -1214,7 +1266,10 @@ class VoiceCommandViewModel @Inject constructor(
     // =====================================================================
 
     private fun initTts(){
-        textToSpeech = TextToSpeech(context) { status ->
+        if (isTtsInit || isTtsInitializing) return
+        isTtsInitializing = true
+        textToSpeech = TextToSpeech(context.applicationContext) { status ->
+            isTtsInitializing = false
             if (status == TextToSpeech.SUCCESS) {
                 val result = textToSpeech.setLanguage(Locale.US)
 
@@ -1223,42 +1278,43 @@ class VoiceCommandViewModel @Inject constructor(
                             result != TextToSpeech.LANG_NOT_SUPPORTED
 
                 if (isTtsInit) {
-
                     textToSpeech.setOnUtteranceProgressListener(
                         object : UtteranceProgressListener() {
-
                             override fun onStart(utteranceId: String?) {
-                                // Speaking started
-                                Log.d(TAG,"Speech started $utteranceId")
+                                Log.d(TAG, "Speech synthesis started $utteranceId")
                             }
 
                             override fun onDone(utteranceId: String?) {
-                                if (utteranceId == "TTS_MESSAGE") {
-                                    Handler(Looper.getMainLooper()).post {
-                                        Log.d(TAG,"Speech completed $utteranceId")
-                                        onSpeakingCompleted()
-                                    }
+                                utteranceId?.let { id ->
+                                    ttsHandler.post { onSpeechSynthesisCompleted(id) }
                                 }
                             }
 
                             override fun onError(utteranceId: String?) {
-                                if (utteranceId == "TTS_MESSAGE") {
-                                    Handler(Looper.getMainLooper()).post {
-                                        Log.d(TAG,"Speech started $utteranceId")
-                                        onSpeakingError()
-                                    }
+                                utteranceId?.let { id ->
+                                    ttsHandler.post { onSpeechSynthesisFailed(id) }
+                                }
+                            }
+
+                            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                                utteranceId?.let { id ->
+                                    ttsHandler.post { discardSpeechSynthesis(id) }
                                 }
                             }
                         }
                     )
 
-
-
                     pendingMessage?.let {
-                        speak(it)
                         pendingMessage = null
+                        speak(it)
                     }
+                } else {
+                    Log.e(TAG, "English speech is not available on this device.")
+                    pendingMessage = null
                 }
+            } else {
+                Log.e(TAG, "Text-to-speech initialization failed.")
+                pendingMessage = null
             }
         }
     }
@@ -1267,18 +1323,89 @@ class VoiceCommandViewModel @Inject constructor(
         message: String,
         onCompleted: () -> Unit = {}
     ) {
-        onSpeechCompleted = onCompleted
-
         if (!isTtsInit) {
             pendingMessage = message
+            initTts()
             return
         }
-        textToSpeech.speak(
-            message,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            "TTS_MESSAGE"
+
+        stopActiveTts()
+        onSpeechCompleted = onCompleted
+        val utteranceId = UUID.randomUUID().toString()
+        val outputFile = try {
+            File.createTempFile("obot-tts-", ".wav", context.cacheDir)
+        } catch (exception: Exception) {
+            Log.e(TAG, "Unable to create synthesized speech output file.", exception)
+            onSpeakingError()
+            return
+        }
+
+        activeTtsUtteranceId = utteranceId
+        ttsSynthesisFiles[utteranceId] = outputFile
+        val result = try {
+            textToSpeech.synthesizeToFile(message, Bundle(), outputFile, utteranceId)
+        } catch (exception: Exception) {
+            Log.e(TAG, "Unable to synthesize speech.", exception)
+            onSpeechSynthesisFailed(utteranceId)
+            return
+        }
+        if (result == TextToSpeech.ERROR) {
+            onSpeechSynthesisFailed(utteranceId)
+        }
+    }
+
+    fun toggleSound() {
+        val soundEnabled = !_isSoundEnabled.value
+        _isSoundEnabled.value = soundEnabled
+        agentPlayer.setMuted(!soundEnabled)
+        ttsAudioPlayer.setMuted(!soundEnabled)
+    }
+
+    private fun onSpeechSynthesisCompleted(utteranceId: String) {
+        val outputFile = ttsSynthesisFiles.remove(utteranceId) ?: return
+        if (utteranceId != activeTtsUtteranceId) {
+            outputFile.delete()
+            return
+        }
+
+        ttsAudioPlayer.play(
+            file = outputFile,
+            onCompleted = {
+                if (activeTtsUtteranceId == utteranceId) {
+                    activeTtsUtteranceId = null
+                    onSpeakingCompleted()
+                }
+            },
+            onError = { exception ->
+                if (activeTtsUtteranceId == utteranceId) {
+                    activeTtsUtteranceId = null
+                    Log.e(TAG, "Unable to play synthesized speech.", exception)
+                    onSpeakingError()
+                }
+            }
         )
+    }
+
+    private fun onSpeechSynthesisFailed(utteranceId: String) {
+        ttsSynthesisFiles.remove(utteranceId)?.delete()
+        if (activeTtsUtteranceId == utteranceId) {
+            activeTtsUtteranceId = null
+            Log.e(TAG, "Speech synthesis failed for utterance $utteranceId.")
+            onSpeakingError()
+        }
+    }
+
+    private fun discardSpeechSynthesis(utteranceId: String) {
+        ttsSynthesisFiles.remove(utteranceId)?.delete()
+        if (activeTtsUtteranceId == utteranceId) activeTtsUtteranceId = null
+    }
+
+    private fun stopActiveTts() {
+        activeTtsUtteranceId = null
+        if (::textToSpeech.isInitialized) textToSpeech.stop()
+        ttsSynthesisFiles.values.forEach { it.delete() }
+        ttsSynthesisFiles.clear()
+        ttsAudioPlayer.stop()
     }
 
 
@@ -1635,6 +1762,8 @@ class VoiceCommandViewModel @Inject constructor(
     override fun onCleared() {
         LanguageManager.onLanguageChanged = null
         agentPlayer.release()
+        stopActiveTts()
+        if (::textToSpeech.isInitialized) textToSpeech.shutdown()
         messagesJob?.cancel()
         super.onCleared()
     }

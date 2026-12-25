@@ -78,15 +78,23 @@ fun ProductServicesEnquiries(
     // voice footer state (defaults keep the old look for screens that are not wired yet)
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
+    isSoundEnabled: Boolean = true,
     watchOnPhone: Boolean,
     recognizedText: String,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     chatMessages: List<ChatMessage>,
+    suggestions: List<String> = listOf(
+        stringResource(R.string.chat_suggestion_travel),
+        stringResource(R.string.chat_suggestion_compare),
+        stringResource(R.string.chat_suggestion_family)
+    ),
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
+    onSoundClick: () -> Unit = {},
     onVideoQrClick: () -> Unit,
     onMessageSend: (String) -> Unit = {}, // typed chat message
+    onSuggestionClick: (String) -> Unit = {},
     onObotExpandedChange: (Boolean) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
     onHomeClick: () -> Unit,
@@ -132,6 +140,7 @@ fun ProductServicesEnquiries(
                 connectionStatus = connectionState,
                 botStatus = botStatus,
                 chatMessages = chatMessages,
+                suggestions = suggestions,
                 showInputText = showInputText,
                 recognizedText = recognizedText,
                 isSwipeForMore = isSwipeForMore,
@@ -148,6 +157,7 @@ fun ProductServicesEnquiries(
                     height = Dimension.fillToConstraints
                 },
                 onMessageSend = onMessageSend,
+                onSuggestionClick = onSuggestionClick,
                 onStartSpeechRecognition = onStartSpeechRecognition,
                 onVideoQrClick = onVideoQrClick
             )
@@ -156,10 +166,12 @@ fun ProductServicesEnquiries(
             OoredooFooter(
                 connectionState = connectionState,
                 isListening = isListening,
+                isSoundEnabled = isSoundEnabled,
                 botStatus = botStatus,
                 audioLevel = audioLevel,
                 onSpeakClick = onSpeakClick,
                 onStopClick = onStopClick,
+                onSoundClick = onSoundClick,
                 speakTitle = footerTitle,
                 onTypeClick = {
                     showInputText = !showInputText
@@ -191,6 +203,7 @@ fun ProductServicesEnquiriesContent(
     connectionStatus: WebSocketConnectionState,
     botStatus: BotStatus = BotStatus.Ready,
     chatMessages : List<ChatMessage>,
+    suggestions: List<String> = emptyList(),
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     recognizedText: String,
@@ -199,6 +212,7 @@ fun ProductServicesEnquiriesContent(
     onEndConversation: () -> Unit = {},
     onObotExpandedChange: (Boolean) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
+    onSuggestionClick: (String) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
     // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
@@ -453,6 +467,7 @@ fun ProductServicesEnquiriesContent(
                 onEndConversation = onEndConversation,
                 showInputText = showInputText,
                 messages = chatMessages,
+                suggestions = suggestions,
                 connectionStatus = connectionStatus,
                 isBotThinking = botStatus == BotStatus.Thinking,
                 status = stringResource(botStatus.labelRes),
@@ -464,6 +479,7 @@ fun ProductServicesEnquiriesContent(
                 onMessageSend = {
                     onMessageSend(it)
                 },
+                onSuggestionClick = onSuggestionClick,
                 onStartSpeechRecognition = onStartSpeechRecognition,
                 recognizedText = recognizedText
             )

@@ -493,27 +493,32 @@ fun ObotChatScreen(
                 bottom.linkTo(if(showInputText) txtInputChatConstraint.top else parent.bottom, margin = spacing.lg)
             }
         ) {
-            Text(
-                text = tryLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onBackgroundMuted
-            )
-            suggestions.forEach { suggestion ->
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .height(72.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .border(1.dp, colors.divider, CircleShape)
-                        .clickable { onMessageSend(suggestion) }
-                        .padding(horizontal = spacing.xl)
-                ) {
-                    Text(
-                        text = suggestion,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onBackground
-                    )
+            if (suggestions.isNotEmpty()) {
+                Text(
+                    text = tryLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onBackgroundMuted
+                )
+                suggestions.forEach { suggestion ->
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .height(72.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(1.dp, colors.divider, CircleShape)
+                            .clickable {
+                                onMessageSend(suggestion)
+                                onSuggestionClick(suggestion)
+                            }
+                            .padding(horizontal = spacing.xl)
+                    ) {
+                        Text(
+                            text = suggestion,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onBackground
+                        )
+                    }
                 }
             }
         }

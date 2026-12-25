@@ -40,6 +40,7 @@ object OoredooAppConstants {
     const val AGENT_SHOW_PLANS = "ui.show_plans"
     const val AGENT_DISMISS = "ui.dismiss"
     const val AGENT_ASSIST = "ui.assist"
+    const val AGENT_SUGGESTIONS = "ui.suggesstions"
     /* events the app does not act on yet */
     val AGENT_LOG_ONLY = setOf("tool.command", "ui.navigation", "ui.tour", "ui.input", "ui.fallback", "ack")
     const val AGENT_AUDIO_DELTA = "response.audio.delta"

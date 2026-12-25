@@ -117,6 +117,7 @@ fun HomeScreen(
     val uiState by homeScreenViewModel.uiState.collectAsStateWithLifecycle()
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+    val isSoundEnabled by voiceCommandViewModel.isSoundEnabled.collectAsStateWithLifecycle()
     val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     // read lazily so only the waveform redraws when the level changes
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
@@ -189,6 +190,7 @@ fun HomeScreen(
         promotions = homePromotions,
         categories = homeCategories,
         isListening = isListening,
+        isSoundEnabled = isSoundEnabled,
         botStatus = botStatus,
         audioLevel = { audioLevel.value },
         promotionsLoader = promotionsLoader,
@@ -204,6 +206,7 @@ fun HomeScreen(
         onOpenBooths = onOpenBooths,
         onHomeClick = onHomeClick,
         onSpeakClick = startAudioListening,
+        onSoundClick = voiceCommandViewModel::toggleSound,
         // explicit stop: stops the microphone and closes the web socket
         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false,onResult = {}) },
 //        onSpeakClick = {
@@ -226,6 +229,7 @@ private fun HomeScreenLayout(
     promotionsLoader: Boolean,
     categoriesLoader: Boolean,
     isListening: Boolean,
+    isSoundEnabled: Boolean,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     onOpenPlans: (String) -> Unit,
@@ -234,6 +238,7 @@ private fun HomeScreenLayout(
     onHomeClick: () -> Unit,
     onSpeakClick: () -> Unit,
     onStopClick: () -> Unit,
+    onSoundClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -286,9 +291,11 @@ private fun HomeScreenLayout(
 
             OoredooFooter(
                 isListening = isListening,
+                isSoundEnabled = isSoundEnabled,
                 botStatus = botStatus,
                 audioLevel = audioLevel,
                 onStopClick = onStopClick,
+                onSoundClick = onSoundClick,
                 onSpeakClick = {
                     onSpeakClick()
                 },
@@ -756,6 +763,8 @@ private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
             onHomeClick = {},
             onSpeakClick = {},
             onStopClick = {},
+            onSoundClick = {},
+            isSoundEnabled = true,
             connectionState = WebSocketConnectionState.Disconnected
         )
     }

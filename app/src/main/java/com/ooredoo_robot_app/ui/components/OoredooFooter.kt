@@ -85,6 +85,7 @@ fun OoredooFooter(
 //    displayedSpeakSubtitle: String = "Ask in English or Arabic",
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
+    isSoundEnabled: Boolean = true,
     isListening: Boolean = false,
     botStatus: BotStatus? = null, // Thinking hides the waveform, Speaking shows it moving on its own
     audioLevel: (() -> Float)? = null, // microphone loudness 0..1 for the waveform, null = self animated
@@ -99,7 +100,10 @@ fun OoredooFooter(
     val displayedSpeakTitle = speakTitle ?: stringResource(R.string.footer_speak_title)
     val displayedSpeakSubtitle = speakSubtitle ?: stringResource(R.string.footer_speak_subtitle)
     val displayedTypeLabel = typeLabel ?: stringResource(R.string.footer_type_label)
-    val displayedSoundLabel = soundLabel ?: stringResource(R.string.footer_sound_label)
+    val displayedSoundLabel = soundLabel ?: stringResource(
+        if (isSoundEnabled) R.string.footer_sound_label else R.string.footer_sound_muted_label
+    )
+    val displayedSoundIcon = if (isSoundEnabled) soundIcon else R.drawable.ic_sound_off
 //    var isListening by remember { mutableStateOf(false) }
 
     // What the pill shows per bot status (while listening):
@@ -498,7 +502,7 @@ fun OoredooFooter(
         }
 
         if(showRoundButtons){
-            FooterRoundButton(displayedSoundLabel, soundIcon, onSoundClick)
+            FooterRoundButton(displayedSoundLabel, displayedSoundIcon, onSoundClick)
         }
     }
 }

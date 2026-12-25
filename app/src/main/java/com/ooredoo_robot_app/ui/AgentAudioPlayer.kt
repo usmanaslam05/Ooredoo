@@ -13,7 +13,9 @@ import java.util.concurrent.Executors
 class AgentAudioPlayer {
 
     private val writer = Executors.newSingleThreadExecutor()
-    private var track: AudioTrack? = null
+    private val trackLock = Any()
+    @Volatile private var track: AudioTrack? = null
+    @Volatile private var isMuted = false
 
     private fun ensureTrack(): AudioTrack = track ?: AudioTrack.Builder()
         .setAudioAttributes(
@@ -35,9 +37,19 @@ class AgentAudioPlayer {
         .setTransferMode(AudioTrack.MODE_STREAM)
         .build()
         .also {
-            it.play()
-            track = it
+            synchronized(trackLock) {
+                track = it
+                it.setVolume(if (isMuted) 0f else 1f)
+                it.play()
+            }
         }
+
+    fun setMuted(muted: Boolean) {
+        synchronized(trackLock) {
+            isMuted = muted
+            track?.setVolume(if (muted) 0f else 1f)
+        }
+    }
 
     /** Queues one base64 chunk (the "delta" of response.audio.delta). */
     fun play(base64: String) {

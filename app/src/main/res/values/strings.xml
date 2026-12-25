@@ -73,6 +73,7 @@
     <string name="footer_speak_subtitle">Ask in English or Arabic</string>
     <string name="footer_type_label">Type</string>
     <string name="footer_sound_label">Sound</string>
+    <string name="footer_sound_muted_label">Muted</string>
     <string name="all_services_title">All Plans &amp; Services</string>
     <string name="all_services_subtitle">Plans, devices and more — for you or your business.</string>
     <string name="all_services_footer_subtitle">Ask about Postpaid plans</string>

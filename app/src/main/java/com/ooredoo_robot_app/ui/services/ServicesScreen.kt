@@ -131,10 +131,12 @@ fun ServicesScreen(
     /* Voice and chat: Stop only stops the microphone, the socket stays open for the chat. */
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
+    val isSoundEnabled by voiceCommandViewModel.isSoundEnabled.collectAsStateWithLifecycle()
     // read lazily so only the waveform redraws when the level changes
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
     val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     val chatMessages by voiceCommandViewModel.chatMessages.collectAsStateWithLifecycle()
+    val suggestions by voiceCommandViewModel.suggestions.collectAsStateWithLifecycle()
     val recognizedText by voiceCommandViewModel.recognizedText.collectAsStateWithLifecycle()
     val latestMessage by voiceCommandViewModel.latestMessage.collectAsStateWithLifecycle()
     var serverVideoUrl by remember { mutableStateOf<String?>(null) }
@@ -235,16 +237,20 @@ fun ServicesScreen(
         },
         connectionState = connectionState,
         isListening = isListening,
+        isSoundEnabled = isSoundEnabled,
         isObotExpanded = isObotExpanded,
         showInputText = isQuickExplore,
         audioLevel = { audioLevel.value },
         botStatus = botStatus,
         chatMessages = chatMessages,
+        suggestions = suggestions,
         watchOnPhone = serverVideoUrl != null,
         onSpeakClick = startAudioListening,
+        onSoundClick = voiceCommandViewModel::toggleSound,
         // explicit stop: stops the microphone and closes the web socket
         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) },
         onMessageSend = voiceCommandViewModel::sendTypedMessage,
+        onSuggestionClick = voiceCommandViewModel::removeSuggestion,
         isSwipeForMore = showSwipeForMore,
         onBack = goBack,
         showRoundIcons = true,
