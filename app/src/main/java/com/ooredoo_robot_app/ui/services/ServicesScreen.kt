@@ -132,6 +132,7 @@ fun ServicesScreen(
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
     val isSoundEnabled by voiceCommandViewModel.isSoundEnabled.collectAsStateWithLifecycle()
+    val agentInputState by voiceCommandViewModel.agentInputState.collectAsStateWithLifecycle()
     // read lazily so only the waveform redraws when the level changes
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
     val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
@@ -163,6 +164,10 @@ fun ServicesScreen(
     var selectedServiceId by rememberSaveable { mutableStateOf(initialServiceId?.let(::categoryOfServiceId)) }
     // quick explore is the first content; any tile leaves it (back then goes to the services list / previous screen)
     var showQuickExplore by rememberSaveable { mutableStateOf(isQuickExplore) }
+    var localShowInputText by rememberSaveable { mutableStateOf(isQuickExplore) }
+    var inputModeOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(agentInputState) { inputModeOverride = null }
+    val showInputText = inputModeOverride ?: agentInputState?.textEnabled ?: localShowInputText
     val homeCategories by homeScreenViewModel.homeCategories.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableStateOf(AccountType.Personal) }
     var isObotExpanded by remember { mutableStateOf(if(isQuickExplore) isQuickExplore else false) }
@@ -238,8 +243,9 @@ fun ServicesScreen(
         connectionState = connectionState,
         isListening = isListening,
         isSoundEnabled = isSoundEnabled,
+        isVoiceInputEnabled = agentInputState?.voiceEnabled ?: true,
         isObotExpanded = isObotExpanded,
-        showInputText = isQuickExplore,
+        showInputText = showInputText,
         audioLevel = { audioLevel.value },
         botStatus = botStatus,
         chatMessages = chatMessages,
@@ -251,6 +257,16 @@ fun ServicesScreen(
         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) },
         onMessageSend = voiceCommandViewModel::sendTypedMessage,
         onSuggestionClick = voiceCommandViewModel::removeSuggestion,
+        onPhraseButtonClick = { id -> voiceCommandViewModel.sendButton(id) },
+        onPlanCardClick = { plan ->
+            voiceCommandViewModel.sendPlanSelected(plan.name, plan.source)
+        },
+        onTypeClick = {
+            val enableText = !showInputText
+            localShowInputText = enableText
+            inputModeOverride = enableText
+            if (enableText) voiceCommandViewModel.sendButton("type_instead")
+        },
         isSwipeForMore = showSwipeForMore,
         onBack = goBack,
         showRoundIcons = true,
@@ -383,8 +399,11 @@ fun ServicesScreen(
                         botStatus = botStatus,
                         audioLevel = { audioLevel.value },
                         onSpeakClick = startAudioListening,
-                        onViewPlanClicked = {
-                            voiceCommandViewModel.sendButton(it)
+                        onViewPlanClicked = { plan ->
+                            voiceCommandViewModel.sendPlanSelected(
+                                plan.name,
+                                if (selectedTab == AccountType.Business) "b2b" else "website"
+                            )
                         },
                         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) }
                     )
@@ -620,7 +639,7 @@ private fun PlansContent(
     isListening: Boolean = false,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
-    onViewPlanClicked: (String) -> Unit,
+    onViewPlanClicked: (com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer) -> Unit,
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {}
 ) {
@@ -751,7 +770,7 @@ private fun PlansContent(
                             onViewPlanClick = {
                                 selectedSheetTab = 0
                                 selectedPlan = it
-                                onViewPlanClicked(it.name)
+                                onViewPlanClicked(it)
                             },
                             onQrClick = {
                                 qrPlan = it

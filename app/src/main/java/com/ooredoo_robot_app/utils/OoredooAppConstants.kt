@@ -28,6 +28,7 @@ object OoredooAppConstants {
 
     /* Agent web socket events (envelope format), see the websocket messages document */
     const val AGENT_STATE = "ui.state"
+    const val AGENT_INPUT = "ui.input"
     const val AGENT_TRANSCRIPT = "ui.transcript"
     const val AGENT_PHRASE = "ui.phrase"
     const val AGENT_INTERRUPT = "ui.interrupt"
@@ -39,12 +40,16 @@ object OoredooAppConstants {
     const val AGENT_FEEDBACK = "ui.feedback"
     const val AGENT_SHOW_PLANS = "ui.show_plans"
     const val AGENT_DISMISS = "ui.dismiss"
+    const val AGENT_FALLBACK = "ui.fallback"
+    const val AGENT_ACK = "ack"
     const val AGENT_ASSIST = "ui.assist"
     const val AGENT_SUGGESTIONS = "ui.suggesstions"
     /* events the app does not act on yet */
-    val AGENT_LOG_ONLY = setOf("tool.command", "ui.navigation", "ui.tour", "ui.input", "ui.fallback", "ack")
+    val AGENT_LOG_ONLY = setOf("tool.command", "ui.navigation", "ui.tour")
     const val AGENT_AUDIO_DELTA = "response.audio.delta"
     const val SEND_CHAT_MESSAGE = "chat.message"
     const val SEND_BUTTON_PRESS = "button.press"
+    const val SCREEN_PLAN_SELECTED = "screen.plan_selected"
+    const val SESSION_END_REQUEST = "session.end"
     const val SEND_AUDIO = "input_audio_buffer.append"
 }

@@ -46,7 +46,9 @@ import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
 import com.ooredoo_robot_app.navigation.Screen
 import com.ooredoo_robot_app.ui.components.AppLanguages
+import com.ooredoo_robot_app.ui.components.ChatActionButton
 import com.ooredoo_robot_app.ui.components.ChatMessage
+import com.ooredoo_robot_app.ui.components.ChatPlanCard
 import com.ooredoo_robot_app.utils.LanguageManager
 import com.ooredoo_robot_app.utils.OoredooAppConstants
 import com.ooredoo_robot_app.utils.OoredooAppConstants.ACTION
@@ -77,9 +79,12 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
 import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FALLBACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INPUT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LOG_ONLY
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
@@ -94,9 +99,9 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TRANSCRIPT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_AUDIO
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_BUTTON_PRESS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_CHAT_MESSAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_PLAN_SELECTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SESSION_END_REQUEST
 import android.util.Base64
-import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
-import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
 import com.ooredoo_robot_app.utils.OoredooAppConstants.CONFIRM_END
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
@@ -172,6 +177,24 @@ class VoiceCommandViewModel @Inject constructor(
 
     private val _isSessionEndDetected = MutableStateFlow("")
     val isSessionEndDetected = _isSessionEndDetected.asStateFlow()
+
+    private val _sessionEndReason = MutableStateFlow<String?>(null)
+    val sessionEndReason = _sessionEndReason.asStateFlow()
+
+    private val _agentInputState = MutableStateFlow<AgentInputState?>(null)
+    val agentInputState = _agentInputState.asStateFlow()
+
+    private val _inactivityState = MutableStateFlow<AgentInactivityState?>(null)
+    val inactivityState = _inactivityState.asStateFlow()
+
+    private val _feedbackPrompt = MutableStateFlow<AgentFeedbackPrompt?>(null)
+    val feedbackPrompt = _feedbackPrompt.asStateFlow()
+
+    private val _lastAcknowledgement = MutableStateFlow<AgentAcknowledgement?>(null)
+    val lastAcknowledgement = _lastAcknowledgement.asStateFlow()
+
+    private val _confirmEndButtons = MutableStateFlow<List<ChatActionButton>>(emptyList())
+    val confirmEndButtons = _confirmEndButtons.asStateFlow()
 
     fun dismissSilence() {
         _isSilenceDetected.value = false
@@ -261,6 +284,7 @@ class VoiceCommandViewModel @Inject constructor(
     var isTtsInit = false
     private var isTtsInitializing = false
     private var pendingMessage: String? = null
+    private var pendingSpeechLanguage: String? = null
     private lateinit var textToSpeech: TextToSpeech
     private val ttsAudioPlayer = TtsAudioPlayer()
     private val ttsHandler = Handler(Looper.getMainLooper())
@@ -722,7 +746,8 @@ class VoiceCommandViewModel @Inject constructor(
             val request = WebSocketMessage(
                 event = SEND_CHAT_MESSAGE,
                 // JSONObject escapes quotes and new lines in the typed text
-                payload = JSONObject().put("text", message).toString()
+                payload = JSONObject().put("text", message).toString(),
+                requestId = UUID.randomUUID().toString()
             )
             when (val result = sendMessageUseCase(SendMessageUseCase.Params(request))) {
                 is Result.Error -> showError(result.error)
@@ -730,7 +755,7 @@ class VoiceCommandViewModel @Inject constructor(
                     _uiState.value = if (result.data) {
                         lastUserText = message
                         setChatMessages(
-                            text, //FIXME by dealing with null and empty
+                            message,
                             isUser = true
                         )
                         BaseUiState.Success(STATUS_OK, "Message sent", result.data)
@@ -761,8 +786,9 @@ class VoiceCommandViewModel @Inject constructor(
                 is Result.Success -> when (val state = result.data) {
                     WebSocketConnectionState.Disconnected -> {
                         // the feedback at the end of the session sends this conversation
-                        if (_chatMessages.value.isNotEmpty()) {
-                            lastTranscript = _chatMessages.value.joinToString("\n") {
+                        val transcriptMessages = _chatMessages.value.filter { it.text.isNotBlank() }
+                        if (transcriptMessages.isNotEmpty()) {
+                            lastTranscript = transcriptMessages.joinToString("\n") {
                                 (if (it.isUser) "User: " else "Obot: ") + it.text
                             }
                         }
@@ -934,40 +960,107 @@ class VoiceCommandViewModel @Inject constructor(
 
                                 /* ---- Agent events (envelope format, content in message.payload) ---- */
 
-                                /* ui.session: started keeps the id, ended closes the session (the server closes the socket next) */
+                                /* ui.session: ending stops capture but keeps playback/socket alive for the goodbye. */
                                 message.event.equals(AGENT_SESSION, ignoreCase = true) -> {
                                     val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
                                     when (data?.optString("status")) {
                                         "started" -> {
                                             sessionId = data.optString("session_id")
+                                            lastTranscript = ""
+                                            lastUserText = ""
+                                            _chatMessages.value = emptyList()
+                                            _suggestions.value = emptyList()
+                                            _fallbackQuestion.value = null
+                                            _isRepeatedSpeech.value = false
+                                            _isSilenceDetected.value = false
                                             _isFeedbackOpen.value = false
+                                            _feedbackPrompt.value = null
+                                            _inactivityState.value = null
+                                            _agentInputState.value = null
+                                            _confirmEndButtons.value = emptyList()
+                                            _isSessionEndDetected.value = ""
+                                            _sessionEndReason.value = null
                                         }
-                                        "ended" -> _isSessionEndDetected.value = "ended"
+                                        "ending" -> {
+                                            _agentInputState.value = AgentInputState(
+                                                voiceEnabled = false,
+                                                textEnabled = false,
+                                                reason = "ending"
+                                            )
+                                            stopMicrophone()
+                                        }
+                                        "ended" -> {
+                                            _sessionEndReason.value = data.optString("reason")
+                                                .takeIf(String::isNotBlank)
+                                            _isSessionEndDetected.value = "ended"
+                                        }
                                     }
                                 }
 
-                                /* ui.feedback open: the rating form is shown after the session ended */
-                                message.event.equals(AGENT_FEEDBACK, ignoreCase = true) -> {
-                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
-                                        .getOrDefault("")
-                                    if (status == "open") _isFeedbackOpen.value = true
+                                message.event.equals(AGENT_INPUT, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .onSuccess(::handleAgentInput)
+                                        .onFailure { Log.e(TAG, "Invalid ui.input payload", it) }
                                 }
 
-                                /* ui.show_plans: plans that come with their full product data are added to the plans screen.
-                                   FIXME: cards that only have {name, source} are ignored until there is an API to load them. */
+                                /* ui.feedback open provides the text/options for the post-session rating form. */
+                                message.event.equals(AGENT_FEEDBACK, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .onSuccess(::handleAgentFeedback)
+                                        .onFailure { Log.e(TAG, "Invalid ui.feedback payload", it) }
+                                }
+
+                                /* ui.show_plans may contain minimal showcase cards or full catalog product data. */
                                 message.event.equals(AGENT_SHOW_PLANS, ignoreCase = true) -> {
                                     runCatching {
-                                        val products = org.json.JSONArray()
-                                        val plans = JSONObject(message.payload.orEmpty()).optJSONArray("plans")
-                                        for (i in 0 until (plans?.length() ?: 0)) {
-                                            plans?.optJSONObject(i)?.takeIf { it.has("pricing") }?.let(products::put)
+                                        val data = JSONObject(message.payload.orEmpty())
+                                        val plans = data.optJSONArray("plans") ?: JSONArray()
+                                        val source = data.optString("source")
+                                        val cards = (0 until plans.length()).mapNotNull { index ->
+                                            val plan = plans.optJSONObject(index) ?: return@mapNotNull null
+                                            val name = plan.optString("name").trim()
+                                            if (name.isBlank()) return@mapNotNull null
+                                            ChatPlanCard(
+                                                name = name,
+                                                source = plan.optString("source").ifBlank { source }
+                                            )
                                         }
-                                        if (products.length() > 0) _planOffers.tryEmit(planOfferFromJson(products.toString()))
+                                        if (cards.isNotEmpty()) {
+                                            _chatMessages.update { current ->
+                                                current + ChatMessage(
+                                                    text = context.getString(R.string.plans_and_services),
+                                                    isUser = false,
+                                                    planCards = cards
+                                                )
+                                            }
+                                        }
+
+                                        val products = JSONArray()
+                                        for (index in 0 until plans.length()) {
+                                            plans.optJSONObject(index)
+                                                ?.takeIf { it.has("pricing") }
+                                                ?.let(products::put)
+                                        }
+                                        if (products.length() > 0) {
+                                            _planOffers.tryEmit(planOfferFromJson(products.toString()))
+                                        }
                                     }.onFailure { Log.e(TAG, "Invalid ui.show_plans: ${it.message}") }
                                 }
 
-                                /* ui.dismiss: the phrase on screen no longer applies */
-                                message.event.equals(AGENT_DISMISS, ignoreCase = true) -> dismissFallback()
+                                message.event.equals(AGENT_DISMISS, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .onSuccess(::handleAgentDismiss)
+                                        .onFailure { Log.e(TAG, "Invalid ui.dismiss payload", it) }
+                                }
+
+                                message.event.equals(AGENT_FALLBACK, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .onSuccess(::handleAgentFallback)
+                                        .onFailure { Log.e(TAG, "Invalid ui.fallback payload", it) }
+                                }
+
+                                message.event.equals(AGENT_ACK, ignoreCase = true) ->
+                                    handleAgentAcknowledgement(message)
 
                                 /* ui.assist: the Ooredoo team is called */
                                 message.event.equals(AGENT_ASSIST, ignoreCase = true) ->
@@ -981,8 +1074,6 @@ class VoiceCommandViewModel @Inject constructor(
                                         }
                                 }
 
-                                /* FIXME: no robot navigation, tour, keyboard or ack handling yet, these only show in the log:
-                                   tool.command (navigate_to, needs tool.result), ui.navigation, ui.tour, ui.input, ui.fallback, ack */
                                 message.event in AGENT_LOG_ONLY -> Log.d(TAG, "Not handled yet: ${message.event}")
 
                                 /* The robot's voice: play the chunk */
@@ -992,7 +1083,10 @@ class VoiceCommandViewModel @Inject constructor(
                                 }
 
                                 /* Stop playback now */
-                                message.event.equals(AGENT_INTERRUPT, ignoreCase = true) -> agentPlayer.interrupt()
+                                message.event.equals(AGENT_INTERRUPT, ignoreCase = true) -> {
+                                    agentPlayer.interrupt()
+                                    interruptSpeechPlayback()
+                                }
 
                                 /* listening | thinking | speaking */
                                 message.event.equals(AGENT_STATE, ignoreCase = true) -> {
@@ -1001,7 +1095,7 @@ class VoiceCommandViewModel @Inject constructor(
                                     _serverStatus.value = BotStatus.fromServer(value)
                                 }
 
-                                /* One final line per visitor message and per robot answer */
+                                /* Transcript lines can be updated by id until final=true. */
                                 message.event.equals(AGENT_TRANSCRIPT, ignoreCase = true) -> {
                                     val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
                                     val text = data?.optString("text").orEmpty()
@@ -1009,18 +1103,26 @@ class VoiceCommandViewModel @Inject constructor(
                                         if (data.optString("role") == "user") {
                                             lastUserText = text
                                             // typed messages are already in the chat (see sendTypedMessage)
-                                            if (data.optString("channel") != "chat") setChatMessages(text, isUser = true)
+                                            if (data.optString("channel") != "chat") upsertTranscript(data)
                                         } else if (!data.has("phrase")) {
                                             // approved phrases are shown by their ui.phrase event
-                                            setChatMessages(text, isUser = false)
+                                            upsertTranscript(data)
                                         }
                                     }
                                 }
 
-                                /* An approved phrase: fallback keys open the fallback card, the others go to the chat */
+                                /* Approved phrases are displayed with their server-provided button ids. */
                                 message.event.equals(AGENT_PHRASE, ignoreCase = true) -> {
                                     val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
                                     val key = data?.optString("key").orEmpty()
+                                    val language = data?.optString("language").orEmpty()
+                                    val displayText = data?.let { phraseData ->
+                                        val text = readLines(
+                                            phraseData.opt("lines"),
+                                            language
+                                        ).joinToString("\n").ifBlank { phraseData.optString("text") }
+                                        interpolatePhrase(text, phraseData)
+                                    }.orEmpty()
                                     when (key) {
                                         "repeated_failure" -> {
                                             stopAudioListening(
@@ -1034,20 +1136,60 @@ class VoiceCommandViewModel @Inject constructor(
                                             _isRepeatedSpeech.value = false
                                             _fallbackQuestion.value = lastUserText
                                         }
-                                        else -> data?.optString("text").orEmpty().takeIf { it.isNotBlank() }
-                                            ?.let { setChatMessages(it, isUser = false) }
                                     }
-                                    data?.optString("text").orEmpty().takeIf { it.isNotBlank() }
-                                        ?.let {
-                                            speak(it)
+                                    if (data != null && displayText.isNotBlank()) {
+                                        _chatMessages.update { current ->
+                                            current + ChatMessage(
+                                                text = displayText,
+                                                isUser = false,
+                                                eventKey = key.takeIf(String::isNotBlank),
+                                                actions = parsePhraseButtons(data)
+                                            )
                                         }
+                                        if (data.optBoolean("spoken", false)) {
+                                            val spokenText = readLines(
+                                                data.opt("spoken_lines"),
+                                                data.optString("spoken_language")
+                                            ).joinToString("\n").ifBlank { displayText }
+                                                .let { interpolatePhrase(it, data) }
+                                        }
+                                    } else if (data == null) {
+                                        Log.e(TAG, "Invalid ui.phrase payload")
+                                    }
                                 }
 
-                                /* "Still there?": the same dialog as SILENCE_DETECTED */
+                                /* Inactivity transitions are server-owned; the UI mirrors the provided countdown. */
                                 message.event.equals(AGENT_INACTIVITY, ignoreCase = true) -> {
-                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
-                                        .getOrDefault("")
-                                    if (status == "warning") _isSilenceDetected.value = true
+                                    runCatching {
+                                        val data = JSONObject(message.payload.orEmpty())
+                                        val status = data.optString("status")
+                                        val buttons = data.optJSONArray("buttons")
+                                        val parsedButtons = (0 until (buttons?.length() ?: 0)).mapNotNull { index ->
+                                            val button = buttons?.opt(index)
+                                            when (button) {
+                                                is JSONObject -> {
+                                                    val id = button.optString("id").trim()
+                                                    if (id.isBlank()) null else AgentEventButton(
+                                                        id = id,
+                                                        label = button.optString("label").ifBlank { id }
+                                                    )
+                                                }
+                                                is String -> button.takeIf(String::isNotBlank)
+                                                    ?.let { AgentEventButton(it, it) }
+                                                else -> null
+                                            }
+                                        }
+                                        when (status) {
+                                            "warning", "countdown" -> _isSilenceDetected.value = true
+                                            "cancelled", "expired" -> _isSilenceDetected.value = false
+                                            else -> Log.w(TAG, "Ignoring ui.inactivity status '$status'")
+                                        }
+                                        _inactivityState.value = AgentInactivityState(
+                                            status = status,
+                                            seconds = data.optInt("seconds").takeIf { data.has("seconds") },
+                                            buttons = parsedButtons
+                                        )
+                                    }.onFailure { Log.e(TAG, "Invalid ui.inactivity payload", it) }
                                 }
 
                                 /* The visitor asked to change the language by voice */
@@ -1071,20 +1213,11 @@ class VoiceCommandViewModel @Inject constructor(
 
 
                                 message.event.equals(CONFIRM_END,ignoreCase = true) -> {
-                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
-                                        .getOrDefault("")
-                                    _isSessionEndDetected.value = status
-//                                    when(status){
-//                                        "confirmed" -> {
-//
-//                                        }
-//                                        "cancelled" -> {
-//                                            _isSessionEndDetected.value = false
-//                                        }
-//                                        "open" -> {
-//                                            _isSessionEndDetected.value = true
-//                                        }
-//                                    }
+                                    runCatching {
+                                        val data = JSONObject(message.payload.orEmpty())
+                                        _isSessionEndDetected.value = data.optString("status")
+                                        _confirmEndButtons.value = parsePhraseButtons(data)
+                                    }.onFailure { Log.e(TAG, "Invalid ui.confirm_end payload", it) }
                                 }
 
                                 /* ---- Agent events (envelope format, content in message.payload) ---- */
@@ -1260,6 +1393,166 @@ class VoiceCommandViewModel @Inject constructor(
         }
     }
 
+    private fun upsertTranscript(data: JSONObject) {
+        val text = data.optString("text").trim()
+        if (text.isEmpty()) return
+
+        val isUser = data.optString("role") == "user"
+        val eventId = data.optString("id").takeIf(String::isNotBlank)
+            ?: data.optString("turn").takeIf(String::isNotBlank)
+                ?.let { "$it:${data.optString("role")}" }
+        val message = ChatMessage(text = text, isUser = isUser, eventId = eventId)
+        _chatMessages.update { current ->
+            val existingIndex = eventId?.let { id ->
+                current.indexOfFirst { it.eventId == id }
+            } ?: -1
+            if (existingIndex < 0) {
+                current + message
+            } else {
+                current.toMutableList().apply { set(existingIndex, message) }
+            }
+        }
+    }
+
+    private fun readLines(value: Any?, language: String): List<String> = when (value) {
+        is JSONArray -> (0 until value.length()).mapNotNull { index ->
+            value.optString(index).takeIf(String::isNotBlank)
+        }
+        is JSONObject -> {
+            val languageKey = language.substringBefore('-').lowercase(Locale.ROOT)
+            val localized = value.opt(languageKey)
+                ?: value.opt("en")
+                ?: value.opt("ar")
+            readLines(localized, language)
+        }
+        is String -> value.lines().filter(String::isNotBlank)
+        else -> emptyList()
+    }
+
+    private fun interpolatePhrase(text: String, data: JSONObject): String {
+        val values = data.optJSONObject("values") ?: return text
+        var result = text
+        val keys = values.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result = result.replace("{$key}", values.optString(key))
+        }
+        return result
+    }
+
+    private fun parsePhraseButtons(data: JSONObject): List<ChatActionButton> {
+        val buttons = data.optJSONArray("buttons") ?: return emptyList()
+        return (0 until buttons.length()).mapNotNull { index ->
+            val button = buttons.optJSONObject(index) ?: return@mapNotNull null
+            val id = button.optString("id").trim()
+            val label = button.optString("label")
+                .ifBlank { button.optString("text") }
+                .ifBlank { id }
+                .trim()
+            if (id.isBlank() || label.isBlank()) null else ChatActionButton(id, label)
+        }
+    }
+
+    private fun handleAgentInput(data: JSONObject) {
+        val previous = _agentInputState.value
+        val voiceEnabled = data.optBoolean("voice", previous?.voiceEnabled ?: true)
+        val textEnabled = data.optBoolean("text", previous?.textEnabled ?: false)
+        val reason = data.optString("reason").takeIf(String::isNotBlank)
+        _agentInputState.value = AgentInputState(voiceEnabled, textEnabled, reason)
+
+        if (!voiceEnabled) {
+            stopMicrophone()
+        } else if ((reason == "start" || reason == "mic_back") && !_isListening.value) {
+            startAudioListening()
+        }
+    }
+
+    private fun handleAgentFeedback(data: JSONObject) {
+        when (data.optString("status")) {
+            "open" -> {
+                val options = data.optJSONArray("options")
+                val parsedOptions = (0 until (options?.length() ?: 0)).mapNotNull { index ->
+                    val option = options?.optJSONObject(index) ?: return@mapNotNull null
+                    val value = option.opt("value")?.toString()?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: return@mapNotNull null
+                    val label = option.optString("label").ifBlank { value }
+                    AgentFeedbackOption(value, label)
+                }
+                val show = data.optString("show").ifBlank { "after_session" }
+                _feedbackPrompt.value = AgentFeedbackPrompt(
+                    sessionId = data.optString("session_id").ifBlank { sessionId },
+                    language = data.optString("language"),
+                    show = show,
+                    question = readLines(data.opt("question"), data.optString("language")),
+                    options = parsedOptions,
+                    acknowledgement = readLines(data.opt("ack"), data.optString("language"))
+                )
+                _isFeedbackOpen.value = show == "after_session"
+            }
+            "closed" -> {
+                _feedbackPrompt.value = null
+                _isFeedbackOpen.value = false
+            }
+            else -> Log.w(TAG, "Ignoring ui.feedback with unknown status '${data.optString("status")}'")
+        }
+    }
+
+    private fun handleAgentDismiss(data: JSONObject) {
+        val key = data.optString("key")
+        if (key.isBlank()) {
+            Log.w(TAG, "Ignoring ui.dismiss without a key")
+            return
+        }
+        _chatMessages.update { messages -> messages.filterNot { it.eventKey == key } }
+        when (key) {
+            "fallback", "no_info", "not_understood", "out_of_scope", "repeated_failure",
+            "product_unavailable" -> dismissFallback()
+            "inactivity" -> {
+                _inactivityState.value = null
+                dismissSilence()
+            }
+        }
+    }
+
+    private fun handleAgentFallback(data: JSONObject) {
+        val reason = data.optString("reason")
+        when (reason) {
+            "not_found", "out_of_scope" -> {
+                _isRepeatedSpeech.value = false
+                _fallbackQuestion.value = lastUserText
+            }
+            "error" -> {
+                val code = data.optString("code").takeIf(String::isNotBlank)
+                Log.e(TAG, "Agent fallback error${code?.let { " ($it)" }.orEmpty()}")
+                if (code != "connection") {
+                    _isRepeatedSpeech.value = false
+                    _fallbackQuestion.value = lastUserText
+                }
+            }
+            else -> Log.w(TAG, "Ignoring ui.fallback with unknown reason '$reason'")
+        }
+    }
+
+    private fun handleAgentAcknowledgement(message: WebSocketMessage) {
+        val data = runCatching { JSONObject(message.payload.orEmpty()) }.getOrNull()
+        if (data == null) {
+            Log.e(TAG, "Invalid ack payload")
+            return
+        }
+        val acknowledgement = AgentAcknowledgement(
+            requestId = data.optString("request_id").ifBlank { message.requestId.orEmpty() },
+            status = data.optString("status"),
+            event = data.optString("event")
+        )
+        _lastAcknowledgement.value = acknowledgement
+        if (acknowledgement.status != "ok") {
+            val request = acknowledgement.event.ifBlank { "request" }
+            _voiceError.tryEmit("$request was not accepted (${acknowledgement.status.ifBlank { "unknown status" }})")
+        } else {
+            Log.d(TAG, "Request ${acknowledgement.requestId} acknowledged for ${acknowledgement.event}")
+        }
+    }
+
 
     // =====================================================================
     // Text to speech
@@ -1306,7 +1599,9 @@ class VoiceCommandViewModel @Inject constructor(
 
                     pendingMessage?.let {
                         pendingMessage = null
-                        speak(it)
+                        val language = pendingSpeechLanguage
+                        pendingSpeechLanguage = null
+                        speak(it, language = language)
                     }
                 } else {
                     Log.e(TAG, "English speech is not available on this device.")
@@ -1321,12 +1616,23 @@ class VoiceCommandViewModel @Inject constructor(
 
     fun speak(
         message: String,
-        onCompleted: () -> Unit = {}
+        onCompleted: () -> Unit = {},
+        language: String? = null
     ) {
         if (!isTtsInit) {
             pendingMessage = message
+            pendingSpeechLanguage = language
             initTts()
             return
+        }
+
+        if (!language.isNullOrBlank()) {
+            val result = textToSpeech.setLanguage(Locale.forLanguageTag(language))
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Log.e(TAG, "Text-to-speech language '$language' is unavailable.")
+                _voiceError.tryEmit("Speech language '$language' is unavailable on this device")
+                return
+            }
         }
 
         stopActiveTts()
@@ -1406,6 +1712,13 @@ class VoiceCommandViewModel @Inject constructor(
         ttsSynthesisFiles.values.forEach { it.delete() }
         ttsSynthesisFiles.clear()
         ttsAudioPlayer.stop()
+    }
+
+    private fun interruptSpeechPlayback() {
+        onSpeechCompleted = null
+        pendingMessage = null
+        pendingSpeechLanguage = null
+        stopActiveTts()
     }
 
 
@@ -1742,20 +2055,53 @@ class VoiceCommandViewModel @Inject constructor(
     // Lifecycle and constants
     // =====================================================================
 
-    /** A button of a server phrase / dialog was pressed (continue, end_chat, keep_chatting, end_session ...). */
+    /** A button of a server phrase / dialog was pressed (continue, keep_chatting, end_session ...). */
     fun sendButton(id: String, event: String = "") {
-        if (_connectionState.value !is WebSocketConnectionState.Connected) return
-        viewModelScope.launch {
-            sendMessageUseCase(
-                SendMessageUseCase.Params(
-                    WebSocketMessage(
-                        event = event.ifEmpty {
-                            SEND_BUTTON_PRESS
-                        },
-                        payload = JSONObject().put("id", id).toString()
-                    )
-                )
+        sendAgentRequest(
+            WebSocketMessage(
+                event = event.ifEmpty { SEND_BUTTON_PRESS },
+                payload = JSONObject().put("id", id).toString(),
+                requestId = UUID.randomUUID().toString()
             )
+        )
+    }
+
+    fun sendPlanSelected(name: String, source: String) {
+        sendAgentRequest(
+            WebSocketMessage(
+                event = SCREEN_PLAN_SELECTED,
+                payload = JSONObject()
+                    .put("name", name)
+                    .put("source", source)
+                    .toString(),
+                requestId = UUID.randomUUID().toString()
+            )
+        )
+    }
+
+    fun requestSessionEnd() {
+        sendAgentRequest(
+            WebSocketMessage(
+                event = SESSION_END_REQUEST,
+                payload = JSONObject().put("confirmed", false).toString(),
+                requestId = UUID.randomUUID().toString()
+            )
+        )
+    }
+
+    private fun sendAgentRequest(message: WebSocketMessage) {
+        if (_connectionState.value !is WebSocketConnectionState.Connected) {
+            _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
+            return
+        }
+        viewModelScope.launch {
+            when (val result = sendMessageUseCase(SendMessageUseCase.Params(message))) {
+                is Result.Error -> showError(result.error)
+                is Result.Success -> if (!result.data) {
+                    Log.w(TAG, "WebSocket request ${message.event} was not sent")
+                    _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
+                }
+            }
         }
     }
 

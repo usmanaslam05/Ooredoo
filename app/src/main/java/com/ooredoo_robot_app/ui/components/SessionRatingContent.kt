@@ -64,7 +64,7 @@ data class RatingOption(
 
 // FIXME: replace the Home placeholders with the smiley icons from Figma (very bad, bad, okay, good, great)
 @Composable
-private fun defaultRatings() = listOf(
+fun defaultRatingOptions() = listOf(
     RatingOption(stringResource(R.string.rating_very_bad), R.drawable.ic_angry),
     RatingOption(stringResource(R.string.rating_bad), R.drawable.ic_sad_1),
     RatingOption(stringResource(R.string.rating_okay), R.drawable.ic_neutral),
@@ -77,7 +77,8 @@ private fun defaultRatings() = listOf(
 fun SessionRatingContent(
     isLoading: Boolean,
     modifier: Modifier = Modifier,
-    ratings: List<RatingOption> = defaultRatings(),
+    ratings: List<RatingOption> = defaultRatingOptions(),
+    subtitle: String = stringResource(R.string.rating_subtitle),
     selectedRating: Int? = null,
     comment: String = "",
     onRatingSelected: (Int) -> Unit = {},
@@ -132,7 +133,7 @@ fun SessionRatingContent(
         )
 
         Text(
-            text = stringResource(R.string.rating_subtitle),
+            text = subtitle,
             style = TextStyle(
                 fontFamily = OutfitFamily,
                 fontWeight = FontWeight.Normal,

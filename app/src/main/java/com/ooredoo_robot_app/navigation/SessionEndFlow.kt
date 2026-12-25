@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import android.widget.Toast
@@ -28,9 +29,10 @@ import com.ooredoo_robot_app.ui.components.EndSessionContent
 import com.ooredoo_robot_app.ui.components.OoredooDialog
 import com.ooredoo_robot_app.ui.components.OoredooTimer
 import com.ooredoo_robot_app.ui.components.SessionRatingContent
+import com.ooredoo_robot_app.ui.components.RatingOption
+import com.ooredoo_robot_app.ui.components.defaultRatingOptions
 import com.ooredoo_robot_app.ui.components.ThanksForVisiting
 import com.ooredoo_robot_app.ui.components.ThanksForVisitingContent
-import com.ooredoo_robot_app.utils.OoredooAppConstants
 import kotlin.math.ceil
 
 /** Steps of "End conversation": confirm -> rating -> thanks (then the app goes back to the idle screen). */
@@ -56,51 +58,82 @@ fun SessionEndFlow(
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ){
     var isFeedBackSubmitted by remember { mutableStateOf(false) }
+    val feedbackPrompt by voiceCommandViewModel.feedbackPrompt.collectAsStateWithLifecycle()
+    val inactivityState by voiceCommandViewModel.inactivityState.collectAsStateWithLifecycle()
+    val confirmEndButtons by voiceCommandViewModel.confirmEndButtons.collectAsStateWithLifecycle()
+    LaunchedEffect(feedbackPrompt?.sessionId) { isFeedBackSubmitted = false }
     when (step) {
         SessionEndStep.None -> Unit
 
-        SessionEndStep.Confirm -> OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
+        SessionEndStep.Confirm -> OoredooDialog(onDismissRequest = {
+            voiceCommandViewModel.sendButton("keep_chatting")
+            onStepChange(SessionEndStep.None)
+        }) {
             EndSessionContent(
+                keepChattingText = confirmEndButtons
+                    .firstOrNull { it.id == "keep_chatting" }?.label
+                    ?: stringResource(R.string.end_session_keep_chatting),
+                endSessionText = confirmEndButtons
+                    .firstOrNull { it.id == "end_session" }?.label
+                    ?: stringResource(R.string.end_session_end),
                 onKeepChattingClick = {
                     voiceCommandViewModel.sendButton("keep_chatting")
                     onStepChange(SessionEndStep.None)
                 },
                 onEndSessionClick = {
-                    // tell the agent first, then stop listening (otherwise a detected voice would reopen the socket)
-                    voiceCommandViewModel.sendButton("end_chat")
-                    voiceCommandViewModel.stopMicrophone()
-                    voiceCommandViewModel.disconnectWebSocket { status, msg ->
-                        if(status == OoredooAppConstants.STATUS_OK){
-                            onStepChange(SessionEndStep.Rating)
-                        }
-                    }
+                    voiceCommandViewModel.sendButton("end_session")
                 }
             )
         }
 
-        /* Server sent SILENCE_DETECTED: Continue keeps the session, Exit chat (or the timer ending) closes it */
+        /* Server inactivity owns the countdown and ends the session through ui.session. */
         SessionEndStep.Silence -> {
             val progress = remember { Animatable(1f) }
+            val seconds = inactivityState?.seconds?.coerceAtLeast(1) ?: SilenceSeconds
+            val remoteInactivity = inactivityState != null
+            val inactivityStatus = inactivityState?.status
             val exitChat = {
-                // stop listening first, then close the socket, then say thanks (even if the close fails)
                 voiceCommandViewModel.sendButton("end_chat")
                 voiceCommandViewModel.stopMicrophone()
                 voiceCommandViewModel.disconnectWebSocket { _, _ -> }
                 onStepChange(SessionEndStep.Voice_Thanks)
             }
-            LaunchedEffect(Unit) {
-                progress.animateTo(0f, tween(SilenceSeconds * 1000, easing = LinearEasing))
-                exitChat()
+            val continueButton = inactivityState?.buttons
+                ?.firstOrNull { it.id == "continue" || it.id == "keep_chatting" }
+            val endButton = inactivityState?.buttons
+                ?.firstOrNull { it.id == "end_chat" || it.id == "end_session" }
+            val continueButtonId = continueButton?.id ?: "continue"
+            val endButtonId = endButton?.id ?: "end_chat"
+            LaunchedEffect(remoteInactivity, inactivityStatus, seconds) {
+                if (!remoteInactivity) {
+                    progress.snapTo(1f)
+                    progress.animateTo(0f, tween(seconds * 1000, easing = LinearEasing))
+                    exitChat()
+                } else {
+                    when (inactivityStatus) {
+                        "countdown" -> {
+                            progress.snapTo(1f)
+                            progress.animateTo(0f, tween(seconds * 1000, easing = LinearEasing))
+                        }
+                        "expired" -> progress.snapTo(0f)
+                        else -> progress.snapTo(1f)
+                    }
+                }
             }
 
             OoredooTimer(
-                secondsLeft = ceil(SilenceSeconds * progress.value).toInt().coerceAtLeast(1),
+                secondsLeft = ceil(seconds * progress.value).toInt().coerceAtLeast(1),
                 progress = progress.value,
+                stillHereLabel = continueButton?.label ?: stringResource(R.string.common_continue),
+                endSessionLabel = endButton?.label ?: stringResource(R.string.timer_exit_chat),
                 onStillHereClick = {
-                    voiceCommandViewModel.sendButton("continue")
+                    voiceCommandViewModel.sendButton(continueButtonId)
                     onStepChange(SessionEndStep.None)
                 },
-                onEndSessionClick = exitChat
+                onEndSessionClick = {
+                    if (remoteInactivity) voiceCommandViewModel.sendButton(endButtonId)
+                    else exitChat()
+                }
             )
 //            OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
 //
@@ -112,9 +145,24 @@ fun SessionEndFlow(
             var comment by remember { mutableStateOf("") }
             val feedBackState by feedbackViewModel.uiState.collectAsStateWithLifecycle()
             val context = LocalContext.current
+            val smileyIcons = listOf(
+                R.drawable.ic_angry,
+                R.drawable.ic_sad_1,
+                R.drawable.ic_neutral,
+                R.drawable.ic_happy,
+                R.drawable.ic_very_happy
+            )
+            val ratings = feedbackPrompt?.options?.takeIf { it.isNotEmpty() }?.mapIndexed { index, option ->
+                RatingOption(option.label, smileyIcons[index.coerceAtMost(smileyIcons.lastIndex)])
+            } ?: defaultRatingOptions()
+            val question = feedbackPrompt?.question?.joinToString("\n")
+                ?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.rating_subtitle)
             OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.Thanks) }) {
                 SessionRatingContent(
                     isLoading = feedBackState == BaseUiState.Loading,
+                    ratings = ratings,
+                    subtitle = question,
                     selectedRating = rating,
                     comment = comment,
                     onRatingSelected = { rating = it },
@@ -124,11 +172,14 @@ fun SessionEndFlow(
                         onStepChange(SessionEndStep.Thanks)
                     },
                     onSubmitClick = {
-                        // rating is the smiley position (0..4), the API gets 1..5
+                        val serverRating = rating?.let { selected ->
+                            feedbackPrompt?.options?.getOrNull(selected)?.value?.toIntOrNull()
+                                ?: selected + 1
+                        } ?: 0
                         feedbackViewModel.submitFeedback(
                             Feedback(
                                 transcript = voiceCommandViewModel.lastTranscript,
-                                rating = (rating ?: -1) + 1,
+                                rating = serverRating,
                                 feedBack = comment,
                                 isFeedBack = comment.isNotEmpty(),
                                 robotId = ""
@@ -167,10 +218,17 @@ fun SessionEndFlow(
 //            }
 
             OoredooDialog {
+                val acknowledgement = feedbackPrompt?.acknowledgement?.joinToString("\n")
+                    ?.takeIf { isFeedBackSubmitted && it.isNotBlank() }
                 ThanksForVisitingContent(
                     progress = progress.value,
                     secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1),
-                    isFeedbackSubmitted = isFeedBackSubmitted
+                    isFeedbackSubmitted = isFeedBackSubmitted,
+                    message = acknowledgement ?: if (isFeedBackSubmitted) {
+                        stringResource(R.string.thanks_message_feedback)
+                    } else {
+                        stringResource(R.string.thanks_privacy)
+                    }
                 )
             }
         }
@@ -183,7 +241,10 @@ fun SessionEndFlow(
             }
             ThanksForVisiting(
                 progress = progress.value,
-                secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1)
+                secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1),
+                message = feedbackPrompt?.acknowledgement?.joinToString("\n")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.thanks_message_day)
             )
         }
     }

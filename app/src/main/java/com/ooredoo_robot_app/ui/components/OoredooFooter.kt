@@ -86,6 +86,7 @@ fun OoredooFooter(
     typeIcon: Int = R.drawable.ic_keyboard,
     soundIcon: Int = R.drawable.ic_sound,
     isSoundEnabled: Boolean = true,
+    isVoiceInputEnabled: Boolean = true,
     isListening: Boolean = false,
     botStatus: BotStatus? = null, // Thinking hides the waveform, Speaking shows it moving on its own
     audioLevel: (() -> Float)? = null, // microphone loudness 0..1 for the waveform, null = self animated
@@ -162,7 +163,7 @@ fun OoredooFooter(
                 .shadow(12.dp, CircleShape, ambientColor = SoftShadow, spotColor = SoftShadow)
                 .clip(CircleShape)
                 .background(Night)
-                .clickable(onClick = {
+                .clickable(enabled = isVoiceInputEnabled, onClick = {
                     /* Here we will make the background image to have
                     * some wave form animations after the click */
                     // "Tap to stop" while listening, otherwise "Tap to speak"

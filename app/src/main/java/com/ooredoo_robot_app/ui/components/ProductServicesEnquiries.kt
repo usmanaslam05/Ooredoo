@@ -79,6 +79,7 @@ fun ProductServicesEnquiries(
     connectionState: WebSocketConnectionState = WebSocketConnectionState.Disconnected,
     isListening: Boolean = false,
     isSoundEnabled: Boolean = true,
+    isVoiceInputEnabled: Boolean = true,
     watchOnPhone: Boolean,
     recognizedText: String,
     botStatus: BotStatus = BotStatus.Ready,
@@ -92,9 +93,12 @@ fun ProductServicesEnquiries(
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
     onSoundClick: () -> Unit = {},
+    onTypeClick: () -> Unit = {},
     onVideoQrClick: () -> Unit,
     onMessageSend: (String) -> Unit = {}, // typed chat message
     onSuggestionClick: (String) -> Unit = {},
+    onPhraseButtonClick: (String) -> Unit = {},
+    onPlanCardClick: (ChatPlanCard) -> Unit = {},
     onObotExpandedChange: (Boolean) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
     onHomeClick: () -> Unit,
@@ -102,8 +106,6 @@ fun ProductServicesEnquiries(
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 
 ){
-
-    var showInputText by remember { mutableStateOf(showInputText) }
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -158,6 +160,8 @@ fun ProductServicesEnquiries(
                 },
                 onMessageSend = onMessageSend,
                 onSuggestionClick = onSuggestionClick,
+                onPhraseButtonClick = onPhraseButtonClick,
+                onPlanCardClick = onPlanCardClick,
                 onStartSpeechRecognition = onStartSpeechRecognition,
                 onVideoQrClick = onVideoQrClick
             )
@@ -167,15 +171,14 @@ fun ProductServicesEnquiries(
                 connectionState = connectionState,
                 isListening = isListening,
                 isSoundEnabled = isSoundEnabled,
+                isVoiceInputEnabled = isVoiceInputEnabled,
                 botStatus = botStatus,
                 audioLevel = audioLevel,
                 onSpeakClick = onSpeakClick,
                 onStopClick = onStopClick,
                 onSoundClick = onSoundClick,
+                onTypeClick = onTypeClick,
                 speakTitle = footerTitle,
-                onTypeClick = {
-                    showInputText = !showInputText
-                },
                 showRoundButtons = showRoundIcons,
                 speakSubtitle = footerSubtitle,
                 modifier = Modifier
@@ -213,6 +216,8 @@ fun ProductServicesEnquiriesContent(
     onObotExpandedChange: (Boolean) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
     onSuggestionClick: (String) -> Unit = {},
+    onPhraseButtonClick: (String) -> Unit = {},
+    onPlanCardClick: (ChatPlanCard) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
     // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
@@ -480,6 +485,8 @@ fun ProductServicesEnquiriesContent(
                     onMessageSend(it)
                 },
                 onSuggestionClick = onSuggestionClick,
+                onPhraseButtonClick = onPhraseButtonClick,
+                onPlanCardClick = onPlanCardClick,
                 onStartSpeechRecognition = onStartSpeechRecognition,
                 recognizedText = recognizedText
             )

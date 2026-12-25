@@ -1,13 +1,9 @@
 package com.ooredoo_robot_app.ui.home
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import android.widget.Toast
 import com.ooredoo_robot_app.ui.BotStatus
 import com.ooredoo_robot_app.ui.rememberAudioListening
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -19,24 +15,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.Spacer
 import com.ooredoo_robot_app.ui.components.OoredooFooter
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.ui.components.SummitLayout
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
 import com.ooredoo_robot_app.ui.components.CategoryTile
 import com.ooredoo_robot_app.ui.components.CategoryTileStyle
 import com.ooredoo_robot_app.ui.components.MobilePlans
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -48,22 +38,15 @@ import androidx.compose.ui.unit.sp
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.designSize
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
-import androidx.compose.material3.SegmentedButtonDefaults.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -71,21 +54,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ooredoo_robot_app.base.BaseUiState
-import com.ooredoo_robot_app.core.design_system.theme.BrandRed
-import com.ooredoo_robot_app.core.design_system.theme.HomeBackgroundColor
 import com.ooredoo_robot_app.core.design_system.theme.OoredooShapes
 import com.ooredoo_robot_app.core.design_system.theme.Paper
 import com.ooredoo_robot_app.ui.components.HomeScreenPromotionContent
 import com.ooredoo_robot_app.ui.components.ObotIcon
 import com.ooredoo_robot_app.ui.components.OoredooHeader
 import com.ooredoo_robot_app.ui.components.RadialGradientDecoration
-import com.ooredoo_robot_app.ui.components.ScreenActionButton
-import com.ooredoo_robot_app.ui.components.SimpleScreenLayout
 import com.ooredoo_robot_app.utils.PreviewDimen
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
 import com.ooredoo_robot_app.domain.remote.http.model.home.HomePromotion
@@ -93,7 +70,6 @@ import com.ooredoo_robot_app.domain.remote.web_socket_copy.WebSocketConnectionSt
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.Loader
 import com.ooredoo_robot_app.utils.DateTimeManager
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -118,6 +94,7 @@ fun HomeScreen(
     val connectionState by voiceCommandViewModel.connectionState.collectAsStateWithLifecycle()
     val isListening by voiceCommandViewModel.isListening.collectAsStateWithLifecycle()
     val isSoundEnabled by voiceCommandViewModel.isSoundEnabled.collectAsStateWithLifecycle()
+    val agentInputState by voiceCommandViewModel.agentInputState.collectAsStateWithLifecycle()
     val botStatus by voiceCommandViewModel.botStatus.collectAsStateWithLifecycle()
     // read lazily so only the waveform redraws when the level changes
     val audioLevel = voiceCommandViewModel.audioLevel.collectAsStateWithLifecycle()
@@ -199,6 +176,7 @@ fun HomeScreen(
             voiceCommandViewModel.sendButton(it)
             onOpenPlans(it)
         },
+        isVoiceEnabled = agentInputState?.voiceEnabled ?: true,
         onOpenAllServices = {
             voiceCommandViewModel.sendButton(id = "view_all_services")
             onOpenAllServices(it)
@@ -229,6 +207,7 @@ private fun HomeScreenLayout(
     promotionsLoader: Boolean,
     categoriesLoader: Boolean,
     isListening: Boolean,
+    isVoiceEnabled: Boolean,
     isSoundEnabled: Boolean,
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
@@ -292,6 +271,7 @@ private fun HomeScreenLayout(
             OoredooFooter(
                 isListening = isListening,
                 isSoundEnabled = isSoundEnabled,
+                isVoiceInputEnabled = isVoiceEnabled,
                 botStatus = botStatus,
                 audioLevel = audioLevel,
                 onStopClick = onStopClick,
@@ -765,6 +745,7 @@ private fun HomeScreenPreviewContent(loadState: HomePreviewLoadState) {
             onStopClick = {},
             onSoundClick = {},
             isSoundEnabled = true,
+            isVoiceEnabled = true,
             connectionState = WebSocketConnectionState.Disconnected
         )
     }

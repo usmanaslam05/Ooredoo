@@ -21,7 +21,6 @@ import com.ooredoo_robot_app.ui.booths.BoothsScreen
 import com.ooredoo_robot_app.ui.home.HomeScreen
 import com.ooredoo_robot_app.ui.idle.IdleScreen
 import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
-import com.ooredoo_robot_app.utils.OoredooAppConstants
 
 /*
  * App flow:
@@ -36,51 +35,64 @@ fun AppNavGraph(
     startDestination: String = Screen.Welcome.route
 ) {
     var sessionStep by remember { mutableStateOf(SessionEndStep.None) }
-    val endConversation = { sessionStep = SessionEndStep.Confirm }
 
     /* Server sent SILENCE_DETECTED: ask "Still there?" unless another end-session dialog is already open */
     val voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
+    val endConversation = {
+        sessionStep = SessionEndStep.Confirm
+        voiceCommandViewModel.requestSessionEnd()
+    }
     val isSilenceDetected by voiceCommandViewModel.isSilenceDetected.collectAsStateWithLifecycle()
+    val inactivityState by voiceCommandViewModel.inactivityState.collectAsStateWithLifecycle()
     val isSessionEndDetected by voiceCommandViewModel.isSessionEndDetected.collectAsStateWithLifecycle()
-    LaunchedEffect(isSilenceDetected, isSessionEndDetected) {
+    val sessionEndReason by voiceCommandViewModel.sessionEndReason.collectAsStateWithLifecycle()
+    val feedbackPrompt by voiceCommandViewModel.feedbackPrompt.collectAsStateWithLifecycle()
+    LaunchedEffect(isSilenceDetected, inactivityState, isSessionEndDetected, sessionEndReason, feedbackPrompt) {
         if (isSilenceDetected) {
             if (sessionStep == SessionEndStep.None) sessionStep = SessionEndStep.Silence
             voiceCommandViewModel.dismissSilence()
         }
+        if (inactivityState?.status == "cancelled" && sessionStep == SessionEndStep.Silence) {
+            sessionStep = SessionEndStep.None
+        }
+        if (inactivityState?.status == "expired" && sessionStep == SessionEndStep.Silence) {
+            sessionStep = SessionEndStep.None
+        }
 
         when(isSessionEndDetected){
             "confirmed" -> {
-                if(sessionStep == SessionEndStep.Confirm){
-                    voiceCommandViewModel.sendButton(id = "end_chat")
-                    voiceCommandViewModel.stopMicrophone()
-                    voiceCommandViewModel.disconnectWebSocket { status, msg ->
-                        if(status == OoredooAppConstants.STATUS_OK){
-                            sessionStep = SessionEndStep.Rating
-                        }
-                    }
-                }
+                if (sessionStep == SessionEndStep.Confirm) sessionStep = SessionEndStep.None
+                voiceCommandViewModel.stopMicrophone()
             }
             "cancelled" -> {
                 if(sessionStep == SessionEndStep.Confirm){
                     sessionStep = SessionEndStep.None
                 }
+                voiceCommandViewModel.dismissEndSession()
             }
             "open" -> {
                 sessionStep = SessionEndStep.Confirm
             }
-            /* ui.session ended: the visitor ended it -> rating form, otherwise (inactivity, battery ...) only thanks */
+            /* Keep the socket open through `ending`; show feedback only for a visitor-ended session. */
             "ended" -> {
                 voiceCommandViewModel.stopMicrophone()
-                voiceCommandViewModel.disconnectWebSocket { _, _ -> }
                 if (sessionStep != SessionEndStep.Rating && sessionStep != SessionEndStep.Thanks &&
                     sessionStep != SessionEndStep.Voice_Thanks
                 ) {
-                    sessionStep = if (voiceCommandViewModel.isFeedbackOpen.value) SessionEndStep.Rating
+                    sessionStep = if (sessionEndReason == "visitor" &&
+                        feedbackPrompt?.show == "after_session"
+                    ) SessionEndStep.Rating
                     else SessionEndStep.Voice_Thanks
                 }
-                voiceCommandViewModel.dismissEndSession()
             }
+        }
+        if (isSessionEndDetected == "ended" &&
+            sessionEndReason == "visitor" &&
+            feedbackPrompt?.show == "after_session" &&
+            sessionStep == SessionEndStep.Voice_Thanks
+        ) {
+            sessionStep = SessionEndStep.Rating
         }
     }
 
