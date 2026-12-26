@@ -34,6 +34,7 @@ import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.VoiceCommandDestination
 import com.ooredoo_robot_app.navigation.AppNavGraph
 import com.ooredoo_robot_app.navigation.Screen
+import com.ooredoo_robot_app.ui.sdk_demo.SdkDemoScreen
 import com.ooredoo_robot_app.utils.SpeechToTextUtils
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -91,13 +92,15 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .navigationBarsPadding()
                 ) {
-                    RobotAppContent(voiceCommandViewModel)
+//                    RobotAppContent(voiceCommandViewModel)
                     //FIXME Uncomment below code and remove above line.
-//                    if (isRobotConnected) {
+                    if (isRobotConnected) {
 //                        RobotAppContent(voiceCommandViewModel)
-//                    } else {
-//                        RobotConnectingScreen()
-//                    }
+                        // Temporary screen to try the CSJ SDK
+                        SdkDemoScreen()
+                    } else {
+                        RobotConnectingScreen()
+                    }
                 }
             }
         }

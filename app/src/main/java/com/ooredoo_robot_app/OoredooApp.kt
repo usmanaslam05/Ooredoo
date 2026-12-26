@@ -7,6 +7,7 @@ import com.csjbot.coshandler.core.CsjRobot
 import com.csjbot.coshandler.listener.OnAuthenticationListener
 import com.csjbot.coshandler.util.DeviceIdUtil
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.flow.MutableStateFlow
 
 
 //import com.csjbot.sdk.core.InitResult
@@ -42,10 +43,12 @@ class OoredooApp : Application() {
             object : OnAuthenticationListener {
                 override fun success() {
                     Log.d(TAG, "Authorization succeeded")
+                    authStatus.value = "Authorization succeeded"
                 }
 
                 override fun error() {
                     Log.e(TAG, "Authorization failed")
+                    authStatus.value = "Authorization failed"
                 }
             }
         )
@@ -63,17 +66,20 @@ class OoredooApp : Application() {
         Log.d(TAG, "Robot SDK init called")
     }
 
-    private companion object {
-        const val TAG = "OoredooApp"
+    companion object {
+        /** Result of the SDK authorization, shown by the temporary SDK demo screen. */
+        val authStatus = MutableStateFlow("Authorization pending")
+
+        private const val TAG = "OoredooApp"
 
         // true  = the demo variant that works for you is Timo_i18n
         // false = the demo variant that works for you is Timo
-        const val USE_INTERNATIONAL_SPEECH = false
+        private const val USE_INTERNATIONAL_SPEECH = false
 
         // Used only in international mode. English: "en-US", Arabic: "ar-AE"
-        const val SPEECH_LANGUAGE = "en-US"
+        private const val SPEECH_LANGUAGE = "en-US"
 
-        const val APP_KEY = "d4a61373-b07e-4de9-bc8e-e7d983d6a905"
-        const val APP_SECRET = "5113A3B3F36144D0FFC5AA835F824FCB"
+        private const val APP_KEY = "d4a61373-b07e-4de9-bc8e-e7d983d6a905"
+        private const val APP_SECRET = "5113A3B3F36144D0FFC5AA835F824FCB"
     }
 }
