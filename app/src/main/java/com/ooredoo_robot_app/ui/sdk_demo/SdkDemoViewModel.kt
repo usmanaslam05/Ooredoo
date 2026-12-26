@@ -1,0 +1,243 @@
+package com.ooredoo_robot_app.ui.sdk_demo
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.csjbot.sdk.core.RobotSDK
+import com.ooredoo_robot_app.OoredooApp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Temporary: drives the Robot SDK V3 demo screen. Create it only after the SDK is ready. */
+class SdkDemoViewModel : ViewModel() {
+
+    private val _logs = MutableStateFlow<List<String>>(emptyList())
+    val logs = _logs.asStateFlow()
+
+    private val _isListening = MutableStateFlow(false)
+    val isListening = _isListening.asStateFlow()
+
+    private val _isEmergencyStopped = MutableStateFlow(false)
+    val isEmergencyStopped = _isEmergencyStopped.asStateFlow()
+
+    private var rotationJob: Job? = null
+    private var listenerJobs = emptyList<Job>()
+
+    init {
+        observe("SDK state", OoredooApp.sdkStatus) { log("SDK: $it") }
+        observe(
+            "Connection",
+            RobotSDK.robotState.map { it.connectionConnected }.distinctUntilChanged()
+        ) { log(if (it) "Robot: connected" else "Robot: not connected") }
+        observe("Charging", RobotSDK.robotState.map { it.isCharging }.distinctUntilChanged()) {
+            log(if (it) "Power: charging" else "Power: not charging")
+        }
+        observe("Emergency stop", RobotSDK.chassis.emergencyStopStatus().distinctUntilChanged()) {
+            _isEmergencyStopped.value = it.isNotEmpty()
+            log(if (it.isEmpty()) "Emergency stop: clear" else "Emergency stop: active $it")
+        }
+        observe("Health", RobotSDK.observeHealthEvents(viewModelScope)) {
+            log("Health [${it.severity}] ${it.errorCode}: ${it.message}")
+        }
+    }
+
+    fun rotateLeft() = rotate(ROTATION_STEP, "left")
+
+    fun rotateRight() = rotate(-ROTATION_STEP, "right")
+
+    /** Only on an explicit tap: a voice or a rotation must never release an emergency stop. */
+    fun releaseEmergencyStop() {
+        viewModelScope.launch {
+            RobotSDK.chassis.releaseEmergency()
+                .onSuccess { log("Emergency stop: release sent") }
+                .onFailure { log("Emergency stop: release failed: ${it.message}") }
+        }
+    }
+
+    fun toggleListening() {
+        if (_isListening.value) stopListening() else startListening()
+    }
+
+    fun onMicrophoneDenied() = log("Listening: microphone permission denied")
+
+    private fun startListening() {
+        _isListening.value = true
+        listenerJobs = listOf(
+            observe("Wake-up", RobotSDK.asr.onWakeupDetail()) { detail ->
+                log("Wake-up event: \"${detail.keyword}\", speaker at ${detail.angle}°")
+                val angle = detail.angle % FULL_TURN
+                rotate(if (angle > FULL_TURN / 2) angle - FULL_TURN else angle, "towards the speaker")
+            },
+            observe("Speech", RobotSDK.asr.onSpeechResult()) { result ->
+                when {
+                    result.error != null -> log("Speech error: ${result.error}")
+                    !result.isFinal -> log("User is saying: ${result.text}")
+                    result.text.isNotBlank() -> onUserSaid(result.text)
+                }
+            },
+            observe("Speech engine", RobotSDK.asr.onEngineStatus()) { log("Speech engine: $it") }
+        )
+        log("Listening: wake-up and speech listeners registered")
+
+        viewModelScope.launch {
+            log("Listening: backend ${RobotSDK.asr.currentBackend()}")
+            RobotSDK.asr.setLanguage(LANGUAGE_ENGLISH)
+                .onSuccess { log("Listening: language set to $LANGUAGE_ENGLISH") }
+                .onFailure { log("Listening: could not set language: ${it.message}") }
+            RobotSDK.asr.setWakeupEnabled(true)
+                .onSuccess { log("Listening: wake-up enabled") }
+                .onFailure { log("Listening: could not enable wake-up: ${it.message}") }
+            RobotSDK.asr.startListening()
+                .onSuccess { log("Listening: started, say \"Hi Obot\"") }
+                .onFailure {
+                    log("Listening: failed to start: ${it.message}")
+                    stopListening()
+                }
+        }
+    }
+
+    private fun stopListening() {
+        listenerJobs.forEach { it.cancel() }
+        listenerJobs = emptyList()
+        _isListening.value = false
+        viewModelScope.launch {
+            RobotSDK.asr.stopListening()
+                .onSuccess { log("Listening: stopped, listeners removed") }
+                .onFailure { log("Listening: failed to stop: ${it.message}") }
+        }
+    }
+
+    private fun onUserSaid(text: String) {
+        log("User said: $text")
+        if (KEYWORD.containsMatchIn(text)) {
+            log("Keyword recognized: \"Hi Obot\", robot is awake")
+        } else {
+            log("Keyword not found in the recognized text")
+        }
+    }
+
+    /**
+     * Turns by watching the heading, because the vendor reports that rotateBy/rotateTo are not
+     * verified in 0.9.102.beta.2. Positive degrees turn left.
+     */
+    private fun rotate(degrees: Int, label: String) {
+        if (rotationJob?.isActive == true) {
+            log("Rotation skipped: already turning")
+            return
+        }
+        if (degrees == 0) return
+
+        rotationJob = viewModelScope.launch {
+            try {
+                val state = RobotSDK.robotState.value
+                if (state.isCharging) {
+                    log("Rotation skipped: the robot is charging")
+                    return@launch
+                }
+                if (_isEmergencyStopped.value) {
+                    log("Rotation skipped: emergency stop is active")
+                    return@launch
+                }
+                RobotSDK.navigation.cancel()
+                    .onFailure { log("Rotation: could not cancel navigation: ${it.message}") }
+                delay(SETTLE_MS)
+                turn(degrees, label)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("Rotation error: ${e.message}")
+            }
+        }
+    }
+
+    private suspend fun turn(degrees: Int, label: String) {
+        var heading = currentHeading()
+        if (heading == null) {
+            log("Rotation skipped: no heading from the robot")
+            return
+        }
+        log("Rotation: turning $label ($degrees°)")
+
+        val speed = if (degrees > 0) TURN_SPEED else -TURN_SPEED
+        var turned = 0.0
+        var elapsed = 0L
+        try {
+            while (abs(turned) < abs(degrees) && elapsed < MAX_TURN_MS) {
+                val result = RobotSDK.chassis.setSpeed(0f, speed)
+                if (result.isFailure) {
+                    log("Rotation failed: ${result.exceptionOrNull()?.message}")
+                    break
+                }
+                delay(STEP_MS)
+                elapsed += STEP_MS
+                val next = currentHeading() ?: break
+                // Shortest difference, so crossing ±180° does not count as a full turn
+                turned += Math.toDegrees(Math.IEEEremainder(next - heading!!, 2 * PI))
+                heading = next
+                if (elapsed >= NO_MOVEMENT_MS && abs(turned) < MIN_MOVEMENT_DEGREES) {
+                    log("Rotation: the heading is not changing, stopping")
+                    break
+                }
+            }
+        } finally {
+            // Also runs when the screen closes mid-turn
+            withContext(NonCancellable) {
+                RobotSDK.chassis.setSpeed(0f, 0f)
+                    .onFailure { log("Rotation: STOP FAILED: ${it.message}") }
+            }
+            log("Rotation: stopped after ${turned.roundToInt()}°")
+        }
+    }
+
+    private suspend fun currentHeading(): Double? =
+        withTimeoutOrNull(HEADING_TIMEOUT_MS) { RobotSDK.chassis.currentPose().first().theta }
+
+    private fun <T> observe(name: String, flow: Flow<T>, onEach: (T) -> Unit): Job =
+        viewModelScope.launch {
+            flow.catch { log("$name listener error: ${it.message}") }.collect { onEach(it) }
+        }
+
+    private fun log(message: String) {
+        Log.d(TAG, message)
+        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+        _logs.update { (it + "$time  $message").takeLast(MAX_LOGS) }
+    }
+
+    private companion object {
+        const val TAG = "SdkDemo"
+        const val ROTATION_STEP = 60
+        const val FULL_TURN = 360
+        const val LANGUAGE_ENGLISH = "en-US"
+        const val MAX_LOGS = 200
+
+        const val TURN_SPEED = 0.5f
+        const val SETTLE_MS = 300L
+        const val STEP_MS = 100L
+        const val MAX_TURN_MS = 6_000L
+        const val NO_MOVEMENT_MS = 2_500L
+        const val MIN_MOVEMENT_DEGREES = 3.0
+        const val HEADING_TIMEOUT_MS = 2_000L
+
+        // Recognizers often write "obot" as "o bot" or "robot"
+        val KEYWORD = Regex("\\b(hi|hey)\\W+(o[\\s-]?bot|robot)\\b", RegexOption.IGNORE_CASE)
+    }
+}

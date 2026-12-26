@@ -9,6 +9,7 @@ import dagger.hilt.android.HiltAndroidApp
 import com.csjbot.sdk.core.InitResult
 import com.csjbot.sdk.core.RobotSDK
 import com.csjbot.sdk.core.config.SDKConfig
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @HiltAndroidApp
 class OoredooApp : Application() {
@@ -21,20 +22,32 @@ class OoredooApp : Application() {
 
         val result = RobotSDK.init(this, SDKConfig.DEFAULT)
         Log.d(TAG,result.toString())
+        // init() only reports a preliminary result; an immediate failure is shown right away
+        if (result is InitResult.Failure) {
+            sdkStatus.value = "Init failed: ${result.diagnostics}"
+        }
         RobotSDK.setOnReadyListener { result ->
             when (result) {
-                is InitResult.Success ->
+                is InitResult.Success -> {
                     Log.i(TAG, "SDK ready: ${result.readyCapabilities.joinToString()}")
-                is InitResult.PartialSuccess ->
-                    Log.w(
-                        TAG,
-                        "SDK partially ready; failed: " +
-                            result.failedCapabilities.joinToString { it.capabilityName }
-                    )
-                is InitResult.Failure ->
+                    sdkStatus.value = "Ready: ${result.readyCapabilities.joinToString()}"
+                    isSdkReady.value = true
+                }
+                is InitResult.PartialSuccess -> {
+                    val failed = result.failedCapabilities.joinToString { it.capabilityName }
+                    Log.w(TAG, "SDK partially ready; failed: $failed")
+                    sdkStatus.value = "Partially ready, failed: $failed"
+                    isSdkReady.value = true
+                }
+                is InitResult.Failure -> {
                     Log.e(TAG, "SDK init failed: ${result.diagnostics}")
-                InitResult.AlreadyInitialized ->
+                    sdkStatus.value = "Init failed: ${result.diagnostics}"
+                }
+                InitResult.AlreadyInitialized -> {
                     Log.i(TAG, "SDK already initialized")
+                    sdkStatus.value = "Already initialized"
+                    isSdkReady.value = true
+                }
             }
         }
     }
@@ -51,7 +64,10 @@ class OoredooApp : Application() {
             ?.processName
     }
 
-    private companion object {
-        const val TAG = "OoredooApp"
+    companion object {
+        private const val TAG = "OoredooApp"
+
+        val isSdkReady = MutableStateFlow(false)
+        val sdkStatus = MutableStateFlow("Initializing")
     }
 }

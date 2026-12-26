@@ -10,12 +10,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ooredoo_robot_app.OoredooApp
+import com.ooredoo_robot_app.ui.sdk_demo.SdkDemoScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
@@ -121,39 +128,52 @@ class MainActivity : ComponentActivity() {
         setContent {
             Ooredoo_Robot_AppTheme {
                 Surface(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                    val navController = rememberNavController()
-                    LaunchedEffect(navController) {
-                        voiceCommandViewModel.destinations.collect { destination ->
-                            val route = when (destination) {
-                                VoiceCommandDestination.HOME ->
-                                    Screen.Home.route
-                                VoiceCommandDestination.BOOTHS ->
-                                    Screen.Booths.route
-                                VoiceCommandDestination.SCHEDULE ->
-                                    Screen.Schedule.route
-                                VoiceCommandDestination.WELCOME ->
-                                    Screen.Welcome.route
-                                VoiceCommandDestination.UNKNOWN ->
-                                    null
-
-                                VoiceCommandDestination.ALL_SERVICES -> {
-                                    Screen.AllServices.route
-                                }
-                                VoiceCommandDestination.SERVICE_PLANS -> {
-                                    Screen.Plans.createRoute("Home_Internet")
-                                }
-                            }
-                            if (route != null && navController.currentDestination?.route != route) {
-                                navController.navigate(route) {
-                                    launchSingleTop = true
-                                }
-                            }
-                        }
+                    val isSdkReady by OoredooApp.isSdkReady.collectAsStateWithLifecycle()
+                    if (isSdkReady) {
+//                        RobotAppContent()
+                        // Temporary screen to try Robot SDK V3
+                        SdkDemoScreen()
+                    } else {
+                        RobotConnectingScreen()
                     }
-                    AppNavGraph(navController = navController)
                 }
             }
         }
+    }
+
+    /** The full application, not shown while the SDK demo screen is in place. */
+    @Composable
+    private fun RobotAppContent() {
+        val navController = rememberNavController()
+        LaunchedEffect(navController) {
+            voiceCommandViewModel.destinations.collect { destination ->
+                val route = when (destination) {
+                    VoiceCommandDestination.HOME ->
+                        Screen.Home.route
+                    VoiceCommandDestination.BOOTHS ->
+                        Screen.Booths.route
+                    VoiceCommandDestination.SCHEDULE ->
+                        Screen.Schedule.route
+                    VoiceCommandDestination.WELCOME ->
+                        Screen.Welcome.route
+                    VoiceCommandDestination.UNKNOWN ->
+                        null
+
+                    VoiceCommandDestination.ALL_SERVICES -> {
+                        Screen.AllServices.route
+                    }
+                    VoiceCommandDestination.SERVICE_PLANS -> {
+                        Screen.Plans.createRoute("Home_Internet")
+                    }
+                }
+                if (route != null && navController.currentDestination?.route != route) {
+                    navController.navigate(route) {
+                        launchSingleTop = true
+                    }
+                }
+            }
+        }
+        AppNavGraph(navController = navController)
     }
 
     /** Kiosk mode: hide the status bar (time, battery...) and the navigation bar. A swipe from the edge shows them briefly. */
@@ -197,6 +217,19 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+    }
+}
+
+@Composable
+private fun RobotConnectingScreen() {
+    val status by OoredooApp.sdkStatus.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = "Connecting to robot…")
+        Text(text = status)
     }
 }
 
