@@ -91,13 +91,11 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .navigationBarsPadding()
                 ) {
-                    RobotAppContent(voiceCommandViewModel)
-                    //FIXME Uncomment below code and remove above line.
-//                    if (isRobotConnected) {
-//                        RobotAppContent(voiceCommandViewModel)
-//                    } else {
-//                        RobotConnectingScreen()
-//                    }
+                    if (isRobotConnected) {
+                        RobotAppContent(voiceCommandViewModel)
+                    } else {
+                        RobotConnectingScreen()
+                    }
                 }
             }
         }
