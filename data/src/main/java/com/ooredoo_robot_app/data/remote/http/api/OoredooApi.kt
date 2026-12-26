@@ -29,6 +29,13 @@ interface OoredooApi {
         @Query("businessModel") businessModel: String
     ): Response<BaseResponseData<List<PlanProductData>>>
 
+    // FIXME: placeholder until the backend confirms the path and response of the by-name endpoint
+    @GET("/api/product-plans/name/{name}")
+    suspend fun getPlansByName(
+        @Path("name") name: String,
+        @Query("businessModel") businessModel: String
+    ): Response<BaseResponseData<List<PlanProductData>>>
+
     // Business (B2B): the categories of the business tab, and the showcases of one category
     @GET("/api/b2b-showcases")
     suspend fun getB2bShowcases(): Response<BaseResponseData<List<B2bShowcaseData>>>

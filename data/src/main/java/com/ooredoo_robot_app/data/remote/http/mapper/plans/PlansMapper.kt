@@ -1,6 +1,8 @@
 package com.ooredoo_robot_app.data.remote.http.mapper.plans
 
 import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanOfferData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanPricingData
@@ -9,6 +11,7 @@ import com.ooredoo_robot_app.data.remote.http.dto.plans.PlansCatalogData
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanDetailTabData
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanDetailTab
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanRequest
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
 
 fun PlansCatalogData.toDomain() = PlansCatalog(
@@ -59,6 +62,27 @@ fun planOfferFromJson(json: String): List<PlanOffer> {
 
     return products.map { it.toPlanOffer() }
 }
+
+private const val WEBSITE_SOURCE = "website"
+private const val MAX_REQUESTED_PLANS = 8
+
+/**
+ * Json of ui.show_plans -> the website plans to load by name, or null when it has none.
+ * Other sources are only shown as chat cards. Throws when the json is invalid.
+ */
+fun planRequestFromJson(json: String, id: Long): PlanRequest? {
+    val data = JsonParser.parseString(json).asJsonObject
+    val source = data.text("source")
+    val names = data.getAsJsonArray("plans")?.mapNotNull { element ->
+        val plan = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+        val planSource = plan.text("source").ifBlank { source }
+        plan.text("name").takeIf { it.isNotBlank() && planSource.equals(WEBSITE_SOURCE, true) }
+    }.orEmpty().distinct().take(MAX_REQUESTED_PLANS)
+    return if (names.isEmpty()) null else PlanRequest(id, WEBSITE_SOURCE, names)
+}
+
+private fun JsonObject.text(key: String) =
+    get(key)?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
 
 //fun planOfferFromJson(json: String): PlanOffer =
 //    Gson().fromJson(json, PlanProductData::class.java).toPlanOffer()

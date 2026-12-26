@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.core.design_system.theme.BrandRedBright
 import com.ooredoo_robot_app.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -68,7 +69,8 @@ fun PremiumPlanCard(
     modifier: Modifier = Modifier,
     period: String = "/month", // see periodLabel
     onViewPlanClick: () -> Unit = {},
-    onQrClick: () -> Unit = {}
+    onQrClick: () -> Unit = {},
+    isSelected: Boolean = false       // thicker red border + check mark
 ) {
     val goldBrush = Brush.horizontalGradient(listOf(GoldLight, GoldMedium, GoldDark))
 
@@ -118,12 +120,31 @@ fun PremiumPlanCard(
                     ),
                     shape = OoredooShapes.extraLarge
                 )
-                .border(1.5.dp, Gold.copy(alpha = 0.7f), OoredooShapes.extraLarge)
+                .border(
+                    if (isSelected) 3.dp else 1.5.dp,
+                    if (isSelected) BrandRedBright else Gold.copy(alpha = 0.7f),
+                    OoredooShapes.extraLarge
+                )
                 .padding(28.dp)
                 .zIndex(1f)
         )
         {
             val (categoryIconRef, categoryRef, nameRef, priceRef, featuresRef, viewPlanRef, qrRef) = createRefs()
+
+            if (isSelected) {
+                val tickIconRef = createRef()
+                Icon(
+                    modifier = Modifier
+                        .size(OoredooTheme.sizes.iconSm)
+                        .constrainAs(tickIconRef) {
+                            end.linkTo(parent.end)
+                            top.linkTo(parent.top)
+                        },
+                    painter = painterResource(com.ooredoo_robot_app.R.drawable.ic_check_blue),
+                    contentDescription = null,
+                    tint = Color.Unspecified
+                )
+            }
 
             /* Recommended tag: centred on the top border, aligned to the right content edge */
 //        if (false) {

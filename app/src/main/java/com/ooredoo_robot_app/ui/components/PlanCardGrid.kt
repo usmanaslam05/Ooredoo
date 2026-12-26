@@ -43,7 +43,9 @@ fun PlanCardGrid(
     horizontalOrientation: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     onViewPlanClick: (PlanOffer) -> Unit = {},
-    onQrClick: (PlanOffer) -> Unit = {}
+    onQrClick: (PlanOffer) -> Unit = {},
+    // when set, this card is marked as selected instead of the recommended one
+    selectedPlanId: String? = null
 ) {
     if(!horizontalOrientation){
         LazyVerticalGrid(
@@ -67,7 +69,8 @@ fun PlanCardGrid(
                         features = plan.features,
                         period = plan.pricePeriod,
                         onViewPlanClick = { onViewPlanClick(plan) },
-                        onQrClick = { onQrClick(plan) }
+                        onQrClick = { onQrClick(plan) },
+                        isSelected = plan.id == selectedPlanId
                     )
                 } else {
                     PlanCard(
@@ -77,7 +80,7 @@ fun PlanCardGrid(
                         features = plan.features,
                         period = plan.pricePeriod,
                         modifier = cardModifier,
-                        isHighlighted = plan.isRecommended,
+                        isHighlighted = selectedPlanId?.let { it == plan.id } ?: plan.isRecommended,
                         isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) },
@@ -113,7 +116,8 @@ fun PlanCardGrid(
                         features = plan.features,
                         period = plan.pricePeriod,
                         onViewPlanClick = { onViewPlanClick(plan) },
-                        onQrClick = { onQrClick(plan) }
+                        onQrClick = { onQrClick(plan) },
+                        isSelected = plan.id == selectedPlanId
                     )
                 } else {
                     PlanCard(
@@ -123,7 +127,7 @@ fun PlanCardGrid(
                         features = plan.features,
                         period = plan.pricePeriod,
                         modifier = cardModifier,
-                        isHighlighted = plan.isRecommended,
+                        isHighlighted = selectedPlanId?.let { it == plan.id } ?: plan.isRecommended,
                         isRecommended = plan.isRecommended,
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) },

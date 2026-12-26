@@ -96,6 +96,12 @@ fun AppNavGraph(
         }
     }
 
+    /* ui.show_plans: the Services screen shows the plans, so open it from any other screen */
+    val planRequest by voiceCommandViewModel.planRequest.collectAsStateWithLifecycle()
+    val servicesRoutes = remember {
+        setOf(Screen.AllServices.route, Screen.Plans.route, Screen.QuickExplore.route)
+    }
+
     NavHost(navController = navController, startDestination = startDestination) {
         composable(Screen.Welcome.route) {
             IdleScreen(onStart = { navController.navigate(Screen.Home.route) })
@@ -185,6 +191,23 @@ fun AppNavGraph(
             ScheduleScreen(
                 onBack = { navController.popBackStack() }
             )
+        }
+    }
+
+    LaunchedEffect(planRequest?.id) {
+        if (planRequest != null && navController.currentDestination?.route !in servicesRoutes) {
+            navController.navigate(Screen.AllServices.route) { launchSingleTop = true }
+        }
+    }
+    // leaving the Services screen ends the request, so it does not come back on the next visit
+    LaunchedEffect(navController) {
+        var previousRoute: String? = null
+        navController.currentBackStackEntryFlow.collect { entry ->
+            val route = entry.destination.route
+            if (previousRoute in servicesRoutes && route !in servicesRoutes) {
+                voiceCommandViewModel.clearPlanRequest()
+            }
+            previousRoute = route
         }
     }
 

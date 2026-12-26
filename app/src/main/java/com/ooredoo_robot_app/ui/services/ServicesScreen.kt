@@ -184,9 +184,16 @@ fun ServicesScreen(
     LaunchedEffect(Unit) { if (isQuickExplore) homeScreenViewModel.getAllHomeCategories() }
     // services are fetched on every landing
     LaunchedEffect(Unit) { allServicesViewModel.fetchAllServices() }
-    // selectedServiceId is the category name; the tab says personal (B2C) or business (B2B)
-    LaunchedEffect(selectedServiceId) {
-        selectedServiceId?.let {
+    val planRequest by voiceCommandViewModel.planRequest.collectAsStateWithLifecycle()
+    // selectedServiceId is the category name; the tab says personal (B2C) or business (B2B).
+    // Plans the server asked for are shown instead, until the request is cleared.
+    LaunchedEffect(selectedServiceId, planRequest?.id) {
+        val request = planRequest
+        if (request != null) {
+            showQuickExplore = false
+            selectedTab = AccountType.Personal
+            plansViewModel.loadPlansByName(request.names)
+        } else selectedServiceId?.let {
             plansViewModel.loadPlans(
                 category = it,
                 audience = when (selectedTab) {
@@ -199,7 +206,9 @@ fun ServicesScreen(
 
     val openedFromList = initialServiceId == null
     // back from the plans goes to the list when the plans were opened from it
-    BackHandler(enabled = selectedServiceId != null && openedFromList) { selectedServiceId = null }
+    BackHandler(enabled = planRequest != null || (selectedServiceId != null && openedFromList)) {
+        if (planRequest != null) voiceCommandViewModel.clearPlanRequest() else selectedServiceId = null
+    }
 
     val servicesUiState = when (selectedTab) {
         AccountType.Personal -> servicesState.personal
@@ -215,9 +224,13 @@ fun ServicesScreen(
     }
 
     val catalog = plansState.catalog
-    val showPlans = selectedServiceId != null
+    val showPlans = selectedServiceId != null || planRequest != null
     // back and "Browse other options" go to the last loaded screen: plans -> services list, list -> previous screen
-    val goBack = { if (showPlans && openedFromList) selectedServiceId = null else onBack() }
+    val goBack = {
+        if (planRequest != null) voiceCommandViewModel.clearPlanRequest()
+        else if (showPlans && openedFromList) selectedServiceId = null
+        else onBack()
+    }
 
     ProductServicesEnquiries(
         title = if (showPlans) catalog?.title ?: stringResource(R.string.plans_and_services)
@@ -324,7 +337,7 @@ fun ServicesScreen(
                     }
                 }
             }
-        } else if (showQuickExplore && serviceId == null) {
+        } else if (showQuickExplore && serviceId == null && planRequest == null) {
             QuickExploreContent(
                 categories = homeCategories,
                 // same as Home: every category opens the postpaid plans, "View all services" the list
@@ -342,7 +355,7 @@ fun ServicesScreen(
                     .verticalScroll(rememberScrollState())
             )
         }  else {
-            if (serviceId == null) {
+            if (serviceId == null && planRequest == null) {
                 AllServicesBody(
                     content = when (selectedTab) {
                         AccountType.Personal -> personalContent
@@ -380,19 +393,25 @@ fun ServicesScreen(
                 }
 
                 // a new service starts with fresh plan tabs and sheets
-                key(serviceId) {
+                key(serviceId, planRequest?.id) {
                     PlansContent(
                         catalog = catalog,
                         uiState = plansState.uiState,
                         isObotExpanded = expanded,
+                        selectedPlanId = plansState.selectedPlanId,
                         onRetry = {
-                            plansViewModel.loadPlans(
-                                category = serviceId,
-                                audience = when (selectedTab) {
-                                    AccountType.Personal -> AllServicesAudience.Personal
-                                    AccountType.Business -> AllServicesAudience.Business
-                                }
-                            )
+                            val request = planRequest
+                            if (request != null) {
+                                plansViewModel.loadPlansByName(request.names)
+                            } else if (serviceId != null) {
+                                plansViewModel.loadPlans(
+                                    category = serviceId,
+                                    audience = when (selectedTab) {
+                                        AccountType.Personal -> AllServicesAudience.Personal
+                                        AccountType.Business -> AllServicesAudience.Business
+                                    }
+                                )
+                            }
                         },
                         onBrowseOther = goBack,
                         isListening = isListening,
@@ -400,9 +419,12 @@ fun ServicesScreen(
                         audioLevel = { audioLevel.value },
                         onSpeakClick = startAudioListening,
                         onViewPlanClicked = { plan ->
+                            if (planRequest != null) plansViewModel.selectPlan(plan.id)
                             voiceCommandViewModel.sendPlanSelected(
                                 plan.name,
-                                if (selectedTab == AccountType.Business) "b2b" else "website"
+                                // the Business tab lists showcases
+                                planRequest?.source
+                                    ?: if (selectedTab == AccountType.Business) "showcases" else "website"
                             )
                         },
                         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) }
@@ -634,6 +656,7 @@ private fun PlansContent(
     uiState: BaseUiState,
     isObotExpanded: Boolean,
     onRetry: () -> Unit,
+    selectedPlanId: String? = null,
     onBrowseOther: () -> Unit,
     // voice state, so the "Tap to speak" pill in the plan sheet works like the footer
     isListening: Boolean = false,
@@ -766,6 +789,7 @@ private fun PlansContent(
                     )
                     is BaseUiState.Success<*> -> ResponsiveScale {
                         PlanCardGrid(
+                            selectedPlanId = selectedPlanId,
                             horizontalOrientation = isObotExpanded,
                             onViewPlanClick = {
                                 selectedSheetTab = 0

@@ -78,6 +78,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SILENCE_DETECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.PLAN_PRODUCT_DATA
 import com.ooredoo_robot_app.data.remote.http.mapper.plans.planOfferFromJson
+import com.ooredoo_robot_app.data.remote.http.mapper.plans.planRequestFromJson
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
@@ -103,6 +104,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_PLAN_SELECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SESSION_END_REQUEST
 import android.util.Base64
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
+import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanRequest
 import com.ooredoo_robot_app.utils.OoredooAppConstants.CONFIRM_END
 import com.ooredoo_robot_app.utils.OoredooAppConstants.EVENT_ASK_QUESTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.STATUS_FAILED
@@ -238,6 +240,15 @@ class VoiceCommandViewModel @Inject constructor(
     /* PLAN_PRODUCT_DATA: offers to append to the plans on the Services screen */
     private val _planOffers = MutableSharedFlow<List<PlanOffer>>(extraBufferCapacity = 8)
     val planOffers: SharedFlow<List<PlanOffer>> = _planOffers.asSharedFlow()
+
+    /* ui.show_plans: kept as state so it survives navigating to the Services screen */
+    private val _planRequest = MutableStateFlow<PlanRequest?>(null)
+    val planRequest: StateFlow<PlanRequest?> = _planRequest.asStateFlow()
+    private var planRequestCount = 0L
+
+    fun clearPlanRequest() {
+        _planRequest.value = null
+    }
 
     /* The robot's voice (response.audio.delta) */
     private val agentPlayer = AgentAudioPlayer()
@@ -978,6 +989,7 @@ class VoiceCommandViewModel @Inject constructor(
                                             _inactivityState.value = null
                                             _agentInputState.value = null
                                             _confirmEndButtons.value = emptyList()
+                                            _planRequest.value = null
                                             _isSessionEndDetected.value = ""
                                             _sessionEndReason.value = null
                                         }
@@ -1044,6 +1056,9 @@ class VoiceCommandViewModel @Inject constructor(
                                         if (products.length() > 0) {
                                             _planOffers.tryEmit(planOfferFromJson(products.toString()))
                                         }
+
+                                        planRequestFromJson(message.payload.orEmpty(), ++planRequestCount)
+                                            ?.let { _planRequest.value = it }
                                     }.onFailure { Log.e(TAG, "Invalid ui.show_plans: ${it.message}") }
                                 }
 
