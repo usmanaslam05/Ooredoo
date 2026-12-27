@@ -7,4 +7,7 @@ import com.ooredoo_robot_app.domain.utils.Result
 interface PlansRepository {
     /** Plans of one category (the title of an all-services tile) for personal or business. */
     suspend fun getPlans(category: String, audience: AllServicesAudience): Result<PlansCatalog>
+
+    /** Consumer plans with these names, in the same order. Fails only when none could be loaded. */
+    suspend fun getPlansByName(names: List<String>): Result<PlansCatalog>
 }
