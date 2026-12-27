@@ -114,8 +114,7 @@
     <string name="tab_suggested">Suggested</string>
     <string name="plan_category_plans">%1$s plans</string>
     <string name="compare_title_vs">%1$s vs %2$s</string>
-    <string name="compare_insight_extra">%1$s includes %2$s, which is not listed for %3$s.</string>
-    <string name="compare_insight_same">Both plans have the same listed features.</string>
+    <string name="compare_summary_loading">Comparing the two plans…</string>
     <string name="compare_current">Current</string>
     <string name="compare_included">Included</string>
     <string name="compare_not_included">Not included</string>

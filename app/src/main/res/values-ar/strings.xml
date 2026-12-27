@@ -114,8 +114,7 @@
     <string name="tab_suggested">المقترحة</string>
     <string name="plan_category_plans">باقات %1$s</string>
     <string name="compare_title_vs">%1$s مقابل %2$s</string>
-    <string name="compare_insight_extra">%1$s تتضمن %2$s وهو غير مدرج في %3$s.</string>
-    <string name="compare_insight_same">للباقتين المزايا المدرجة نفسها.</string>
+    <string name="compare_summary_loading">جارٍ مقارنة الباقتين…</string>
     <string name="compare_current">الحالية</string>
     <string name="compare_included">مشمول</string>
     <string name="compare_not_included">غير مشمول</string>

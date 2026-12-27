@@ -37,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import androidx.constraintlayout.compose.Visibility
 import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.BrandRed
 import com.ooredoo_robot_app.core.design_system.theme.Ink
@@ -75,7 +76,8 @@ data class CompareRow(
 @Composable
 fun ComparePlansDetailsContent(
     title: String,
-    insight: String,
+    // null hides the banner
+    insight: String?,
     firstPlan: CompareColumn,
     secondPlan: CompareColumn,
     rows: List<CompareRow>,
@@ -128,8 +130,9 @@ fun ComparePlansDetailsContent(
 
         /* Obot insight */
         InsightBanner(
-            text = insight,
+            text = insight.orEmpty(),
             modifier = Modifier.constrainAs(insightRef) {
+                visibility = if (insight == null) Visibility.Gone else Visibility.Visible
                 top.linkTo(titleRef.bottom, margin = 28.dp)
                 start.linkTo(categoryRef.start)
                 end.linkTo(closeRef.end)

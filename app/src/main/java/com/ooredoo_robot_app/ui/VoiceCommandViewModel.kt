@@ -101,6 +101,13 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_AUDIO
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_BUTTON_PRESS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_CHAT_MESSAGE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_PLAN_SELECTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SUGGESTION_SELECTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_COMPARE_SUMMARY
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_PLANS_COMPARED
+import com.ooredoo_robot_app.data.remote.http.mapper.plans.comparePlanSummaryFromJson
+import com.ooredoo_robot_app.domain.remote.http.model.plans.ComparePlanSummary
+import com.ooredoo_robot_app.data.remote.http.mapper.plans.suggestionsFromJson
+import com.ooredoo_robot_app.domain.remote.http.model.chat.ChatSuggestion
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SESSION_END_REQUEST
 import android.util.Base64
 import com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer
@@ -139,6 +146,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.sqrt
+
+private const val COMPARISON_TIMEOUT_MS = 20_000L
 
 @HiltViewModel
 class VoiceCommandViewModel @Inject constructor(
@@ -247,6 +256,7 @@ class VoiceCommandViewModel @Inject constructor(
     private var planRequestCount = 0L
 
     fun clearPlanRequest() {
+        clearPlanComparison()
         _planRequest.value = null
     }
 
@@ -280,8 +290,12 @@ class VoiceCommandViewModel @Inject constructor(
     private val _chatMessages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val chatMessages = _chatMessages
 
-    private val _suggestions = MutableStateFlow<List<String>>(emptyList())
-    val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
+    private val _suggestions = MutableStateFlow<List<ChatSuggestion>>(emptyList())
+    val suggestions: StateFlow<List<ChatSuggestion>> = _suggestions.asStateFlow()
+
+    private val _planComparison = MutableStateFlow<PlanComparison?>(null)
+    val planComparison: StateFlow<PlanComparison?> = _planComparison.asStateFlow()
+    private var comparisonTimeoutJob: Job? = null
 
     private var messagesJob: Job? = null
 
@@ -377,27 +391,88 @@ class VoiceCommandViewModel @Inject constructor(
         }
     }
 
-    fun removeSuggestion(suggestion: String) {
-        _suggestions.update { currentSuggestions ->
-            currentSuggestions.toMutableList().apply { remove(suggestion) }
+    /** Two plans were compared on the screen: ask the server for its one line about them. */
+    fun comparePlans(first: String, second: String) {
+        comparisonTimeoutJob?.cancel()
+        val requestId = UUID.randomUUID().toString()
+        val plans = listOf(first, second)
+        val isConnected = _connectionState.value is WebSocketConnectionState.Connected
+        _planComparison.value = PlanComparison(plans, requestId, isLoading = isConnected, isShown = true)
+        if (!isConnected) return
+
+        sendAgentRequest(
+            WebSocketMessage(
+                event = SCREEN_PLANS_COMPARED,
+                payload = JSONObject()
+                    .put("plans", JSONArray(plans))
+                    .put("category", "plans")
+                    .toString(),
+                requestId = requestId
+            )
+        )
+        comparisonTimeoutJob = viewModelScope.launch {
+            delay(COMPARISON_TIMEOUT_MS)
+            _planComparison.update { if (it?.requestId == requestId) it.copy(isLoading = false) else it }
         }
     }
 
-    private fun parseSuggestions(payload: String?): List<String> {
-        val json = payload?.trim()?.takeIf { it.isNotEmpty() }
-            ?: throw IllegalArgumentException("Payload is empty")
-        val suggestions = when {
-            json.startsWith("[") -> JSONArray(json)
-            json.startsWith("{") -> JSONObject(json).optJSONArray("suggestions")
-                ?: throw IllegalArgumentException("Payload has no suggestions array")
-            else -> throw IllegalArgumentException("Payload must be a JSON array or object")
-        }
+    fun onComparisonShown() {
+        _planComparison.update { it?.copy(isShown = true) }
+    }
 
-        return buildList(suggestions.length()) {
-            for (index in 0 until suggestions.length()) {
-                val value = suggestions.opt(index) as? String
-                    ?: throw IllegalArgumentException("Suggestion at index $index is not a string")
-                value.trim().takeIf { it.isNotEmpty() }?.let { add(it) }
+    fun clearPlanComparison() {
+        comparisonTimeoutJob?.cancel()
+        _planComparison.value = null
+    }
+
+    private fun handleComparisonSummary(result: ComparePlanSummary) {
+        if (!result.isVoice) {
+            // an answer to an older request is ignored
+            _planComparison.update {
+                if (it != null && it.requestId == result.requestId) {
+                    it.copy(summary = result.summary, isLoading = false)
+                } else it
+            }
+            return
+        }
+        if (result.summary == null || result.plans.size != 2) return
+        comparisonTimeoutJob?.cancel()
+        _planComparison.value = PlanComparison(result.plans, summary = result.summary)
+        // dropped when the two plans never reach the screen, so the sheet does not pop up later
+        comparisonTimeoutJob = viewModelScope.launch {
+            delay(COMPARISON_TIMEOUT_MS)
+            _planComparison.update { if (it?.isShown == false) null else it }
+        }
+    }
+
+    /**
+     * A suggestion was tapped: only its id is sent, so the robot keeps the visitor's spoken language.
+     * The buttons are removed and the label is shown as the visitor's line.
+     */
+    fun selectSuggestion(suggestion: ChatSuggestion) {
+        val shown = _suggestions.value
+        if (suggestion !in shown) return
+        if (_connectionState.value !is WebSocketConnectionState.Connected) {
+            _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
+            return
+        }
+        _suggestions.value = emptyList()
+        viewModelScope.launch {
+            val request = WebSocketMessage(
+                event = SUGGESTION_SELECTED,
+                payload = JSONObject().put("id", suggestion.id).toString(),
+                requestId = UUID.randomUUID().toString()
+            )
+            val result = sendMessageUseCase(SendMessageUseCase.Params(request))
+            if (result is Result.Success && result.data) {
+                lastUserText = suggestion.text
+                // the server's echo of this line has channel "chat", which is not added again
+                setChatMessages(suggestion.text, isUser = true)
+            } else {
+                // not sent: give the buttons back unless the server has replaced them
+                _suggestions.compareAndSet(emptyList(), shown)
+                if (result is Result.Error) showError(result.error)
+                else _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
             }
         }
     }
@@ -805,6 +880,7 @@ class VoiceCommandViewModel @Inject constructor(
                         }
                         _chatMessages.value = emptyList()
                         _suggestions.value = emptyList()
+                        clearPlanComparison()
                         disconnectCallBack(
                             STATUS_OK,
                             "Disconnected"
@@ -990,6 +1066,7 @@ class VoiceCommandViewModel @Inject constructor(
                                             _agentInputState.value = null
                                             _confirmEndButtons.value = emptyList()
                                             _planRequest.value = null
+                                            clearPlanComparison()
                                             _isSessionEndDetected.value = ""
                                             _sessionEndReason.value = null
                                         }
@@ -1038,8 +1115,11 @@ class VoiceCommandViewModel @Inject constructor(
                                             )
                                         }
                                         if (cards.isNotEmpty()) {
+                                            // a "View more" list replaces the cards on screen
+                                            val replace = data.optString("origin") == "more"
                                             _chatMessages.update { current ->
-                                                current + ChatMessage(
+                                                val kept = if (replace) current.filter { it.planCards.isEmpty() } else current
+                                                kept + ChatMessage(
                                                     text = context.getString(R.string.plans_and_services),
                                                     isUser = false,
                                                     planCards = cards
@@ -1058,7 +1138,14 @@ class VoiceCommandViewModel @Inject constructor(
                                         }
 
                                         planRequestFromJson(message.payload.orEmpty(), ++planRequestCount)
-                                            ?.let { _planRequest.value = it }
+                                            ?.let { request ->
+                                                // the open comparison already shows these plans: keep it
+                                                val compared = _planComparison.value
+                                                if (compared?.isShown != true || !compared.isAbout(request.names)) {
+                                                    clearPlanComparison()
+                                                    _planRequest.value = request
+                                                }
+                                            }
                                     }.onFailure { Log.e(TAG, "Invalid ui.show_plans: ${it.message}") }
                                 }
 
@@ -1081,11 +1168,17 @@ class VoiceCommandViewModel @Inject constructor(
                                 message.event.equals(AGENT_ASSIST, ignoreCase = true) ->
                                     _voiceError.tryEmit(context.getString(R.string.agent_assist_requested))
 
+                                message.event.equals(AGENT_COMPARE_SUMMARY, ignoreCase = true) -> {
+                                    runCatching { comparePlanSummaryFromJson(message.payload.orEmpty()) }
+                                        .onSuccess(::handleComparisonSummary)
+                                        .onFailure { Log.e(TAG, "Invalid ui.compare_plan_summary payload", it) }
+                                }
+
                                 message.event.equals(AGENT_SUGGESTIONS, ignoreCase = true) -> {
-                                    runCatching { parseSuggestions(message.payload) }
+                                    runCatching { suggestionsFromJson(message.payload.orEmpty()) }
                                         .onSuccess { _suggestions.value = it }
                                         .onFailure {
-                                            Log.e(TAG, "Invalid ui.suggesstions data", it)
+                                            Log.e(TAG, "Invalid ui.suggestions payload", it)
                                         }
                                 }
 

@@ -43,13 +43,16 @@ object OoredooAppConstants {
     const val AGENT_FALLBACK = "ui.fallback"
     const val AGENT_ACK = "ack"
     const val AGENT_ASSIST = "ui.assist"
-    const val AGENT_SUGGESTIONS = "ui.suggesstions"
+    const val AGENT_SUGGESTIONS = "ui.suggestions"
+    const val AGENT_COMPARE_SUMMARY = "ui.compare_plan_summary"
     /* events the app does not act on yet */
     val AGENT_LOG_ONLY = setOf("tool.command", "ui.navigation", "ui.tour")
     const val AGENT_AUDIO_DELTA = "response.audio.delta"
     const val SEND_CHAT_MESSAGE = "chat.message"
     const val SEND_BUTTON_PRESS = "button.press"
     const val SCREEN_PLAN_SELECTED = "screen.plan_selected"
+    const val SUGGESTION_SELECTED = "suggestion.selected"
+    const val SCREEN_PLANS_COMPARED = "screen.plans_compared"
     const val SESSION_END_REQUEST = "session.end"
     const val SEND_AUDIO = "input_audio_buffer.append"
 }

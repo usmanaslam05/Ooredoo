@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components
 
+import com.ooredoo_robot_app.domain.remote.http.model.chat.ChatSuggestion
 import androidx.compose.ui.res.stringResource
 import com.ooredoo_robot_app.ui.BotStatus
 import androidx.compose.foundation.background
@@ -85,18 +86,14 @@ fun ProductServicesEnquiries(
     botStatus: BotStatus = BotStatus.Ready,
     audioLevel: (() -> Float)? = null,
     chatMessages: List<ChatMessage>,
-    suggestions: List<String> = listOf(
-        stringResource(R.string.chat_suggestion_travel),
-        stringResource(R.string.chat_suggestion_compare),
-        stringResource(R.string.chat_suggestion_family)
-    ),
+    suggestions: List<ChatSuggestion> = emptyList(),
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {},
     onSoundClick: () -> Unit = {},
     onTypeClick: () -> Unit = {},
     onVideoQrClick: () -> Unit,
     onMessageSend: (String) -> Unit = {}, // typed chat message
-    onSuggestionClick: (String) -> Unit = {},
+    onSuggestionClick: (ChatSuggestion) -> Unit = {},
     onPhraseButtonClick: (String) -> Unit = {},
     onPlanCardClick: (ChatPlanCard) -> Unit = {},
     onObotExpandedChange: (Boolean) -> Unit = {},
@@ -206,7 +203,7 @@ fun ProductServicesEnquiriesContent(
     connectionStatus: WebSocketConnectionState,
     botStatus: BotStatus = BotStatus.Ready,
     chatMessages : List<ChatMessage>,
-    suggestions: List<String> = emptyList(),
+    suggestions: List<ChatSuggestion> = emptyList(),
     title: String = "All Plans & Services",
     subtitle: String = "Plans, devices and more — for you or your business.",
     recognizedText: String,
@@ -215,7 +212,7 @@ fun ProductServicesEnquiriesContent(
     onEndConversation: () -> Unit = {},
     onObotExpandedChange: (Boolean) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
-    onSuggestionClick: (String) -> Unit = {},
+    onSuggestionClick: (ChatSuggestion) -> Unit = {},
     onPhraseButtonClick: (String) -> Unit = {},
     onPlanCardClick: (ChatPlanCard) -> Unit = {},
     onStartSpeechRecognition: () -> Unit,

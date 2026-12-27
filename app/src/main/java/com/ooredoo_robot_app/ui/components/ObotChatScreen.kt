@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.ooredoo_robot_app.domain.remote.http.model.chat.ChatSuggestion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,6 +91,7 @@ data class ChatMessage(
 // MAIN CHAT SCREEN
 // =====================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ObotChatScreen(
     botName: String = stringResource(R.string.chat_bot_name),
@@ -101,11 +103,7 @@ fun ObotChatScreen(
         WebSocketConnectionState.Connected,
     isObotExpanded: Boolean = false,
     showInputText: Boolean = true,
-    suggestions: List<String> = listOf(
-        stringResource(R.string.chat_suggestion_travel),
-        stringResource(R.string.chat_suggestion_compare),
-        stringResource(R.string.chat_suggestion_family)
-    ),
+    suggestions: List<ChatSuggestion> = emptyList(),
     messages: List<ChatMessage> = listOf(
         ChatMessage(
             text = "Hi, I'm obot! Ask me anything about Web Summit Qatar or Ooredoo — booths, talks, plans or devices.",
@@ -121,7 +119,7 @@ fun ObotChatScreen(
     recognizedText: String,
     onExpandedChange: (Boolean) -> Unit = {},
     onEndConversation: () -> Unit = {},
-    onSuggestionClick: (String) -> Unit = {},
+    onSuggestionClick: (ChatSuggestion) -> Unit = {},
     onMessageSend: (String) -> Unit = {},
     onPhraseButtonClick: (String) -> Unit = {},
     onPlanCardClick: (ChatPlanCard) -> Unit = {},
@@ -627,16 +625,23 @@ fun ObotChatScreen(
         // SUGGESTION CHIPS
         // =============================================================
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(
                 14.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(
+                spacing.sm
             ),
             modifier = Modifier.constrainAs(suggestionRow) {
                 start.linkTo(
                     parent.start,
                     margin = sideMargin
                 )
+                end.linkTo(
+                    parent.end,
+                    margin = sideMargin
+                )
+                width = Dimension.fillToConstraints
                 top.linkTo(
                     chatScreenConstraint.bottom,
                     margin = spacing.md
@@ -655,7 +660,11 @@ fun ObotChatScreen(
                 Text(
                     text = tryLabel,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onBackgroundMuted
+                    color = colors.onBackgroundMuted,
+                    // as tall as a chip, so the label stays level with the first line
+                    modifier = Modifier
+                        .height(72.dp)
+                        .wrapContentHeight()
                 )
 
                 suggestions.forEach { suggestion ->
@@ -672,7 +681,6 @@ fun ObotChatScreen(
                                 CircleShape
                             )
                             .clickable {
-                                onMessageSend(suggestion)
                                 onSuggestionClick(suggestion)
                             }
                             .padding(
@@ -680,7 +688,7 @@ fun ObotChatScreen(
                             )
                     ) {
                         Text(
-                            text = suggestion,
+                            text = suggestion.text,
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.onBackground
                         )

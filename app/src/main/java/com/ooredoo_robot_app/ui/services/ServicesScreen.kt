@@ -81,6 +81,7 @@ import com.ooredoo_robot_app.ui.components.CategoryTileStyle
 import com.ooredoo_robot_app.ui.components.CompareColumn
 import com.ooredoo_robot_app.ui.components.ComparePlanOption
 import com.ooredoo_robot_app.ui.components.ComparePlansContent
+import com.ooredoo_robot_app.ui.PlanComparison
 import com.ooredoo_robot_app.ui.components.ComparePlansDetailsContent
 import com.ooredoo_robot_app.ui.components.CompareRow
 import com.ooredoo_robot_app.ui.components.CompareValue
@@ -185,6 +186,7 @@ fun ServicesScreen(
     // services are fetched on every landing
     LaunchedEffect(Unit) { allServicesViewModel.fetchAllServices() }
     val planRequest by voiceCommandViewModel.planRequest.collectAsStateWithLifecycle()
+    val planComparison by voiceCommandViewModel.planComparison.collectAsStateWithLifecycle()
     // selectedServiceId is the category name; the tab says personal (B2C) or business (B2B).
     // Plans the server asked for are shown instead, until the request is cleared.
     LaunchedEffect(selectedServiceId, planRequest?.id) {
@@ -269,7 +271,7 @@ fun ServicesScreen(
         // explicit stop: stops the microphone and closes the web socket
         onStopClick = { voiceCommandViewModel.stopAudioListening(closeWebSocketCOnnection = false, onResult = {}) },
         onMessageSend = voiceCommandViewModel::sendTypedMessage,
-        onSuggestionClick = voiceCommandViewModel::removeSuggestion,
+        onSuggestionClick = voiceCommandViewModel::selectSuggestion,
         onPhraseButtonClick = { id -> voiceCommandViewModel.sendButton(id) },
         onPlanCardClick = { plan ->
             voiceCommandViewModel.sendPlanSelected(plan.name, plan.source)
@@ -399,6 +401,10 @@ fun ServicesScreen(
                         uiState = plansState.uiState,
                         isObotExpanded = expanded,
                         selectedPlanId = plansState.selectedPlanId,
+                        comparison = planComparison,
+                        onCompare = voiceCommandViewModel::comparePlans,
+                        onComparisonShown = voiceCommandViewModel::onComparisonShown,
+                        onComparisonClosed = voiceCommandViewModel::clearPlanComparison,
                         onRetry = {
                             val request = planRequest
                             if (request != null) {
@@ -657,6 +663,10 @@ private fun PlansContent(
     isObotExpanded: Boolean,
     onRetry: () -> Unit,
     selectedPlanId: String? = null,
+    comparison: PlanComparison? = null,
+    onCompare: (String, String) -> Unit = { _, _ -> },
+    onComparisonShown: () -> Unit = {},
+    onComparisonClosed: () -> Unit = {},
     onBrowseOther: () -> Unit,
     // voice state, so the "Tap to speak" pill in the plan sheet works like the footer
     isListening: Boolean = false,
@@ -925,7 +935,12 @@ private fun PlansContent(
                     },
                     onCompareClick = {
                         // needs the current plan plus one picked plan
-                        if (comparePlans.any { it.isSelected }) showCompareDetails = true
+                        val current = comparePlans.firstOrNull { it.isCurrent }
+                        val other = comparePlans.firstOrNull { it.isSelected }
+                        if (current != null && other != null) {
+                            showCompareDetails = true
+                            onCompare(current.name, other.name)
+                        }
                     }
                 )
             }
@@ -935,19 +950,35 @@ private fun PlansContent(
 
 
     /* Compare Plans Details Content Bottom Sheet */
-    if (showCompareDetails) {
-        val current = comparePlans.firstOrNull { it.isCurrent }
-        val other = comparePlans.firstOrNull { it.isSelected }
+    // a comparison asked by voice opens the sheet once both named plans are on screen
+    val voicePlans = comparison?.takeIf { it.isVoice }?.plans.orEmpty().mapNotNull { name ->
+        comparePlans.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    }.distinct().takeIf { it.size == 2 }
+    LaunchedEffect(voicePlans != null) { if (voicePlans != null) onComparisonShown() }
+    val closeCompareDetails = {
+        scope.launch { compareDetailsSheetState.hide() }.invokeOnCompletion {
+            showCompareDetails = false
+            onComparisonClosed()
+        }
+        Unit
+    }
+
+    if (showCompareDetails || voicePlans != null) {
+        val current = voicePlans?.first() ?: comparePlans.firstOrNull { it.isCurrent }
+        val other = voicePlans?.last() ?: comparePlans.firstOrNull { it.isSelected }
 
         if (current != null && other != null) {
             ModalBottomSheet(
-                onDismissRequest = { showCompareDetails = false },
+                onDismissRequest = {
+                    showCompareDetails = false
+                    onComparisonClosed()
+                },
                 sheetState = compareDetailsSheetState,
                 sheetMaxWidth = Dp.Unspecified,
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 containerColor = Color.White
             ) {
-                val newlyIncludedFeature = other.features.firstOrNull { it !in current.features }
+                val shown = comparison?.takeIf { it.isAbout(listOf(current.name, other.name)) }
                 ResponsiveScale {
                     ComparePlansDetailsContent(
                         title = stringResource(
@@ -955,11 +986,15 @@ private fun PlansContent(
                             "${current.category} ${current.name.removePrefix(current.category).trim()}",
                             other.name.removePrefix(current.category).trim()
                         ),
-                        insight = newlyIncludedFeature?.let {
-                            stringResource(R.string.compare_insight_extra, other.name, it, current.name)
-                        } ?: stringResource(R.string.compare_insight_same),
-                        firstPlan = CompareColumn(stringResource(R.string.compare_current), current.name.removePrefix(current.category).trim(), current.price),
-                        secondPlan = CompareColumn(current.category, other.name.removePrefix(current.category).trim(), other.price),
+                        insight = if (shown?.isLoading == true) stringResource(R.string.compare_summary_loading)
+                        else shown?.summary,
+                        firstPlan = CompareColumn(
+                            // by voice neither plan is the visitor's current one
+                            if (voicePlans != null) current.category else stringResource(R.string.compare_current),
+                            current.name.removePrefix(current.category).trim(),
+                            current.price
+                        ),
+                        secondPlan = CompareColumn(if (voicePlans != null) other.category else current.category, other.name.removePrefix(current.category).trim(), other.price),
                         rows = (current.features + other.features).distinct().map { feature ->
                             CompareRow(
                                 feature,
@@ -972,10 +1007,7 @@ private fun PlansContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
-                        onCloseClick = {
-                            scope.launch { compareDetailsSheetState.hide() }
-                                .invokeOnCompletion { showCompareDetails = false }
-                        }
+                        onCloseClick = closeCompareDetails
                     )
                 }
             }
