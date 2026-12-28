@@ -228,4 +228,5 @@
     <string name="idle_video_error">There was some error loading the video.</string>
     <string name="common_ok">OK</string>
     <string name="agent_assist_requested">Ooredoo team has been called to help you.</string>
+    <string name="booths_recommended_title">Recommended for you</string>
 </resources>

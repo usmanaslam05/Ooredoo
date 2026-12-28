@@ -173,12 +173,12 @@ fun HomeScreen(
         promotionsLoader = promotionsLoader,
         categoriesLoader = categoriesLoader,
         onOpenPlans = {
-            voiceCommandViewModel.sendButton(it)
+            sectionKey(it, homeCategories)?.let(voiceCommandViewModel::openSection)
             onOpenPlans(it)
         },
         isVoiceEnabled = agentInputState?.voiceEnabled ?: true,
         onOpenAllServices = {
-            voiceCommandViewModel.sendButton(id = "view_all_services")
+            voiceCommandViewModel.openSection("all_services")
             onOpenAllServices(it)
         },
         onOpenBooths = onOpenBooths,
@@ -197,6 +197,20 @@ fun HomeScreen(
 //        },
     )
 }
+
+/** The screen.section_opened key of a tapped tile (its title), null when it is not a section. */
+private fun sectionKey(title: String, categories: List<HomeCategory>): String? =
+    when (val category = categories.firstOrNull {
+        (it as? HomeCategory.Tile)?.title == title || (it as? HomeCategory.MobilePlan)?.title == title
+    }) {
+        is HomeCategory.MobilePlan -> "postpaid"
+        is HomeCategory.Tile -> when (category.id) {
+            "home_internet", "business" -> category.id
+            "get_esim" -> "esim"
+            else -> null
+        }
+        null -> null
+    }
 
 @Composable
 private fun HomeScreenLayout(

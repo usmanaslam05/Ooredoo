@@ -86,7 +86,25 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FALLBACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INPUT
-import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_LOG_ONLY
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_NAVIGATION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_RECOMMENDATIONS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TOOL_COMMAND
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TOUR
+import com.ooredoo_robot_app.utils.OoredooAppConstants.BOOTHS_RECOMMEND
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_CANCELLED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_FAILED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_SECTION_OPENED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.TOOL_RESULT
+import com.ooredoo_robot_app.utils.OoredooAppConstants.TOUR_STARTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.TOUR_STOP_REACHED
+import com.ooredoo_robot_app.data.remote.http.mapper.agent.boothRecommendationsFromJson
+import com.ooredoo_robot_app.data.remote.http.mapper.agent.toolCommandFromJson
+import com.ooredoo_robot_app.data.remote.http.mapper.agent.tourUpdateFromJson
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.ToolCommand
+import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.TourUpdate
+import com.ooredoo_robot_app.ui.robot.DriveResult
+import com.ooredoo_robot_app.ui.robot.RobotNavigator
+import com.ooredoo_robot_app.ui.robot.TOUR_STOPS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
@@ -150,6 +168,13 @@ import kotlin.math.sqrt
 
 private const val COMPARISON_TIMEOUT_MS = 20_000L
 private const val MIC_RELEASE_TIMEOUT_MS = 2_000L
+// the agent gives up on tool.command after 180 s
+private const val VOICE_DRIVE_TIMEOUT_MS = 175_000L
+// a tour drive can be paused on the way
+private const val TOUR_DRIVE_TIMEOUT_MS = 600_000L
+private const val SHOWCASES_SECTION = "showcases"
+/* sections whose screen already lists the plans, so the cards of the answer do not replace it */
+private val PLAN_LIST_SECTIONS = setOf("postpaid", "home_internet")
 
 @HiltViewModel
 class VoiceCommandViewModel @Inject constructor(
@@ -301,6 +326,19 @@ class VoiceCommandViewModel @Inject constructor(
 
     private var messagesJob: Job? = null
 
+    /* Voice navigation and tours */
+    private val navigator = RobotNavigator()
+    private var driveJob: Job? = null
+    private var stopDrivingJob: Job? = null
+    private var tourStops: List<String> = emptyList()
+
+    /* booths.recommend -> ui.recommendations */
+    private val _recommendedBooths = MutableStateFlow<List<String>>(emptyList())
+    val recommendedBooths: StateFlow<List<String>> = _recommendedBooths.asStateFlow()
+    private var boothRequestId: String? = null
+
+    private var skipSectionCards = false
+
 
     // =====================================================================
     // Text to speech state
@@ -449,6 +487,125 @@ class VoiceCommandViewModel @Inject constructor(
         }
     }
 
+    /** screen.section_opened: sent every time a section is opened, with its key (not its label). */
+    fun openSection(section: String) {
+        skipSectionCards = false
+        if (_connectionState.value !is WebSocketConnectionState.Connected) return
+        skipSectionCards = section in PLAN_LIST_SECTIONS
+        sendAgentRequest(
+            WebSocketMessage(
+                event = SCREEN_SECTION_OPENED,
+                payload = JSONObject().put("section", section).toString(),
+                requestId = UUID.randomUUID().toString()
+            )
+        )
+    }
+
+    fun openShowcasesSection() = openSection(SHOWCASES_SECTION)
+
+    fun requestBoothRecommendations() {
+        _recommendedBooths.value = emptyList()
+        if (_connectionState.value !is WebSocketConnectionState.Connected) return
+        val requestId = UUID.randomUUID().toString()
+        boothRequestId = requestId
+        sendAgentRequest(WebSocketMessage(event = BOOTHS_RECOMMEND, payload = "{}", requestId = requestId))
+    }
+
+    private fun handleToolCommand(command: ToolCommand) {
+        if (command.name != "navigate_to" || command.destination.isBlank()) {
+            Log.w(TAG, "Unsupported tool.command '${command.name}'")
+            sendToolResult(command.callId, DriveResult.Failed(null))
+            return
+        }
+        drive(command.destination, VOICE_DRIVE_TIMEOUT_MS) { sendToolResult(command.callId, it) }
+    }
+
+    private fun sendToolResult(callId: String, result: DriveResult) {
+        val output = JSONObject()
+        when (result) {
+            DriveResult.Arrived -> output.put("status", "ARRIVED")
+            DriveResult.Cancelled -> output.put("status", "CANCELLED")
+            is DriveResult.Failed -> {
+                output.put("status", "ERROR")
+                result.errorCode?.let { output.put("error_code", it) }
+            }
+        }
+        sendRobotEvent(TOOL_RESULT, JSONObject().put("call_id", callId).put("output", output))
+    }
+
+    private fun handleTour(tour: TourUpdate) {
+        when (tour.status) {
+            "requested" -> if (TOUR_STOPS.isEmpty()) {
+                Log.w(TAG, "Tour requested, but no tour stops are configured (TOUR_STOPS)")
+            } else {
+                sendRobotEvent(
+                    TOUR_STARTED,
+                    JSONObject().put("mode", tour.mode.ifBlank { "full" }).put("stops", JSONArray(TOUR_STOPS))
+                )
+            }
+            // only these stops are driven, the other robot's are already left out
+            "started" -> {
+                tourStops = tour.stops
+                tourStops.firstOrNull()?.let { driveToStop(1, it) }
+            }
+            "continue" -> tour.next?.let { driveToStop(tour.stop, it) }
+            "paused" -> viewModelScope.launch { navigator.pause() }
+            "resumed" -> viewModelScope.launch { navigator.resume() }
+            "ended" -> {
+                tourStops = emptyList()
+                stopDriving()
+            }
+        }
+    }
+
+    private fun driveToStop(stop: Int, name: String) {
+        val stops = tourStops
+        drive(name, TOUR_DRIVE_TIMEOUT_MS) { result ->
+            val destination = JSONObject().put("destination", name)
+            when (result) {
+                DriveResult.Arrived -> {
+                    val reached = JSONObject().put("stop", stop).put("of", stops.size).put("name", name)
+                    stops.getOrNull(stop)?.let { reached.put("next", it) }
+                    sendRobotEvent(TOUR_STOP_REACHED, reached)
+                }
+                DriveResult.Cancelled -> sendRobotEvent(NAVIGATION_CANCELLED, destination)
+                is DriveResult.Failed -> sendRobotEvent(
+                    NAVIGATION_FAILED,
+                    destination.apply { result.errorCode?.let { put("error_code", it) } }
+                )
+            }
+        }
+    }
+
+    /** One drive at a time: a new destination replaces the one being driven to. */
+    private fun drive(destination: String, timeoutMs: Long, onResult: (DriveResult) -> Unit) {
+        stopDriving()
+        driveJob = viewModelScope.launch {
+            stopDrivingJob?.join()
+            onResult(navigator.driveTo(destination, timeoutMs))
+        }
+    }
+
+    private fun stopDriving() {
+        val job = driveJob?.takeIf { it.isActive } ?: return
+        driveJob = null
+        job.cancel()
+        stopDrivingJob = viewModelScope.launch {
+            job.join()
+            navigator.stop()
+        }
+    }
+
+    private fun sendRobotEvent(event: String, payload: JSONObject) {
+        sendAgentRequest(
+            WebSocketMessage(
+                event = event,
+                payload = payload.toString(),
+                requestId = UUID.randomUUID().toString()
+            )
+        )
+    }
+
     /**
      * A suggestion was tapped: only its id is sent, so the robot keeps the visitor's spoken language.
      * The buttons are removed and the label is shown as the visitor's line.
@@ -456,6 +613,7 @@ class VoiceCommandViewModel @Inject constructor(
     fun selectSuggestion(suggestion: ChatSuggestion) {
         val shown = _suggestions.value
         if (suggestion !in shown) return
+        skipSectionCards = false
         if (_connectionState.value !is WebSocketConnectionState.Connected) {
             _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
             return
@@ -828,6 +986,7 @@ class VoiceCommandViewModel @Inject constructor(
     fun sendTypedMessage(text: String) {
         val message = text.trim()
         if (message.isEmpty()) return
+        skipSectionCards = false
         viewModelScope.launch {
             if (_connectionState.value !is WebSocketConnectionState.Connected && !connectWebSocket()) {
                 Log.w(TAG, "Typed message not sent, could not connect to the web socket")
@@ -1071,6 +1230,9 @@ class VoiceCommandViewModel @Inject constructor(
                                             _confirmEndButtons.value = emptyList()
                                             _planRequest.value = null
                                             clearPlanComparison()
+                                            _recommendedBooths.value = emptyList()
+                                            tourStops = emptyList()
+                                            skipSectionCards = false
                                             _isSessionEndDetected.value = ""
                                             _sessionEndReason.value = null
                                         }
@@ -1081,6 +1243,7 @@ class VoiceCommandViewModel @Inject constructor(
                                                 reason = "ending"
                                             )
                                             stopMicrophone()
+                                            stopDriving()
                                         }
                                         "ended" -> {
                                             _sessionEndReason.value = data.optString("reason")
@@ -1141,7 +1304,11 @@ class VoiceCommandViewModel @Inject constructor(
                                             _planOffers.tryEmit(planOfferFromJson(products.toString()))
                                         }
 
+                                        val answersSection = skipSectionCards && data.optString("origin") != "more"
+                                        skipSectionCards = false
+
                                         planRequestFromJson(message.payload.orEmpty(), ++planRequestCount)
+                                            ?.takeUnless { answersSection }
                                             ?.let { request ->
                                                 // the open comparison already shows these plans: keep it
                                                 val compared = _planComparison.value
@@ -1186,7 +1353,34 @@ class VoiceCommandViewModel @Inject constructor(
                                         }
                                 }
 
-                                message.event in AGENT_LOG_ONLY -> Log.d(TAG, "Not handled yet: ${message.event}")
+                                /* Voice navigation: drive, then answer with tool.result */
+                                message.event.equals(AGENT_TOOL_COMMAND, ignoreCase = true) -> {
+                                    runCatching { toolCommandFromJson(message.payload.orEmpty()) }
+                                        .onSuccess(::handleToolCommand)
+                                        .onFailure { Log.e(TAG, "Invalid tool.command payload", it) }
+                                }
+
+                                /* The robot speaks the phrase for each status; only a stop by the agent needs action.
+                                   A refusal (failed: out_of_area / no_places) comes without a tool.command. */
+                                message.event.equals(AGENT_NAVIGATION, ignoreCase = true) -> {
+                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
+                                        .getOrDefault("")
+                                    if (status == "cancelled" || status == "timeout") stopDriving()
+                                }
+
+                                message.event.equals(AGENT_TOUR, ignoreCase = true) -> {
+                                    runCatching { tourUpdateFromJson(message.payload.orEmpty()) }
+                                        .onSuccess(::handleTour)
+                                        .onFailure { Log.e(TAG, "Invalid ui.tour payload", it) }
+                                }
+
+                                message.event.equals(AGENT_RECOMMENDATIONS, ignoreCase = true) -> {
+                                    runCatching { boothRecommendationsFromJson(message.payload.orEmpty()) }
+                                        .onSuccess {
+                                            if (it.requestId == boothRequestId) _recommendedBooths.value = it.booths
+                                        }
+                                        .onFailure { Log.e(TAG, "Invalid ui.recommendations payload", it) }
+                                }
 
                                 /* The robot's voice: play the chunk */
                                 message.event.equals(AGENT_AUDIO_DELTA, ignoreCase = true) -> {
@@ -1215,7 +1409,10 @@ class VoiceCommandViewModel @Inject constructor(
                                         if (data.optString("role") == "user") {
                                             lastUserText = text
                                             // typed messages are already in the chat (see sendTypedMessage)
-                                            if (data.optString("channel") != "chat") upsertTranscript(data)
+                                            if (data.optString("channel") != "chat") {
+                                                skipSectionCards = false
+                                                upsertTranscript(data)
+                                            }
                                         } else if (!data.has("phrase")) {
                                             // approved phrases are shown by their ui.phrase event
                                             upsertTranscript(data)
@@ -1417,6 +1614,7 @@ class VoiceCommandViewModel @Inject constructor(
 
     private fun stopCollectingMessages() {
         agentPlayer.interrupt()
+        stopDriving()
         messagesJob?.cancel()
         messagesJob = null
         _latestMessage.value = null
@@ -1428,6 +1626,10 @@ class VoiceCommandViewModel @Inject constructor(
             when (val result = observeConnectionStateUseCase(ObserveConnectionStateUseCase.Params())) {
                 is Result.Success -> result.data.collect {
                     _connectionState.value = it
+                    // without the agent nobody can stop or follow a drive
+                    if (it is WebSocketConnectionState.Failed || it is WebSocketConnectionState.Disconnected) {
+                        stopDriving()
+                    }
                     // The microphone service keeps running when the socket drops, it reconnects
                     // when the next voice is detected.
 //                    // socket dropped: stop listening on whatever screen is open
@@ -2199,6 +2401,7 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     fun sendPlanSelected(name: String, source: String) {
+        skipSectionCards = false
         sendAgentRequest(
             WebSocketMessage(
                 event = SCREEN_PLAN_SELECTED,

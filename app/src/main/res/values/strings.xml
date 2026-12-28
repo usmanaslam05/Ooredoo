@@ -228,4 +228,5 @@
     <string name="voice_connect_failed">Could not connect to the server. Please try again.</string>
     <string name="voice_connection_lost">Connection lost. Please try again.</string>
     <string name="agent_assist_requested">Ooredoo team has been called to help you.</string>
+    <string name="booths_recommended_title">Recommended for you</string>
 </resources>

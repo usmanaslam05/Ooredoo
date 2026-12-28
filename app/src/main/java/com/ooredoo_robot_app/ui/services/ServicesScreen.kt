@@ -369,7 +369,11 @@ fun ServicesScreen(
                     },
                     uiState = servicesUiState,
                     selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
+                    onTabSelected = {
+                        // the Business tab lists the showcases
+                        if (it == AccountType.Business) voiceCommandViewModel.openShowcasesSection()
+                        selectedTab = it
+                    },
                     isObotExpanded = expanded,
                     lazyListState = lazyListState,
                     onOpenPlans = {

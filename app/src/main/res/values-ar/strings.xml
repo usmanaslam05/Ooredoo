@@ -228,4 +228,5 @@
     <string name="idle_video_error">حدث خطأ أثناء تحميل الفيديو.</string>
     <string name="common_ok">حسنًا</string>
     <string name="agent_assist_requested">تم استدعاء فريق أوريدو لمساعدتك.</string>
+    <string name="booths_recommended_title">موصى به لك</string>
 </resources>
