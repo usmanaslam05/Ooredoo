@@ -90,10 +90,10 @@ class IdleScreenViewModel @Inject constructor(
     // =====================================================================
 
 
+    // does not touch the screen state: that drives the promotion area only
     fun getIdleVideo(robotId: String, onResult: (String) -> Unit){
         viewModelScope.launch {
             try {
-                setState { BaseUiState.Loading }
                 when(val result = getIdleVideoUseCase(
                     GetIdleVideoUseCase.Params(
                         robotId = robotId
@@ -102,30 +102,15 @@ class IdleScreenViewModel @Inject constructor(
                     is Result.Error -> {
                         Log.e(TAG,"Video Result: ${result.error}")
                         onResult("")
-                        setState { BaseUiState.Error(
-                            status = 0,
-                            msg = result.error.msg,
-                            response = result
-                        ) }
                     }
                     is Result.Success<String> -> {
                         Log.d(TAG,"Video Result: ${result.data}")
                         _idleVideo.value = result.data
                         onResult(result.data)
-                        setState { BaseUiState.Success(
-                            status = 1,
-                            msg = "Success",
-                            response = result.data
-                        ) }
                     }
                 }
             } catch (e: Exception){
                 Log.e(TAG,"Video Result: $e")
-                setState { BaseUiState.Error(
-                    status = 0,
-                    msg = "${e.message}",
-                    response = e.cause
-                ) }
             }
         }
     }

@@ -23,9 +23,7 @@ class IdleScreenRepositoryImpl(
         return try {
             when(
                 val result = getResult {
-                    idleApi.getPromotionsData(
-                        robotId
-                    )
+                    idleApi.getPromotionsData()
                 }
             ){
                 is Result.Error -> result

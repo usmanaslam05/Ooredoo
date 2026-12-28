@@ -14,10 +14,8 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface OoredooApi {
-    @POST("/api/get-promotions/{robotId}")//FIXME with correct endpoint
-    suspend fun getPromotionsData(
-        @Path("robotId") robotId: String
-    ): Response<BaseResponseData<List<IdlePromotions>>>
+    @GET("/api/idle-promotions")
+    suspend fun getPromotionsData(): Response<BaseResponseData<List<IdlePromotions>>>
 
     @GET("/api/product-plans")
     suspend fun getAllServices(): Response<BaseResponseData<List<ServiceProductData>>>
