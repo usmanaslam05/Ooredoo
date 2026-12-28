@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.idle
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -208,12 +210,22 @@ fun IdleScreen(
         }
     }
 
-    val leaveIdle = {
+    // not tied to recognizedText, which changes while the microphone is being released
+    val scope = rememberCoroutineScope()
+    val leaveIdle: () -> Unit = {
         if (!isNavigatingHome) {
             isNavigatingHome = true
-            voiceCommandViewModel.stopIdleSpeechRecognition()
-            voiceCommandViewModel.setIsFromIdle(false)
-            onStart()
+            scope.launch {
+                // leave only once the microphone is free for the next screen
+                if (voiceCommandViewModel.releaseMicrophone()) {
+                    voiceCommandViewModel.setIsFromIdle(false)
+                    onStart()
+                } else {
+                    // stay, keep listening for the wake word and let the visitor try again
+                    isNavigatingHome = false
+                    if (hasAudioPermission) voiceCommandViewModel.startIdleSpeechRecognition()
+                }
+            }
 //            voiceCommandViewModel.stopAudioListening(
 //                closeWebSocketCOnnection = true,
 //                onResult = {
@@ -230,7 +242,7 @@ fun IdleScreen(
         Log.d("Idle_Screen","Inside idle screen $recognizedText")
         val command = recognizedText.filter(Char::isLetterOrDigit)
         Log.d("Idle_Screen","Command $command")
-        if ( listOf("hi obot","hi oh bought","hiohbought").any { command.equals(it, ignoreCase = true) }) {
+        if ( listOf("hiobot","hiohbought").any { command.equals(it, ignoreCase = true) }) {
 
             leaveIdle()
 

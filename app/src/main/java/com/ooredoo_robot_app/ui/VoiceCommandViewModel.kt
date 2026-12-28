@@ -131,6 +131,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -148,6 +149,7 @@ import org.json.JSONObject
 import kotlin.math.sqrt
 
 private const val COMPARISON_TIMEOUT_MS = 20_000L
+private const val MIC_RELEASE_TIMEOUT_MS = 2_000L
 
 @HiltViewModel
 class VoiceCommandViewModel @Inject constructor(
@@ -342,6 +344,8 @@ class VoiceCommandViewModel @Inject constructor(
     private val _audioLevel = MutableStateFlow(0f)
     val audioLevel = _audioLevel.asStateFlow()
     private var listeningJob: Job? = null
+    /** The recording job being stopped; it releases the AudioRecord when it finishes. */
+    private var stoppingJob: Job? = null
 
     private val sampleRate = 24_000 // the agent expects PCM16, 24 kHz, mono
     private val bufferSize = 2048
@@ -2019,7 +2023,10 @@ class VoiceCommandViewModel @Inject constructor(
     fun stopMicrophone(owner: Any? = null) {
         if (owner != null && owner !== listeningOwner) return
         connectJob?.cancel()
-        listeningJob?.cancel()
+        listeningJob?.let {
+            it.cancel()
+            stoppingJob = it
+        }
         listeningJob = null
         _isListening.value = false
         _audioLevel.value = 0f
@@ -2035,6 +2042,23 @@ class VoiceCommandViewModel @Inject constructor(
                 Log.e(TAG, "Error stopping recorder", e)
             }
         }
+    }
+
+    /**
+     * Stops speech recognition and recording, and returns once the recorder is released.
+     * False when that did not happen in time. Android does not confirm the recognizer's release,
+     * it runs in another process; it is created again when next needed.
+     */
+    suspend fun releaseMicrophone(): Boolean {
+        stopIdleSpeechRecognition()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        stopMicrophone()
+        val released = withTimeoutOrNull(MIC_RELEASE_TIMEOUT_MS) {
+            stoppingJob?.join()
+            true
+        } ?: false
+        return released && audioRecord == null
     }
 
     /** Stops the microphone first (so it never keeps running), then closes the web socket. */

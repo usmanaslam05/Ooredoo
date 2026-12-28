@@ -3,6 +3,7 @@ package com.ooredoo_robot_app.data.remote.http.repository_impl.plans
 import com.ooredoo_robot_app.data.remote.base.BaseRemote
 import com.ooredoo_robot_app.data.remote.http.api.OoredooApi
 import com.ooredoo_robot_app.data.remote.http.dto.plans.PlanProductData
+import com.ooredoo_robot_app.data.remote.http.mapper.b2b.tileName
 import com.ooredoo_robot_app.data.remote.http.mapper.b2b.toBusinessCatalog
 import com.ooredoo_robot_app.data.remote.http.mapper.plans.toPlansCatalog
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServicesAudience
@@ -88,14 +89,15 @@ class PlansRepositoryImpl(
             }
         }
 
-    /** Business: the showcases of one category, shown like plans. */
+    /** Business: the showcases behind one tile, shown like plans. */
     private suspend fun loadBusinessShowcases(category: String): Result<PlansCatalog> =
-        when (val result = getResult { planApi.getB2bShowcasesByCategory(category) }) {
+        when (val result = getResult { planApi.getB2bShowcases() }) {
             is Result.Error -> result
             is Result.Success -> {
                 val response = result.data
                 if (response.isSuccess) {
-                    Result.Success(response.data.orEmpty().toBusinessCatalog(category))
+                    val showcases = response.data.orEmpty().filter { it.tileName.equals(category, ignoreCase = true) }
+                    Result.Success(showcases.toBusinessCatalog(category))
                 } else {
                     Result.Error(
                         Errors.RemoteError(

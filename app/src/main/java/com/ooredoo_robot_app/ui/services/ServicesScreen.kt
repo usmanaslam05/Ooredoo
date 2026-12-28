@@ -183,8 +183,12 @@ fun ServicesScreen(
     // offers sent by the server are appended to the plans being shown
     LaunchedEffect(Unit) { voiceCommandViewModel.planOffers.collect { plansViewModel.appendOffer(it) } }
     LaunchedEffect(Unit) { if (isQuickExplore) homeScreenViewModel.getAllHomeCategories() }
-    // services are fetched on every landing
-    LaunchedEffect(Unit) { allServicesViewModel.fetchAllServices() }
+    // only the selected tab is fetched: on landing and every time another tab is clicked
+    val selectedAudience = when (selectedTab) {
+        AccountType.Personal -> AllServicesAudience.Personal
+        AccountType.Business -> AllServicesAudience.Business
+    }
+    LaunchedEffect(selectedAudience) { allServicesViewModel.fetchServices(selectedAudience) }
     val planRequest by voiceCommandViewModel.planRequest.collectAsStateWithLifecycle()
     val planComparison by voiceCommandViewModel.planComparison.collectAsStateWithLifecycle()
     // selectedServiceId is the category name; the tab says personal (B2C) or business (B2B).
@@ -373,7 +377,7 @@ fun ServicesScreen(
                         selectedServiceId = it.title
                     }, // title = the API category
                     onRetry = {
-                        allServicesViewModel.fetchAllServices()
+                        allServicesViewModel.fetchServices(selectedAudience)
                     },
                     onBrowseOther = goBack
                 )

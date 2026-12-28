@@ -62,6 +62,7 @@ android {
             //For Build Config Base Url
             buildConfigField("String", "OOREDOO_DEV_URL", "\"https://appfe-robot-backend-dev-aca4huhvahcmgffy.swedencentral-01.azurewebsites.net\"")//FIXME with correct URL
             buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://apim-ai-hub-non-prod.azure-api.net/robot-realtime-dev\"")
+//            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://appfe-robot-aiagent-dev-anfna7cbbhhhbqaz.swedencentral-01.azurewebsites.net/realtime\"")
         }
     }
 

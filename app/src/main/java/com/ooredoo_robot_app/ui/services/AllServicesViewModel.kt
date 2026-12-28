@@ -32,12 +32,8 @@ class AllServicesViewModel @Inject constructor(
 
     override fun createInitialState() = AllServicesViewState()
 
-    fun fetchAllServices() {
-        fetchServices(AllServicesAudience.Personal)
-        fetchServices(AllServicesAudience.Business)
-    }
-
-    private fun fetchServices(audience: AllServicesAudience) {
+    /** Loads one tab: Personal and Business come from different APIs. */
+    fun fetchServices(audience: AllServicesAudience) {
         launch {
             setAudienceState(audience, BaseUiState.Loading)
             try {
