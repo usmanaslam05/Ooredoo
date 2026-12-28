@@ -40,14 +40,15 @@ fun SdkDemoScreen(viewModel: SdkDemoViewModel = viewModel()) {
     val isEmergencyStopped by viewModel.isEmergencyStopped.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    val recordingDir = "${context.getExternalFilesDir(null)?.absolutePath}/audio"
     val microphonePermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) viewModel.toggleListening() else viewModel.onMicrophoneDenied()
+            if (granted) viewModel.toggleListening(recordingDir) else viewModel.onMicrophoneDenied()
         }
     val onListenClick = {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        if (granted) viewModel.toggleListening()
+        if (granted) viewModel.toggleListening(recordingDir)
         else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 

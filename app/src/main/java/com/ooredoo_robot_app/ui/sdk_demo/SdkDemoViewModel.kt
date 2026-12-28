@@ -3,6 +3,7 @@ package com.ooredoo_robot_app.ui.sdk_demo
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.csjbot.sdk.core.AudioRecordConfig
 import com.csjbot.sdk.core.RobotSDK
 import com.ooredoo_robot_app.OoredooApp
 import java.text.SimpleDateFormat
@@ -73,13 +74,13 @@ class SdkDemoViewModel : ViewModel() {
         }
     }
 
-    fun toggleListening() {
-        if (_isListening.value) stopListening() else startListening()
+    fun toggleListening(recordingDir: String) {
+        if (_isListening.value) stopListening() else startListening(recordingDir)
     }
 
     fun onMicrophoneDenied() = log("Listening: microphone permission denied")
 
-    private fun startListening() {
+    private fun startListening(recordingDir: String) {
         _isListening.value = true
         listenerJobs = listOf(
             observe("Wake-up", RobotSDK.asr.onWakeupDetail()) { detail ->
@@ -94,11 +95,13 @@ class SdkDemoViewModel : ViewModel() {
                     result.text.isNotBlank() -> onUserSaid(result.text)
                 }
             },
-            observe("Speech engine", RobotSDK.asr.onEngineStatus()) { log("Speech engine: $it") }
+            observe("Speech engine", RobotSDK.asr.onEngineStatus()) { log("Speech engine: $it") },
+            observeMicrophoneLevel()
         )
         log("Listening: wake-up and speech listeners registered")
 
         viewModelScope.launch {
+            startMicrophone(recordingDir)
             log("Listening: backend ${RobotSDK.asr.currentBackend()}")
             RobotSDK.asr.setLanguage(LANGUAGE_ENGLISH)
                 .onSuccess { log("Listening: language set to $LANGUAGE_ENGLISH") }
@@ -123,6 +126,51 @@ class SdkDemoViewModel : ViewModel() {
             RobotSDK.asr.stopListening()
                 .onSuccess { log("Listening: stopped, listeners removed") }
                 .onFailure { log("Listening: failed to stop: ${it.message}") }
+            stopMicrophone()
+        }
+    }
+
+    /** Turns the microphone on through the SDK and saves what it hears as WAV files. */
+    private suspend fun startMicrophone(recordingDir: String) {
+        try {
+            val devices = RobotSDK.audioCapture.availableDevices().joinToString { "${it.name} (${it.type})" }
+            log("Microphone: available $devices")
+            log("Microphone: using ${RobotSDK.audioCapture.currentDevice().name}")
+        } catch (e: Exception) {
+            log("Microphone: could not read the devices: ${e.message}")
+        }
+        RobotSDK.audioCapture.startCapture()
+            .onSuccess { log("Microphone: capture started") }
+            .onFailure { log("Microphone: capture failed: ${it.message}") }
+        RobotSDK.audioCapture.startRecordToFile(AudioRecordConfig(outputDir = recordingDir))
+            .onSuccess { log("Microphone: recording to $it") }
+            .onFailure { log("Microphone: recording failed: ${it.message}") }
+    }
+
+    private suspend fun stopMicrophone() {
+        RobotSDK.audioCapture.stopRecordToFile()
+            .onFailure { log("Microphone: could not stop recording: ${it.message}") }
+        RobotSDK.audioCapture.stopCapture()
+            .onSuccess { log("Microphone: capture stopped") }
+            .onFailure { log("Microphone: could not stop capture: ${it.message}") }
+    }
+
+    /** Logs the loudest sample about once a second: 0% while speaking means a silent microphone. */
+    private fun observeMicrophoneLevel(): Job {
+        var peak = 0
+        var reportedAt = 0L
+        return observe("Microphone", RobotSDK.audioCapture.audioStream()) { pcm ->
+            // 16-bit little-endian PCM
+            for (i in 0 until pcm.size - 1 step 2) {
+                val sample = (pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)
+                peak = maxOf(peak, abs(sample))
+            }
+            val now = System.currentTimeMillis()
+            if (now - reportedAt >= LEVEL_INTERVAL_MS) {
+                log("Microphone: level ${peak * 100 / Short.MAX_VALUE}%")
+                peak = 0
+                reportedAt = now
+            }
         }
     }
 
@@ -225,6 +273,7 @@ class SdkDemoViewModel : ViewModel() {
     private companion object {
         const val TAG = "SdkDemo"
         const val ROTATION_STEP = 60
+        const val LEVEL_INTERVAL_MS = 1_000L
         const val FULL_TURN = 360
         const val LANGUAGE_ENGLISH = "en-US"
         const val MAX_LOGS = 200
