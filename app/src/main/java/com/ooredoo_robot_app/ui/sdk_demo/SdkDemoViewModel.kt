@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.csjbot.sdk.core.AudioRecordConfig
 import com.csjbot.sdk.core.RobotSDK
+import com.csjbot.sdk.core.SpeakOptions
 import com.ooredoo_robot_app.OoredooApp
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,11 +41,18 @@ class SdkDemoViewModel : ViewModel() {
     private val _isEmergencyStopped = MutableStateFlow(false)
     val isEmergencyStopped = _isEmergencyStopped.asStateFlow()
 
+    private val _isSpeaking = MutableStateFlow(false)
+    val isSpeaking = _isSpeaking.asStateFlow()
+
+    /** Recent microphone peaks from 0 to 1, oldest first, for the sound bars. */
+    private val _levels = MutableStateFlow(List(LEVEL_BARS) { 0f })
+    val levels = _levels.asStateFlow()
+
+    private var speakTimeoutJob: Job? = null
     private var rotationJob: Job? = null
     private var listenerJobs = emptyList<Job>()
 
     init {
-        checkConnectionOnce()
         observe("SDK state", { OoredooApp.sdkStatus }) { log("SDK: $it") }
         observe(
             "Connection",
@@ -60,15 +68,36 @@ class SdkDemoViewModel : ViewModel() {
         observe("Health", { RobotSDK.observeHealthEvents(viewModelScope) }) {
             log("Health [${it.severity}] ${it.errorCode}: ${it.message}")
         }
+        observe("Voice engine", { RobotSDK.speech.currentEngine().distinctUntilChanged() }) {
+            log("Voice engine: $it")
+        }
+        observe("Voice status", { RobotSDK.speech.onEngineStatus() }) { log("Voice status: $it") }
+        observe("Speaking", { RobotSDK.speech.isSpeaking().distinctUntilChanged() }) {
+            _isSpeaking.value = it
+        }
+        observe("Speak complete", { RobotSDK.speech.onSpeakComplete() }) { result ->
+            _isSpeaking.value = false
+            log(result.error?.let { "Speak failed: $it" } ?: "Speak: finished (${result.source})")
+        }
     }
 
-    /** One check only: says so if the robot has not connected in time. */
-    private fun checkConnectionOnce() {
-        launchSafely {
-            val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
-                RobotSDK.robotState.first { it.connectionConnected }
-            }
-            if (connected == null) log(OoredooApp.NOT_CONNECTED_MESSAGE)
+    fun speak() {
+        if (_isSpeaking.value) return
+        _isSpeaking.value = true
+        log("Speak: \"$GREETING\"")
+        // In case the SDK never reports the end, so the button does not stay disabled
+        speakTimeoutJob?.cancel()
+        speakTimeoutJob = launchSafely {
+            delay(SPEAK_TIMEOUT_MS)
+            _isSpeaking.value = false
+        }
+        launchSafely(onError = { _isSpeaking.value = false }) {
+            RobotSDK.speech.speak(GREETING, SpeakOptions(language = LANGUAGE_ENGLISH))
+                .onSuccess { log("Speak: request accepted") }
+                .onFailure {
+                    _isSpeaking.value = false
+                    log("Speak failed: ${it.message}")
+                }
         }
     }
 
@@ -117,9 +146,10 @@ class SdkDemoViewModel : ViewModel() {
             RobotSDK.asr.setLanguage(LANGUAGE_ENGLISH)
                 .onSuccess { log("Listening: language set to $LANGUAGE_ENGLISH") }
                 .onFailure { log("Listening: could not set language: ${it.message}") }
-            RobotSDK.asr.setWakeupEnabled(true)
-                .onSuccess { log("Listening: wake-up enabled") }
-                .onFailure { log("Listening: could not enable wake-up: ${it.message}") }
+            // With wake-up on, no audio arrives until the wake word is heard (see speech_config.json)
+            RobotSDK.asr.setWakeupEnabled(false)
+                .onSuccess { log("Listening: wake-up disabled, audio streams directly") }
+                .onFailure { log("Listening: could not disable wake-up: ${it.message}") }
             RobotSDK.asr.startListening()
                 .onSuccess { log("Listening: started, say \"Hi Obot\"") }
                 .onFailure {
@@ -133,6 +163,7 @@ class SdkDemoViewModel : ViewModel() {
         listenerJobs.forEach { it.cancel() }
         listenerJobs = emptyList()
         _isListening.value = false
+        _levels.value = List(LEVEL_BARS) { 0f }
         launchSafely {
             RobotSDK.asr.stopListening()
                 .onSuccess { log("Listening: stopped, listeners removed") }
@@ -169,14 +200,23 @@ class SdkDemoViewModel : ViewModel() {
     /** Logs the loudest sample about once a second: 0% while speaking means a silent microphone. */
     private fun observeMicrophoneLevel(): Job {
         var peak = 0
+        var barPeak = 0
         var reportedAt = 0L
+        var barAt = 0L
         return observe("Microphone", { RobotSDK.audioCapture.audioStream() }) { pcm ->
             // 16-bit little-endian PCM
             for (i in 0 until pcm.size - 1 step 2) {
                 val sample = (pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)
                 peak = maxOf(peak, abs(sample))
+                barPeak = maxOf(barPeak, abs(sample))
             }
             val now = System.currentTimeMillis()
+            if (now - barAt >= BAR_INTERVAL_MS) {
+                val level = (barPeak.toFloat() / Short.MAX_VALUE).coerceAtMost(1f)
+                _levels.update { it.drop(1) + level }
+                barPeak = 0
+                barAt = now
+            }
             if (now - reportedAt >= LEVEL_INTERVAL_MS) {
                 log("Microphone: level ${peak * 100 / Short.MAX_VALUE}%")
                 peak = 0
@@ -186,6 +226,10 @@ class SdkDemoViewModel : ViewModel() {
     }
 
     private fun onUserSaid(text: String) {
+        if (_isSpeaking.value) {
+            log("Ignored while the robot is speaking: $text")
+            return
+        }
         log("User said: $text")
         if (KEYWORD.containsMatchIn(text)) {
             log("Keyword recognized: \"Hi Obot\", robot is awake")
@@ -317,7 +361,10 @@ class SdkDemoViewModel : ViewModel() {
         const val TAG = "SdkDemo"
         const val ROTATION_STEP = 60
         const val LEVEL_INTERVAL_MS = 1_000L
-        const val CONNECT_TIMEOUT_MS = 5_000L
+        const val BAR_INTERVAL_MS = 100L
+        const val LEVEL_BARS = 48
+        const val SPEAK_TIMEOUT_MS = 30_000L
+        const val GREETING = "Hello, I am the Ooredoo robot."
         const val FULL_TURN = 360
         const val LANGUAGE_ENGLISH = "en-US"
         const val MAX_LOGS = 200

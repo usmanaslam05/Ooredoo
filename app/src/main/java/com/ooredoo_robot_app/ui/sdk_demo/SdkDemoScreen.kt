@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
@@ -37,6 +40,8 @@ fun SdkDemoScreen(viewModel: SdkDemoViewModel = viewModel()) {
     val logs by viewModel.logs.collectAsStateWithLifecycle()
     val isListening by viewModel.isListening.collectAsStateWithLifecycle()
 
+    val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
+    val levels by viewModel.levels.collectAsStateWithLifecycle()
     val isEmergencyStopped by viewModel.isEmergencyStopped.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -58,15 +63,10 @@ fun SdkDemoScreen(viewModel: SdkDemoViewModel = viewModel()) {
             .padding(OoredooTheme.spacing.screenHorizontal),
         verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.lg)
     ) {
-        // Upper section: controls
+        // Upper section: controls, as tall as needed so the emergency stop button is never cut off
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(
-                OoredooTheme.spacing.xl,
-                Alignment.CenterVertically
-            ),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(text = "ROBOTSDK V3", style = MaterialTheme.typography.displayMedium)
@@ -82,6 +82,13 @@ fun SdkDemoScreen(viewModel: SdkDemoViewModel = viewModel()) {
                 onClick = onListenClick,
                 modifier = Modifier.fillMaxWidth()
             )
+            DemoButton(
+                text = if (isSpeaking) "Speaking…" else "Speak",
+                onClick = viewModel::speak,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isSpeaking
+            )
+            SoundBars(levels, Modifier.fillMaxWidth())
             if (isEmergencyStopped) {
                 DemoButton(
                     text = "Release emergency stop",
@@ -113,9 +120,37 @@ fun SdkDemoScreen(viewModel: SdkDemoViewModel = viewModel()) {
     }
 }
 
+/** One bar per microphone sample, growing from the middle; newest on the right. */
 @Composable
-private fun DemoButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(onClick = onClick, modifier = modifier.height(OoredooTheme.sizes.buttonLarge)) {
+private fun SoundBars(levels: List<Float>, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.primary
+    val gap = OoredooTheme.spacing.xxs
+    Canvas(modifier = modifier.height(OoredooTheme.sizes.buttonLarge)) {
+        val gapPx = gap.toPx()
+        val barWidth = (size.width - gapPx * (levels.size - 1)) / levels.size
+        levels.forEachIndexed { index, level ->
+            val barHeight = (size.height * level).coerceAtLeast(gapPx)
+            drawRect(
+                color = color,
+                topLeft = Offset(index * (barWidth + gapPx), (size.height - barHeight) / 2),
+                size = Size(barWidth, barHeight)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DemoButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(OoredooTheme.sizes.buttonLarge)
+    ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
 }
