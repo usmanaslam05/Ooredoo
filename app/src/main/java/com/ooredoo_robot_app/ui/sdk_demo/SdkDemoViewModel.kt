@@ -49,6 +49,8 @@ class SdkDemoViewModel : ViewModel() {
     val levels = _levels.asStateFlow()
 
     private var speakTimeoutJob: Job? = null
+    private var spokeUntil = 0L
+    private var lastPartial = ""
     private var rotationJob: Job? = null
     private var listenerJobs = emptyList<Job>()
 
@@ -73,18 +75,22 @@ class SdkDemoViewModel : ViewModel() {
         }
         observe("Voice status", { RobotSDK.speech.onEngineStatus() }) { log("Voice status: $it") }
         observe("Speaking", { RobotSDK.speech.isSpeaking().distinctUntilChanged() }) {
+            if (!it && _isSpeaking.value) spokeUntil = System.currentTimeMillis()
             _isSpeaking.value = it
         }
         observe("Speak complete", { RobotSDK.speech.onSpeakComplete() }) { result ->
             _isSpeaking.value = false
+            spokeUntil = System.currentTimeMillis()
             log(result.error?.let { "Speak failed: $it" } ?: "Speak: finished (${result.source})")
         }
     }
 
-    fun speak() {
+    fun speak() = speak(GREETING)
+
+    private fun speak(text: String) {
         if (_isSpeaking.value) return
         _isSpeaking.value = true
-        log("Speak: \"$GREETING\"")
+        log("Speak: \"$text\"")
         // In case the SDK never reports the end, so the button does not stay disabled
         speakTimeoutJob?.cancel()
         speakTimeoutJob = launchSafely {
@@ -92,7 +98,7 @@ class SdkDemoViewModel : ViewModel() {
             _isSpeaking.value = false
         }
         launchSafely(onError = { _isSpeaking.value = false }) {
-            RobotSDK.speech.speak(GREETING, SpeakOptions(language = LANGUAGE_ENGLISH))
+            RobotSDK.speech.speak(text, SpeakOptions(language = LANGUAGE_ENGLISH))
                 .onSuccess { log("Speak: request accepted") }
                 .onFailure {
                     _isSpeaking.value = false
@@ -131,8 +137,16 @@ class SdkDemoViewModel : ViewModel() {
             observe("Speech", { RobotSDK.asr.onSpeechResult() }) { result ->
                 when {
                     result.error != null -> log("Speech error: ${result.error}")
-                    !result.isFinal -> log("User is saying: ${result.text}")
-                    result.text.isNotBlank() -> onUserSaid(result.text)
+                    !result.isFinal -> {
+                        log("User is saying: ${result.text}")
+                        lastPartial = if (_isSpeaking.value) "" else result.text
+                    }
+                    else -> {
+                        // The words can arrive only as partial results, with "？" alone as the final one
+                        val said = "$lastPartial ${result.text}".trim()
+                        lastPartial = ""
+                        if (said.isNotEmpty()) onUserSaid(said)
+                    }
                 }
             },
             observe("Speech engine", { RobotSDK.asr.onEngineStatus() }) { log("Speech engine: $it") },
@@ -163,6 +177,7 @@ class SdkDemoViewModel : ViewModel() {
         listenerJobs.forEach { it.cancel() }
         listenerJobs = emptyList()
         _isListening.value = false
+        lastPartial = ""
         _levels.value = List(LEVEL_BARS) { 0f }
         launchSafely {
             RobotSDK.asr.stopListening()
@@ -230,11 +245,19 @@ class SdkDemoViewModel : ViewModel() {
             log("Ignored while the robot is speaking: $text")
             return
         }
+        // The microphone hears the robot too, and results can arrive after it stops talking
+        if (System.currentTimeMillis() - spokeUntil < ECHO_GUARD_MS) {
+            log("Ignored just after the robot spoke: $text")
+            return
+        }
         log("User said: $text")
-        if (KEYWORD.containsMatchIn(text)) {
-            log("Keyword recognized: \"Hi Obot\", robot is awake")
+        // Chinese characters stuck to a word ("好how are you") would hide where the word starts
+        val words = text.replace(CHINESE, " ")
+        val replies = PHRASES.filter { (heard, _) -> heard.containsMatchIn(words) }.map { it.second }
+        if (replies.isEmpty()) {
+            log("No known phrase in the recognized text")
         } else {
-            log("Keyword not found in the recognized text")
+            speak(replies.joinToString(" "))
         }
     }
 
@@ -377,7 +400,20 @@ class SdkDemoViewModel : ViewModel() {
         const val MIN_MOVEMENT_DEGREES = 3.0
         const val HEADING_TIMEOUT_MS = 2_000L
 
-        // Recognizers often write "obot" as "o bot" or "robot"
-        val KEYWORD = Regex("\\b(hi|hey)\\W+(o[\\s-]?bot|robot)\\b", RegexOption.IGNORE_CASE)
+        const val ECHO_GUARD_MS = 2_000L
+
+        val CHINESE = Regex("[\\u3000-\\u303F\\u4E00-\\u9FFF\\uFF00-\\uFFEF]")
+
+        // What the robot hears, paired with what it says back. Recognizers often misspell "Obot".
+        val PHRASES = listOf(
+            Regex(
+                "\\b(hi|hey|hello)\\W+(o[\\s-]?bot|oh[\\s-]?bot|ubot|abot|abort|hobot|robot)\\b",
+                RegexOption.IGNORE_CASE
+            ) to "Hi Obot.",
+            Regex(
+                "\\bhow(\\s+are|['’]re|\\s+r)\\s+(you|ya|u)\\b|\\bhow\\s+you\\s+doing\\b",
+                RegexOption.IGNORE_CASE
+            ) to "How are you?"
+        )
     }
 }
