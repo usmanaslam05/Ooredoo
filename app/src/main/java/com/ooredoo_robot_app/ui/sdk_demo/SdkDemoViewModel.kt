@@ -44,20 +44,31 @@ class SdkDemoViewModel : ViewModel() {
     private var listenerJobs = emptyList<Job>()
 
     init {
-        observe("SDK state", OoredooApp.sdkStatus) { log("SDK: $it") }
+        checkConnectionOnce()
+        observe("SDK state", { OoredooApp.sdkStatus }) { log("SDK: $it") }
         observe(
             "Connection",
-            RobotSDK.robotState.map { it.connectionConnected }.distinctUntilChanged()
+            { RobotSDK.robotState.map { it.connectionConnected }.distinctUntilChanged() }
         ) { log(if (it) "Robot: connected" else "Robot: not connected") }
-        observe("Charging", RobotSDK.robotState.map { it.isCharging }.distinctUntilChanged()) {
+        observe("Charging", { RobotSDK.robotState.map { it.isCharging }.distinctUntilChanged() }) {
             log(if (it) "Power: charging" else "Power: not charging")
         }
-        observe("Emergency stop", RobotSDK.chassis.emergencyStopStatus().distinctUntilChanged()) {
+        observe("Emergency stop", { RobotSDK.chassis.emergencyStopStatus().distinctUntilChanged() }) {
             _isEmergencyStopped.value = it.isNotEmpty()
             log(if (it.isEmpty()) "Emergency stop: clear" else "Emergency stop: active $it")
         }
-        observe("Health", RobotSDK.observeHealthEvents(viewModelScope)) {
+        observe("Health", { RobotSDK.observeHealthEvents(viewModelScope) }) {
             log("Health [${it.severity}] ${it.errorCode}: ${it.message}")
+        }
+    }
+
+    /** One check only: says so if the robot has not connected in time. */
+    private fun checkConnectionOnce() {
+        launchSafely {
+            val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
+                RobotSDK.robotState.first { it.connectionConnected }
+            }
+            if (connected == null) log(OoredooApp.NOT_CONNECTED_MESSAGE)
         }
     }
 
@@ -67,7 +78,7 @@ class SdkDemoViewModel : ViewModel() {
 
     /** Only on an explicit tap: a voice or a rotation must never release an emergency stop. */
     fun releaseEmergencyStop() {
-        viewModelScope.launch {
+        launchSafely {
             RobotSDK.chassis.releaseEmergency()
                 .onSuccess { log("Emergency stop: release sent") }
                 .onFailure { log("Emergency stop: release failed: ${it.message}") }
@@ -83,24 +94,24 @@ class SdkDemoViewModel : ViewModel() {
     private fun startListening(recordingDir: String) {
         _isListening.value = true
         listenerJobs = listOf(
-            observe("Wake-up", RobotSDK.asr.onWakeupDetail()) { detail ->
+            observe("Wake-up", { RobotSDK.asr.onWakeupDetail() }) { detail ->
                 log("Wake-up event: \"${detail.keyword}\", speaker at ${detail.angle}°")
                 val angle = detail.angle % FULL_TURN
                 rotate(if (angle > FULL_TURN / 2) angle - FULL_TURN else angle, "towards the speaker")
             },
-            observe("Speech", RobotSDK.asr.onSpeechResult()) { result ->
+            observe("Speech", { RobotSDK.asr.onSpeechResult() }) { result ->
                 when {
                     result.error != null -> log("Speech error: ${result.error}")
                     !result.isFinal -> log("User is saying: ${result.text}")
                     result.text.isNotBlank() -> onUserSaid(result.text)
                 }
             },
-            observe("Speech engine", RobotSDK.asr.onEngineStatus()) { log("Speech engine: $it") },
+            observe("Speech engine", { RobotSDK.asr.onEngineStatus() }) { log("Speech engine: $it") },
             observeMicrophoneLevel()
         )
         log("Listening: wake-up and speech listeners registered")
 
-        viewModelScope.launch {
+        launchSafely(onError = ::stopListening) {
             startMicrophone(recordingDir)
             log("Listening: backend ${RobotSDK.asr.currentBackend()}")
             RobotSDK.asr.setLanguage(LANGUAGE_ENGLISH)
@@ -122,7 +133,7 @@ class SdkDemoViewModel : ViewModel() {
         listenerJobs.forEach { it.cancel() }
         listenerJobs = emptyList()
         _isListening.value = false
-        viewModelScope.launch {
+        launchSafely {
             RobotSDK.asr.stopListening()
                 .onSuccess { log("Listening: stopped, listeners removed") }
                 .onFailure { log("Listening: failed to stop: ${it.message}") }
@@ -137,7 +148,7 @@ class SdkDemoViewModel : ViewModel() {
             log("Microphone: available $devices")
             log("Microphone: using ${RobotSDK.audioCapture.currentDevice().name}")
         } catch (e: Exception) {
-            log("Microphone: could not read the devices: ${e.message}")
+            logCrash("Microphone devices", e)
         }
         RobotSDK.audioCapture.startCapture()
             .onSuccess { log("Microphone: capture started") }
@@ -159,7 +170,7 @@ class SdkDemoViewModel : ViewModel() {
     private fun observeMicrophoneLevel(): Job {
         var peak = 0
         var reportedAt = 0L
-        return observe("Microphone", RobotSDK.audioCapture.audioStream()) { pcm ->
+        return observe("Microphone", { RobotSDK.audioCapture.audioStream() }) { pcm ->
             // 16-bit little-endian PCM
             for (i in 0 until pcm.size - 1 step 2) {
                 val sample = (pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)
@@ -194,16 +205,16 @@ class SdkDemoViewModel : ViewModel() {
         }
         if (degrees == 0) return
 
-        rotationJob = viewModelScope.launch {
+        rotationJob = launchSafely {
             try {
                 val state = RobotSDK.robotState.value
                 if (state.isCharging) {
                     log("Rotation skipped: the robot is charging")
-                    return@launch
+                    return@launchSafely
                 }
                 if (_isEmergencyStopped.value) {
                     log("Rotation skipped: emergency stop is active")
-                    return@launch
+                    return@launchSafely
                 }
                 RobotSDK.navigation.cancel()
                     .onFailure { log("Rotation: could not cancel navigation: ${it.message}") }
@@ -211,8 +222,8 @@ class SdkDemoViewModel : ViewModel() {
                 turn(degrees, label)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                log("Rotation error: ${e.message}")
+            } catch (e: Throwable) {
+                logCrash("Rotation", e)
             }
         }
     }
@@ -259,10 +270,42 @@ class SdkDemoViewModel : ViewModel() {
     private suspend fun currentHeading(): Double? =
         withTimeoutOrNull(HEADING_TIMEOUT_MS) { RobotSDK.chassis.currentPose().first().theta }
 
-    private fun <T> observe(name: String, flow: Flow<T>, onEach: (T) -> Unit): Job =
-        viewModelScope.launch {
-            flow.catch { log("$name listener error: ${it.message}") }.collect { onEach(it) }
+    private fun <T> observe(name: String, flow: () -> Flow<T>, onEach: (T) -> Unit): Job =
+        launchSafely {
+            try {
+                flow()
+                    .catch { logCrash("$name listener", it) }
+                    .collect {
+                        // One bad event must not end the listener
+                        try {
+                            onEach(it)
+                        } catch (e: Exception) {
+                            logCrash("$name event", e)
+                        }
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                logCrash("$name listener", e)
+            }
         }
+
+    private fun launchSafely(onError: () -> Unit = {}, block: suspend () -> Unit): Job =
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                logCrash("Demo screen", e)
+                onError()
+            }
+        }
+
+    private fun logCrash(source: String, e: Throwable) {
+        Log.e(TAG, "$source crashed", e)
+        log("$source error: ${e.javaClass.simpleName}: ${e.message}")
+    }
 
     private fun log(message: String) {
         Log.d(TAG, message)
@@ -274,6 +317,7 @@ class SdkDemoViewModel : ViewModel() {
         const val TAG = "SdkDemo"
         const val ROTATION_STEP = 60
         const val LEVEL_INTERVAL_MS = 1_000L
+        const val CONNECT_TIMEOUT_MS = 5_000L
         const val FULL_TURN = 360
         const val LANGUAGE_ENGLISH = "en-US"
         const val MAX_LOGS = 200

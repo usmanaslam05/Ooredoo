@@ -72,14 +72,6 @@
             android:process=":robot_cloud"
             android:exported="false" />
 
-<!--         Boot auto-start receiver-->
-        <receiver
-            android:name="com.csjbot.sdk.core.business.BootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
     </application>
 
 </manifest>
