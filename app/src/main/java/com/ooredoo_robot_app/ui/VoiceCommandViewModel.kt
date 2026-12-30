@@ -25,6 +25,19 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.csjbot.sdk.core.RobotSDK
+import com.csjbot.sdk.core.AudioConfig
+import com.ooredoo_robot_app.OoredooApp
+import com.ooredoo_robot_app.SdkState
+import com.ooredoo_robot_app.utils.SpeechMode
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 //import com.csjbot.coshandler.core.CsjRobot
 //import com.csjbot.coshandler.listener.OnAuthenticationListener
 //import com.csjbot.coshandler.core.CsjRobot
@@ -385,10 +398,13 @@ class VoiceCommandViewModel @Inject constructor(
     private var listeningJob: Job? = null
     /** The recording job being stopped; it releases the AudioRecord when it finishes. */
     private var stoppingJob: Job? = null
+    private var lastVoiceTime = 0L
 
     private val sampleRate = 24_000 // the agent expects PCM16, 24 kHz, mono
     private val bufferSize = 2048
     private val voiceThreshold = 900.0
+    private val ROBOT_CHUNK_BYTES = 4_800 // 100 ms of PCM16, 24 kHz, mono
+    private val MIC_RATE_LOG_MS = 5_000L
 
     // =====================================================================
     // Speech Recognition Work
@@ -2072,7 +2088,16 @@ class VoiceCommandViewModel @Inject constructor(
         // Already listening (for example started on Idle and now Home is open): nothing to do.
         if (listeningJob?.isActive == true) return
 
+        val previousJob = stoppingJob
         listeningJob = viewModelScope.launch(SupervisorJob() + Dispatchers.IO) {
+
+            if (SpeechMode.useRobotSdk) {
+                // a capture that is still stopping must not stop the new one
+                withContext(NonCancellable) { previousJob?.join() }
+                ensureActive()
+                recordFromRobot()
+                return@launch
+            }
 
             val minBuffer = AudioRecord.getMinBufferSize(
                 sampleRate,
@@ -2111,64 +2136,11 @@ class VoiceCommandViewModel @Inject constructor(
                 _isListening.value = true
 
                 val buffer = ShortArray(bufferSize)
-                var lastVoiceTime = 0L
                 while (isActive) {
                     val read = recorder.read(buffer, 0, buffer.size)
                     Log.d(TAG,"buffer: $buffer")
                     if (read > 0) {
-                        val rms = calculateRms(buffer, read)
-                        _audioLevel.value = rmsToLevel(rms)
-
-                        // voice detected -> Listening; back to the server status a moment after it stops
-                        if (rms > voiceThreshold) {
-                            lastVoiceTime = SystemClock.elapsedRealtime()
-                            _isVoiceDetected.value = true
-                        } else if (SystemClock.elapsedRealtime() - lastVoiceTime > VOICE_HOLD_MS) {
-                            _isVoiceDetected.value = false
-                        }
-
-                        // The agent detects speech itself, so every chunk is streamed while connected.
-                        if (_connectionState.value is WebSocketConnectionState.Connected) {
-                            sendAudioStream(buffer.toPcmByteArray(read))
-                        } else if (rms > voiceThreshold) {
-                            // Voice detected.
-                            // Process or send this audio here.
-                            Log.d("AudioCapture", "Voice detected: $rms")
-
-                            // Here we check for connection
-                            when(_connectionState.value){
-                                is WebSocketConnectionState.Connected -> {
-                                    // Send audio stream via web socket.
-                                    sendAudioStream(buffer.toPcmByteArray(read))
-                                }
-                                is WebSocketConnectionState.Disconnected -> {
-                                    // Open the connection first, then send the audio stream
-                                    connectWebSocket(
-                                        onResult = { isConnectionOpen ->
-                                            if(isConnectionOpen){
-                                                sendAudioStream(buffer.toPcmByteArray(read))
-                                            }
-                                        }
-                                    )
-                                }
-                                else -> {
-                                    Log.d(TAG, "Web Socket has some error.")
-                                }
-                            }
-//                            if(_connectionState.value != WebSocketConnectionState.Connected){
-//                                connectWebSocket(
-//                                    onResult = { status ->
-//                                        if(status){
-////                                            sendTypedMessage(buffer.toString())
-//                                            sendAudioStream(buffer.toPcmByteArray(read))
-//                                        }
-//                                    }
-//                                )
-//                            } else {
-////                                sendTypedMessage(buffer.toString())
-//                                sendAudioStream(buffer.toPcmByteArray(read))
-//                            }
-                        }
+                        handleMicrophoneChunk(buffer, read)
                     }
                 }
             } catch (cancelException: CancellationException){
@@ -2194,6 +2166,122 @@ class VoiceCommandViewModel @Inject constructor(
                     _audioLevel.value = 0f
                     _isVoiceDetected.value = false
                 }
+            }
+        }
+    }
+
+    /** Level, "Listening" status and streaming for one chunk of either microphone. */
+    private suspend fun handleMicrophoneChunk(buffer: ShortArray, read: Int) {
+        val rms = calculateRms(buffer, read)
+        _audioLevel.value = rmsToLevel(rms)
+
+        // voice detected -> Listening; back to the server status a moment after it stops
+        if (rms > voiceThreshold) {
+            lastVoiceTime = SystemClock.elapsedRealtime()
+            _isVoiceDetected.value = true
+        } else if (SystemClock.elapsedRealtime() - lastVoiceTime > VOICE_HOLD_MS) {
+            _isVoiceDetected.value = false
+        }
+
+        // The agent detects speech itself, so every chunk is streamed while connected.
+        if (_connectionState.value is WebSocketConnectionState.Connected) {
+            sendAudioStream(buffer.toPcmByteArray(read))
+        } else if (rms > voiceThreshold) {
+            // Voice detected.
+            // Process or send this audio here.
+            Log.d("AudioCapture", "Voice detected: $rms")
+
+            // Here we check for connection
+            when(_connectionState.value){
+                is WebSocketConnectionState.Connected -> {
+                    // Send audio stream via web socket.
+                    sendAudioStream(buffer.toPcmByteArray(read))
+                }
+                is WebSocketConnectionState.Disconnected -> {
+                    // Open the connection first, then send the audio stream
+                    connectWebSocket(
+                        onResult = { isConnectionOpen ->
+                            if(isConnectionOpen){
+                                sendAudioStream(buffer.toPcmByteArray(read))
+                            }
+                        }
+                    )
+                }
+                else -> {
+                    Log.d(TAG, "Web Socket has some error.")
+                }
+            }
+//                            if(_connectionState.value != WebSocketConnectionState.Connected){
+//                                connectWebSocket(
+//                                    onResult = { status ->
+//                                        if(status){
+////                                            sendTypedMessage(buffer.toString())
+//                                            sendAudioStream(buffer.toPcmByteArray(read))
+//                                        }
+//                                    }
+//                                )
+//                            } else {
+////                                sendTypedMessage(buffer.toString())
+//                                sendAudioStream(buffer.toPcmByteArray(read))
+//                            }
+        }
+    }
+
+    /**
+     * The robot's microphone (Robot SDK), feeding the same handling as Android's AudioRecord.
+     * Returns only when listening is stopped or the capture fails.
+     */
+    private suspend fun recordFromRobot() {
+        try {
+            OoredooApp.sdkState.first { it == SdkState.Ready }
+            coroutineScope {
+                // collecting starts before the capture, so the first words are not missed
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    val pending = ByteArrayOutputStream()
+                    var receivedBytes = 0
+                    var countedSince = SystemClock.elapsedRealtime()
+
+                    RobotSDK.audioCapture.audioStream().collect { pcm ->
+                        pending.write(pcm)
+                        receivedBytes += pcm.size
+
+                        // about 48000 bytes per second = 24 kHz, 32000 = 16 kHz (wrong for the server)
+                        val elapsed = SystemClock.elapsedRealtime() - countedSince
+                        if (elapsed >= MIC_RATE_LOG_MS) {
+                            AppLog.d(TAG, "Robot microphone: ${receivedBytes * 1000L / elapsed} bytes per second")
+                            receivedBytes = 0
+                            countedSince += elapsed
+                        }
+
+                        if (pending.size() >= ROBOT_CHUNK_BYTES) {
+                            // 16-bit little-endian PCM
+                            val samples = ShortArray(pending.size() / 2)
+                            ByteBuffer.wrap(pending.toByteArray()).order(ByteOrder.LITTLE_ENDIAN)
+                                .asShortBuffer().get(samples)
+                            pending.reset()
+                            handleMicrophoneChunk(samples, samples.size)
+                        }
+                    }
+                }
+
+                RobotSDK.audioCapture.startCapture(AudioConfig(sampleRate = sampleRate)).getOrThrow()
+                _isListening.value = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            AppLog.e(TAG, "Robot microphone failed", e)
+            _voiceError.tryEmit(context.getString(R.string.voice_mic_start_failed))
+        } finally {
+            withContext(NonCancellable) {
+                runCatching { RobotSDK.audioCapture.stopCapture().getOrThrow() }
+                    .onFailure { AppLog.e(TAG, "Could not stop the robot microphone", it) }
+            }
+            // only reset when a newer recording has not been started in the meantime
+            if (listeningJob === currentCoroutineContext().job) {
+                _isListening.value = false
+                _audioLevel.value = 0f
+                _isVoiceDetected.value = false
             }
         }
     }

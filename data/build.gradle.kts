@@ -54,7 +54,7 @@ android {
             dimension = "environment"
             //For Build Config Base Url
             buildConfigField("String", "OOREDOO_DEV_URL", "\"https://ai-hub-apim-non-prod.ooredoo.qa/robot-backend-api-dev/\"")//FIXME with correct URL
-            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://apim-ai-hub-non-prod.azure-api.net/robot-realtime-dev\"")
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://ai-hub-apim-non-prod.ooredoo.qa/robot-realtime-dev\"")
         }
 
         create("qa") { // For Development Environment
