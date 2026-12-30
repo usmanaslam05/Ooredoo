@@ -1,0 +1,43 @@
+{
+  "channel": "domestic",
+  "asr": {
+    "defaultBackend": "XUNFEI_AIUI",
+    "language": "zh-CN",
+    "domestic": {
+      "primary": "xunfei_aiui",
+      "fallback": ""
+    },
+    "overseas": {
+      "primary": "google_cloud",
+      "fallback": ""
+    }
+  },
+  "tts": {
+    "defaultEngine": "auto",
+    "language": "zh-CN",
+    "domestic": {
+      "zh": "aiui",
+      "yue": "aiui",
+      "defaultEngine": "aiui"
+    },
+    "overseas": {
+      "defaultEngine": "google",
+      "offlineEngine": "google"
+    }
+  },
+  "micArray": {
+    "enableProcessing": false,
+    "enableWakeup": false,
+    "defaultBeam": -1,
+    "wakeupAngleFilter": [],
+    "outputGain": 10.0
+  },
+  "google": {
+    "credentialsPath": "/sdcard/.robot_info/gcp-credentials.json",
+    "region": "us-central1"
+  },
+  "azure": {
+    "subscriptionKey": "",
+    "region": "eastus"
+  }
+}

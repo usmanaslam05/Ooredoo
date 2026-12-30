@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.services
 
+import com.ooredoo_robot_app.utils.SpeechMode
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -292,8 +293,8 @@ fun ServicesScreen(
         onEndConversation = onEndConversation,
         onObotExpandedChange = { isObotExpanded = it },
         onStartSpeechRecognition = {
-            /* Start Speech Recognition */
-            voiceCommandViewModel.startSpeechRecognition()
+            /* Start Speech Recognition (Android, dev and qa only) */
+            if (!SpeechMode.useRobotSdk) voiceCommandViewModel.startSpeechRecognition()
         },
         onVideoQrClick = {
             showVideoQrCode = true

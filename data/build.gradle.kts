@@ -46,22 +46,24 @@ android {
         create("dev") { // For Development Environment
             dimension = "environment"
             //For Build Config Base Url
-            buildConfigField("String", "OOREDOO_DEV_URL", "\"http://192.168.1.14:8765\"")//FIXME with correct URL
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"http://192.168.1.14:8765/api/\"")//FIXME with correct URL
             buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://192.168.1.14:8080\"")
 //            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"ws://127.0.0.1:8765/realtime\"")
         }
         create("uat") { // For Client Environment
             dimension = "environment"
             //For Build Config Base Url
-            buildConfigField("String", "OOREDOO_UAT_URL", "\"http://192.168.1.1:5050\"")//FIXME with correct URL
-            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"Some URL\"")
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"https://ai-hub-apim-non-prod.ooredoo.qa/robot-backend-api-dev/\"")//FIXME with correct URL
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://apim-ai-hub-non-prod.azure-api.net/robot-realtime-dev\"")
         }
 
         create("qa") { // For Development Environment
             dimension = "environment"
             //For Build Config Base Url
-            buildConfigField("String", "OOREDOO_DEV_URL", "\"https://appfe-robot-backend-dev-aca4huhvahcmgffy.swedencentral-01.azurewebsites.net\"")//FIXME with correct URL
-            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://apim-ai-hub-non-prod.azure-api.net/robot-realtime-dev\"")
+//            buildConfigField("String", "OOREDOO_DEV_URL", "\"https://appfe-robot-backend-dev-aca4huhvahcmgffy.swedencentral-01.azurewebsites.net/api/\"")//FIXME with correct URL
+//            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://apim-ai-hub-non-prod.azure-api.net/robot-realtime-dev\"")
+            buildConfigField("String", "OOREDOO_DEV_URL", "\"https://ai-hub-apim-non-prod.ooredoo.qa/robot-backend-api-dev/api/\"")//FIXME with correct URL
+            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://ai-hub-apim-non-prod.ooredoo.qa/robot-realtime-dev\"")
 //            buildConfigField("String", "OOREDOO_WEB_SOCKET_URL", "\"wss://appfe-robot-aiagent-dev-anfna7cbbhhhbqaz.swedencentral-01.azurewebsites.net/realtime\"")
         }
     }

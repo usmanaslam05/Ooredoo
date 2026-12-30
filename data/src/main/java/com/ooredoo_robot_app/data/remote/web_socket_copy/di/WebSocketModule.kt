@@ -5,6 +5,7 @@ import android.content.Context
 import android.provider.Settings
 import com.google.gson.Gson
 import com.ooredoo_robot_app.data.BuildConfig
+import com.ooredoo_robot_app.data.remote.network.ApimKeyInterceptor
 import com.ooredoo_robot_app.data.remote.web_socket_copy.core.WebSocketClient
 import com.ooredoo_robot_app.data.remote.web_socket_copy.core.WebSocketConfig
 import com.ooredoo_robot_app.data.remote.web_socket_copy.datasource.WebSocketDataSource
@@ -74,6 +75,8 @@ object WebSocketModule {
                 )
             }
             .addInterceptor(loggingInterceptor)
+            // After the logging interceptor, so the key is not logged
+            .addInterceptor(ApimKeyInterceptor())
             .connectTimeout(
                 config.connectTimeoutSeconds,
                 TimeUnit.SECONDS
@@ -104,10 +107,6 @@ object WebSocketModule {
             .addQueryParameter("device_id", deviceId)
             .addQueryParameter("lang", language)
             .addQueryParameter("format", "envelope")
-            .addQueryParameter(
-                "subscription-key",
-                BuildConfig.APIM_SUBSCRIPTION_KEY
-            )
             .build()
 
         return Request.Builder()

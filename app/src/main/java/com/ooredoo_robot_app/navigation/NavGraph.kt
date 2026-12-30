@@ -1,5 +1,9 @@
 package com.ooredoo_robot_app.navigation
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.ooredoo_robot_app.logging.AppLog
+import com.ooredoo_robot_app.ui.logs.LocalOpenLogs
+import com.ooredoo_robot_app.ui.logs.LogOverlay
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,129 +106,138 @@ fun AppNavGraph(
         setOf(Screen.AllServices.route, Screen.Plans.route, Screen.QuickExplore.route)
     }
 
-    NavHost(navController = navController, startDestination = startDestination) {
-        composable(Screen.Welcome.route) {
-            IdleScreen(onStart = { navController.navigate(Screen.Home.route) })
-        }
-        composable(Screen.Home.route) {
-            HomeScreen(
-                onOpenPlans = { navController.navigate(Screen.Plans.createRoute(it)) },
-                onOpenAllServices = { isQuickExplore ->
-
-                    if(isQuickExplore){
-                        navController.navigate(Screen.QuickExplore.createRoute(true))
-                    }else {
-                        navController.navigate(Screen.AllServices.route)
-                    }
-
-                },
-                onOpenBooths = { navController.navigate(Screen.Booths.route) }
-            )
-        }
-
-        composable(
-            route = Screen.QuickExplore.route,
-            arguments = listOf(navArgument(Screen.QuickExplore.quickExploreArg) { type = NavType.BoolType })
-        ) { backStackEntry ->
-            ServicesScreen(
-                isQuickExplore = checkNotNull(backStackEntry.arguments?.getBoolean(Screen.QuickExplore.quickExploreArg)),
-                displayMedia = false,
-                onBack = { navController.popBackStack() },
-                onOpenBooths = { navController.navigate(Screen.Booths.route) },
-                onEndConversation = endConversation,
-                onHomeCLick = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
-        // One screen for both: the services list, and the plans once a service is tapped.
-        // (AllServicesScreen and PlansScreen are not used anymore.)
-        composable(
-            Screen.AllServices.route
-        ) {
-            ServicesScreen(
-                displayMedia = false,
-                onBack = { navController.popBackStack() },
-                onEndConversation = endConversation,
-                onHomeCLick = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-        composable(
-            route = Screen.Plans.route,
-            arguments = listOf(navArgument(Screen.Plans.serviceIdArg) { type = NavType.StringType })
-        ) { backStackEntry ->
-            ServicesScreen(
-                displayMedia = true,
-                initialServiceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
-                onBack = { navController.popBackStack() },
-                onEndConversation = endConversation,
-                onHomeCLick = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) {
-                            inclusive = false
-                        }
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-        composable(Screen.Booths.route) {
-            BoothsScreen(
-                onBack = { navController.popBackStack() },
-                onOpenSchedule = { navController.navigate(Screen.Schedule.route) }
-            )
-        }
-        composable(Screen.Schedule.route) {
-            ScheduleScreen(
-                onBack = { navController.popBackStack() }
-            )
-        }
-    }
-
-    LaunchedEffect(planRequest?.id) {
-        if (planRequest != null && navController.currentDestination?.route !in servicesRoutes) {
-            navController.navigate(Screen.AllServices.route) { launchSingleTop = true }
-        }
-    }
-    // leaving the Services screen ends the request, so it does not come back on the next visit
+    var showLogs by remember { mutableStateOf(false) }
     LaunchedEffect(navController) {
-        var previousRoute: String? = null
-        navController.currentBackStackEntryFlow.collect { entry ->
-            val route = entry.destination.route
-            if (previousRoute in servicesRoutes && route !in servicesRoutes) {
-                voiceCommandViewModel.clearPlanRequest()
-            }
-            previousRoute = route
-        }
+        navController.currentBackStackEntryFlow.collect { AppLog.d("Screen", it.destination.route.orEmpty()) }
     }
 
-    /* Server said I_DONT_KNOW: fallback card on top of whatever screen is open */
-    ChatFallBackFlow(onFindBooth = { navController.navigate(Screen.Booths.route) })
+    CompositionLocalProvider(LocalOpenLogs provides { showLogs = true }) {
+        NavHost(navController = navController, startDestination = startDestination) {
+            composable(Screen.Welcome.route) {
+                IdleScreen(onStart = { navController.navigate(Screen.Home.route) })
+            }
+            composable(Screen.Home.route) {
+                HomeScreen(
+                    onOpenPlans = { navController.navigate(Screen.Plans.createRoute(it)) },
+                    onOpenAllServices = { isQuickExplore ->
 
-    /* End session dialogs: on top of whatever screen is open */
-    SessionEndFlow(
-        step = sessionStep,
-        onStepChange = { sessionStep = it },
-        onFinished = {
-            sessionStep = SessionEndStep.None
-            // back to the idle screen, the next visitor starts fresh
-            navController.navigate(Screen.Welcome.route) {
-                popUpTo(Screen.Welcome.route) { inclusive = true }
-                launchSingleTop = true
+                        if(isQuickExplore){
+                            navController.navigate(Screen.QuickExplore.createRoute(true))
+                        }else {
+                            navController.navigate(Screen.AllServices.route)
+                        }
+
+                    },
+                    onOpenBooths = { navController.navigate(Screen.Booths.route) }
+                )
+            }
+
+            composable(
+                route = Screen.QuickExplore.route,
+                arguments = listOf(navArgument(Screen.QuickExplore.quickExploreArg) { type = NavType.BoolType })
+            ) { backStackEntry ->
+                ServicesScreen(
+                    isQuickExplore = checkNotNull(backStackEntry.arguments?.getBoolean(Screen.QuickExplore.quickExploreArg)),
+                    displayMedia = false,
+                    onBack = { navController.popBackStack() },
+                    onOpenBooths = { navController.navigate(Screen.Booths.route) },
+                    onEndConversation = endConversation,
+                    onHomeCLick = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+
+            // One screen for both: the services list, and the plans once a service is tapped.
+            // (AllServicesScreen and PlansScreen are not used anymore.)
+            composable(
+                Screen.AllServices.route
+            ) {
+                ServicesScreen(
+                    displayMedia = false,
+                    onBack = { navController.popBackStack() },
+                    onEndConversation = endConversation,
+                    onHomeCLick = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(
+                route = Screen.Plans.route,
+                arguments = listOf(navArgument(Screen.Plans.serviceIdArg) { type = NavType.StringType })
+            ) { backStackEntry ->
+                ServicesScreen(
+                    displayMedia = true,
+                    initialServiceId = checkNotNull(backStackEntry.arguments?.getString(Screen.Plans.serviceIdArg)),
+                    onBack = { navController.popBackStack() },
+                    onEndConversation = endConversation,
+                    onHomeCLick = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(Screen.Booths.route) {
+                BoothsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSchedule = { navController.navigate(Screen.Schedule.route) }
+                )
+            }
+            composable(Screen.Schedule.route) {
+                ScheduleScreen(
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
-    )
+
+        LaunchedEffect(planRequest?.id) {
+            if (planRequest != null && navController.currentDestination?.route !in servicesRoutes) {
+                navController.navigate(Screen.AllServices.route) { launchSingleTop = true }
+            }
+        }
+        // leaving the Services screen ends the request, so it does not come back on the next visit
+        LaunchedEffect(navController) {
+            var previousRoute: String? = null
+            navController.currentBackStackEntryFlow.collect { entry ->
+                val route = entry.destination.route
+                if (previousRoute in servicesRoutes && route !in servicesRoutes) {
+                    voiceCommandViewModel.clearPlanRequest()
+                }
+                previousRoute = route
+            }
+        }
+
+        /* Server said I_DONT_KNOW: fallback card on top of whatever screen is open */
+        ChatFallBackFlow(onFindBooth = { navController.navigate(Screen.Booths.route) })
+
+        /* End session dialogs: on top of whatever screen is open */
+        SessionEndFlow(
+            step = sessionStep,
+            onStepChange = { sessionStep = it },
+            onFinished = {
+                sessionStep = SessionEndStep.None
+                // back to the idle screen, the next visitor starts fresh
+                navController.navigate(Screen.Welcome.route) {
+                    popUpTo(Screen.Welcome.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        )
+    }
+
+    if (showLogs) LogOverlay(onClose = { showLogs = false })
 }

@@ -1,5 +1,8 @@
 package com.ooredoo_robot_app.ui.idle
 
+import com.ooredoo_robot_app.logging.AppLog
+import com.ooredoo_robot_app.utils.SpeechMode
+import com.ooredoo_robot_app.utils.WakePhrase
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import android.Manifest
@@ -101,6 +104,8 @@ fun IdleScreen(
     onStart: () -> Unit = {},
     screenViewModel: IdleScreenViewModel = hiltViewModel(),
     voiceCommandViewModel: VoiceCommandViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
+    idleVoiceViewModel: IdleVoiceViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 ) {
     val context = LocalContext.current
@@ -170,7 +175,10 @@ fun IdleScreen(
         hasAudioPermission = isGranted
 
 //        if(isGranted) voiceCommandViewModel.startAudioListening(owner)
-        if (isGranted) voiceCommandViewModel.startIdleSpeechRecognition()
+        if (isGranted) {
+            if (SpeechMode.useRobotSdk) idleVoiceViewModel.startListening()
+            else voiceCommandViewModel.startIdleSpeechRecognition()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -194,8 +202,12 @@ fun IdleScreen(
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         } else {
             /* Start robot listening mode  */
-//            voiceCommandViewModel.startRobotListening() //FIXME (ROBOT) When you connect for robot hardware.
-            voiceCommandViewModel.startIdleSpeechRecognition()
+            // Home does not stop its microphone when it is left, so free it first
+            AppLog.d("Idle", "Listening for \"Hi Obot\", ${SpeechMode.description}")
+            if (voiceCommandViewModel.releaseMicrophone()) {
+                if (SpeechMode.useRobotSdk) idleVoiceViewModel.startListening()
+                else voiceCommandViewModel.startIdleSpeechRecognition()
+            }
         }
     }
 
@@ -210,20 +222,25 @@ fun IdleScreen(
         }
     }
 
-    // not tied to recognizedText, which changes while the microphone is being released
+    // not tied to the speech result, which can change while the microphone is being released
     val scope = rememberCoroutineScope()
     val leaveIdle: () -> Unit = {
         if (!isNavigatingHome) {
             isNavigatingHome = true
             scope.launch {
                 // leave only once the microphone is free for the next screen
+                idleVoiceViewModel.releaseMicrophone()
                 if (voiceCommandViewModel.releaseMicrophone()) {
                     voiceCommandViewModel.setIsFromIdle(false)
+                    idleVoiceViewModel.requestGreeting()
                     onStart()
                 } else {
                     // stay, keep listening for the wake word and let the visitor try again
                     isNavigatingHome = false
-                    if (hasAudioPermission) voiceCommandViewModel.startIdleSpeechRecognition()
+                    if (hasAudioPermission) {
+                        if (SpeechMode.useRobotSdk) idleVoiceViewModel.startListening()
+                        else voiceCommandViewModel.startIdleSpeechRecognition()
+                    }
                 }
             }
 //            voiceCommandViewModel.stopAudioListening(
@@ -238,27 +255,23 @@ fun IdleScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        idleVoiceViewModel.wakePhraseHeard.collect { leaveIdle() }
+    }
+
+    // Android recognizer (dev and qa)
     LaunchedEffect(recognizedText) {
-        Log.d("Idle_Screen","Inside idle screen $recognizedText")
-        val command = recognizedText.filter(Char::isLetterOrDigit)
-        Log.d("Idle_Screen","Command $command")
-        if ( listOf("hiobot","hiohbought").any { command.equals(it, ignoreCase = true) }) {
-
+        if (!SpeechMode.useRobotSdk && WakePhrase.matches(recognizedText)) {
+            AppLog.d("Idle", "\"Hi Obot\" recognized")
             leaveIdle()
-
-
-//            /* Here after recognizing, greeting words will heard */
-//            voiceCommandViewModel.speak("Hello!, Welcome to Ooredoo. How Can I help you?"/*FIXME with proper greeeting message.*/){
-//                /* If greeting finished, then we move leave the Idle screen. */
-//                leaveIdle()
-//            }
         }
     }
 
     DisposableEffect(voiceCommandViewModel) {
         onDispose {
 //            voiceCommandViewModel.stopRobotListening() //FIXME (ROBOT) When connecting to robot
-            voiceCommandViewModel.stopIdleSpeechRecognition()
+            if (SpeechMode.useRobotSdk) idleVoiceViewModel.stopListening()
+            else voiceCommandViewModel.stopIdleSpeechRecognition()
         }
     }
 

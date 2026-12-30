@@ -1,5 +1,10 @@
 package com.ooredoo_robot_app.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import com.ooredoo_robot_app.ui.logs.LocalOpenLogs
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -83,6 +88,7 @@ fun OoredooHeader(
                 contentDescription = stringResource(R.string.header_ooredoo_logo_description),
                 modifier = Modifier
                     .wrapContentSize()
+                    .onHeld(LocalOpenLogs.current)
                     .constrainAs(ooredooLogo) {
                         start.linkTo(parent.start, margin = sideMargin)
                         top.linkTo(parent.top)
@@ -473,6 +479,21 @@ fun OoredooHeaderPreview(){
     }
 }
 
+
+private const val HOLD_TO_OPEN_MS = 3_000L
+
+/** Calls [action] after a 3 second hold, so a visitor does not open the hidden logs by accident. */
+private fun Modifier.onHeld(action: () -> Unit): Modifier = pointerInput(action) {
+    awaitEachGesture {
+        awaitFirstDown().consume()
+        // null only when the finger is still down after the hold time
+        val released = withTimeoutOrNull(HOLD_TO_OPEN_MS) {
+            waitForUpOrCancellation()?.consume()
+            true
+        }
+        if (released == null) action()
+    }
+}
 
 /** White "Home" pill with a home icon. */
 @Composable

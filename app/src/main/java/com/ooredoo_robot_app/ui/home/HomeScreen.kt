@@ -1,8 +1,10 @@
 package com.ooredoo_robot_app.ui.home
 
+import com.ooredoo_robot_app.utils.SpeechMode
 import androidx.activity.ComponentActivity
 import android.widget.Toast
 import com.ooredoo_robot_app.ui.BotStatus
+import com.ooredoo_robot_app.ui.idle.IdleVoiceViewModel
 import com.ooredoo_robot_app.ui.rememberAudioListening
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -80,6 +82,8 @@ fun HomeScreen(
     // Activity-scoped: must be the same instance MainActivity collects `destinations` from.
     voiceCommandViewModel: VoiceCommandViewModel =
         hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
+    idleVoiceViewModel: IdleVoiceViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
     onOpenPlans: (String) -> Unit = {},
     onOpenAllServices: (isQuickExplore: Boolean) -> Unit = {_,->},
     onOpenBooths: () -> Unit = {},
@@ -118,6 +122,13 @@ fun HomeScreen(
 ////        voiceCommandViewModel.voiceError.collect {
 ////            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
 ////        }
+//    }
+
+//    LaunchedEffect(Unit) {
+//        idleVoiceViewModel.takePendingGreeting()?.let { greeting ->
+//            if (SpeechMode.useRobotSdk) idleVoiceViewModel.speakWithRobot(greeting)
+//            else voiceCommandViewModel.speak(greeting)
+//        }
 //    }
 
     LaunchedEffect(Unit) {

@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui
 
+import com.ooredoo_robot_app.logging.AppLog
 import com.ooredoo_robot_app.R
 import android.Manifest
 import android.content.Context
@@ -650,7 +651,7 @@ class VoiceCommandViewModel @Inject constructor(
     private fun initSpeechRecognizer() {
 
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            Log.e(TAG, "Speech recognition is unavailable")
+            AppLog.e(TAG, "Speech recognition is unavailable")
             return
         }
 
@@ -684,7 +685,7 @@ class VoiceCommandViewModel @Inject constructor(
 
                     _recognizedText.value = text
 
-                    Log.d(TAG, "Recognized text: $text")
+                    AppLog.d(TAG, "Recognized text: $text")
 
                     _isRecognizing.value = false
                     scheduleIdleRecognitionRestart()
@@ -692,7 +693,7 @@ class VoiceCommandViewModel @Inject constructor(
 
                 override fun onError(error: Int) {
                     _isRecognizing.value = false
-                    Log.e(TAG, "Speech recognition error: $error")
+                    AppLog.e(TAG, "Speech recognition error: $error")
                     if (error != SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                         scheduleIdleRecognitionRestart()
                     }
@@ -706,7 +707,7 @@ class VoiceCommandViewModel @Inject constructor(
                         ?.firstOrNull()
                         .orEmpty()
 
-                    Log.d(TAG, "Partial text: $text")
+                    AppLog.d(TAG, "Partial text: $text")
                 }
 
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -959,6 +960,7 @@ class VoiceCommandViewModel @Inject constructor(
             is Result.Error -> showError(result.error)
             is Result.Success -> when (val state = result.data) {
                 WebSocketConnectionState.Connected -> {
+                    AppLog.d(TAG, "Web socket connected")
 //                    _uiState.value = BaseUiState.Success(STATUS_OK, "Connected", state)
                     // Start listening only once the connection is established.
 
@@ -966,8 +968,10 @@ class VoiceCommandViewModel @Inject constructor(
                     onResult(true)
                     return true
                 }
-                is WebSocketConnectionState.Failed ->
+                is WebSocketConnectionState.Failed -> {
+                    AppLog.e(TAG, "Web socket failed: ${state.message}")
                     _uiState.value = BaseUiState.Error(STATUS_FAILED, state.message, state)
+                }
                 WebSocketConnectionState.Connecting,
                 WebSocketConnectionState.Disconnected,
                 is WebSocketConnectionState.Disconnecting ->
@@ -1686,6 +1690,7 @@ class VoiceCommandViewModel @Inject constructor(
 //    }
 
     private fun showError(error: Errors) {
+        AppLog.e(TAG, "Error: ${error.msg}")
         _uiState.value = BaseUiState.Error(
             status = (error as? Errors.RemoteError)?.code ?: STATUS_FAILED,
             msg = error.msg,
@@ -2619,7 +2624,7 @@ class VoiceCommandViewModel @Inject constructor(
 //        launch {
 //            try{
 //                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-//                    Log.e(TAG, "Speech recognition is unavailable")
+//                    AppLog.e(TAG, "Speech recognition is unavailable")
 //                    return@launch
 //                }
 //                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

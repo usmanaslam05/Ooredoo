@@ -94,6 +94,8 @@ object SpeechToTextUtils {
     }
 
     fun startListening() {
+        // Android recognition is for dev and qa only
+        if (SpeechMode.useRobotSdk) return
         if (!isInitialized || _state.value == SpeechToTextState.RELEASED) {
             Log.w(TAG, "Cannot listen: speech recognition is not initialized.")
             return

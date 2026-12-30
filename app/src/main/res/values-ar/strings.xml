@@ -229,4 +229,9 @@
     <string name="common_ok">حسنًا</string>
     <string name="agent_assist_requested">تم استدعاء فريق أوريدو لمساعدتك.</string>
     <string name="booths_recommended_title">موصى به لك</string>
+    <string name="logs_title">السجلات</string>
+    <string name="logs_clear">مسح</string>
+    <string name="logs_close">إغلاق</string>
+    <string name="sdk_starting">جارٍ تجهيز Obot…</string>
+    <string name="logs_copy">نسخ</string>
 </resources>

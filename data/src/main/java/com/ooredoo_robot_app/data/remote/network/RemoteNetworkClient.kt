@@ -21,6 +21,7 @@ import javax.inject.Singleton
 
 
 const val OoredooApiName = "OoredooApi"
+
 @Module
 @InstallIn(SingletonComponent::class)
 object RemoteNetworkClient {
@@ -49,9 +50,14 @@ object RemoteNetworkClient {
         gson: Gson,
         okHttpClient: OkHttpClient
     ): Retrofit{
+        // The shared client already adds the APIM key; only API calls are written to the log screen
+        val apiClient = okHttpClient.newBuilder()
+            .apply { if (BuildConfig.DEBUG) addInterceptor(ApiLogInterceptor()) }
+            .build()
+
         return Retrofit.Builder().baseUrl(BuildConfig.OOREDOO_DEV_URL).addConverterFactory(
             GsonConverterFactory.create(gson)
-        ).client(okHttpClient).build()
+        ).client(apiClient).build()
     }
 
     @Provides

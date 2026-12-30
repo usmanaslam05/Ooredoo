@@ -1,6 +1,9 @@
 package com.ooredoo_robot_app.data.remote.base
 
+import com.ooredoo_robot_app.data.BuildConfig
 import com.ooredoo_robot_app.domain.utils.Errors
+import com.ooredoo_robot_app.logging.AppLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import retrofit2.Response
 import java.io.IOException
@@ -39,6 +42,10 @@ abstract class BaseRemote {
                     return Result.Error(Errors.RemoteError(code = -1, msg = "${e.message}", cause = e.cause))
                 }
             } catch (e: Exception) {
+                // The call itself went through: this is mostly a response that does not match the model
+                if (BuildConfig.DEBUG && e !is CancellationException) {
+                    AppLog.e("Api", "FAILED to read the response: ${e.javaClass.simpleName}: ${e.message}")
+                }
                 return Result.Error(Errors.RemoteError(code = -1, msg = "${e.message}", cause = e.cause))
             }
         }

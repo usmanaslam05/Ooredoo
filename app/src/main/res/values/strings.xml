@@ -229,4 +229,9 @@
     <string name="voice_connection_lost">Connection lost. Please try again.</string>
     <string name="agent_assist_requested">Ooredoo team has been called to help you.</string>
     <string name="booths_recommended_title">Recommended for you</string>
+    <string name="logs_title">Logs</string>
+    <string name="logs_clear">Clear</string>
+    <string name="logs_close">Close</string>
+    <string name="sdk_starting">Getting Obot ready…</string>
+    <string name="logs_copy">Copy</string>
 </resources>

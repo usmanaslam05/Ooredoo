@@ -16,6 +16,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ooredoo_robot_app.OoredooApp
+import com.ooredoo_robot_app.SdkState
+import com.ooredoo_robot_app.ui.startup.SdkStartupScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
@@ -121,36 +126,42 @@ class MainActivity : ComponentActivity() {
         setContent {
             Ooredoo_Robot_AppTheme {
                 Surface(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                    val navController = rememberNavController()
-                    LaunchedEffect(navController) {
-                        voiceCommandViewModel.destinations.collect { destination ->
-                            val route = when (destination) {
-                                VoiceCommandDestination.HOME ->
-                                    Screen.Home.route
-                                VoiceCommandDestination.BOOTHS ->
-                                    Screen.Booths.route
-                                VoiceCommandDestination.SCHEDULE ->
-                                    Screen.Schedule.route
-                                VoiceCommandDestination.WELCOME ->
-                                    Screen.Welcome.route
-                                VoiceCommandDestination.UNKNOWN ->
-                                    null
+                    // Nothing that depends on the Robot SDK starts before the SDK has answered
+                    val sdkState by OoredooApp.sdkState.collectAsStateWithLifecycle()
+                    if (sdkState == SdkState.Starting) {
+                        SdkStartupScreen()
+                    } else {
+                        val navController = rememberNavController()
+                        LaunchedEffect(navController) {
+                            voiceCommandViewModel.destinations.collect { destination ->
+                                val route = when (destination) {
+                                    VoiceCommandDestination.HOME ->
+                                        Screen.Home.route
+                                    VoiceCommandDestination.BOOTHS ->
+                                        Screen.Booths.route
+                                    VoiceCommandDestination.SCHEDULE ->
+                                        Screen.Schedule.route
+                                    VoiceCommandDestination.WELCOME ->
+                                        Screen.Welcome.route
+                                    VoiceCommandDestination.UNKNOWN ->
+                                        null
 
-                                VoiceCommandDestination.ALL_SERVICES -> {
-                                    Screen.AllServices.route
+                                    VoiceCommandDestination.ALL_SERVICES -> {
+                                        Screen.AllServices.route
+                                    }
+                                    VoiceCommandDestination.SERVICE_PLANS -> {
+                                        Screen.Plans.createRoute("Home_Internet")
+                                    }
                                 }
-                                VoiceCommandDestination.SERVICE_PLANS -> {
-                                    Screen.Plans.createRoute("Home_Internet")
-                                }
-                            }
-                            if (route != null && navController.currentDestination?.route != route) {
-                                navController.navigate(route) {
-                                    launchSingleTop = true
+                                if (route != null && navController.currentDestination?.route != route) {
+                                    navController.navigate(route) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             }
                         }
+                        AppNavGraph(navController = navController)
                     }
-                    AppNavGraph(navController = navController)
                 }
             }
         }
