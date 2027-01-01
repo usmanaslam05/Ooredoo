@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.OoredooApp
 import com.ooredoo_robot_app.SdkState
 import com.ooredoo_robot_app.ui.startup.SdkStartupScreen
+import com.ooredoo_robot_app.ui.robot.FakeRobotPanel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity() {
                         }
                         AppNavGraph(navController = navController)
                     }
+                    FakeRobotPanel() // dev builds only
                 }
             }
         }

@@ -49,8 +49,9 @@ private val IndustryHighlights = listOf(
 )
 
 /**
- * Cards shown for each booth, as in the mock-ups.
- * FIXME: booths without their own design reuse the industry cards, the texts must come from Ooredoo.
+ * Cards shown for each booth, as in the mock-ups. A booth without its own has none: another booth's
+ * facts are never shown for it.
+ * FIXME: the texts must come from Ooredoo.
  */
 fun highlightsFor(boothId: String): List<BoothHighlight> = when (boothId) {
     "gpu_bar" -> listOf(
@@ -61,12 +62,18 @@ fun highlightsFor(boothId: String): List<BoothHighlight> = when (boothId) {
         highlight(R.string.booth_highlight_qkd, R.string.booth_highlight_qkd_body, R.drawable.ic_booth_chip),
         highlight(R.string.booth_highlight_qsafe, R.string.booth_highlight_qsafe_body, R.drawable.ic_booth_shield)
     )
-    else -> IndustryHighlights
+    "qatar_industries" -> IndustryHighlights
+    else -> emptyList()
 }
 
 /** "What you can explore": cards that scroll sideways. */
 @Composable
 fun ExploreHighlights(highlights: List<BoothHighlight>, modifier: Modifier = Modifier) {
+    if (highlights.isEmpty()) {
+        // still placed, what is below is constrained to it
+        Box(modifier)
+        return
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.md)

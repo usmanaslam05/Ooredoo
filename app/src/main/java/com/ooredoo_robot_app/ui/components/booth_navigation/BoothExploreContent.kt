@@ -25,42 +25,57 @@ fun BoothExploreContent(
     modifier: Modifier = Modifier,
     onCloseRecommended: () -> Unit = {},
     onStartRecommended: () -> Unit = {},
-    location: MapLocation = MapLocation()
+    location: MapLocation = MapLocation(),
+    visitedIds: List<String> = emptyList(),
+    blockedId: String? = null,
+    hereId: String? = null
 ) {
     val preview = destinations.firstOrNull { it.id == state.previewId }
     val stops = state.route.mapNotNull { id -> destinations.firstOrNull { it.id == id } }
     val showPanel = preview == null && !state.showRecommended && state.isRoutePanelVisible && stops.isNotEmpty()
     val showTourCards = preview == null && !showPanel && !state.showRecommended
 
+    val mapImages = rememberBoothMapImages()
+    val showList = state.showList || mapImages == null
+
     ConstraintLayout(modifier = modifier.fillMaxSize()) {
         val (mapRef, tourRef, overlayRef) = createRefs()
 
         val mainModifier = Modifier.constrainAs(mapRef) {
             top.linkTo(parent.top)
-            bottom.linkTo(if (showTourCards) tourRef.top else parent.bottom, margin = if (showTourCards) 24.dp else 0.dp)
+            when {
+                showTourCards -> bottom.linkTo(tourRef.top, margin = 24.dp)
+                // the list ends above the panel, so its last rows can be reached; the map lies under it
+                showList -> bottom.linkTo(overlayRef.top, margin = 24.dp)
+                else -> bottom.linkTo(parent.bottom)
+            }
             start.linkTo(parent.start)
             end.linkTo(parent.end)
             width = Dimension.fillToConstraints
             height = Dimension.fillToConstraints
         }
 
-        if (state.showList) {
+        if (showList) {
             DestinationListPanel(
                 destinations = destinations,
                 route = state.route,
                 onDestinationClick = onDestinationClick,
-                onMapClick = { onListToggle(false) },
+                onMapClick = if (mapImages == null) null else ({ onListToggle(false) }),
                 modifier = mainModifier
             )
         } else {
             BoothMap(
+                images = requireNotNull(mapImages),
                 destinations = destinations,
                 previewId = state.previewId,
                 route = state.route,
                 onDestinationClick = onDestinationClick,
                 onListClick = { onListToggle(true) },
                 modifier = mainModifier,
-                location = location
+                location = location,
+                highlightedIds = state.highlightedIds,
+                visitedIds = visitedIds,
+                blockedId = blockedId
             )
         }
 
@@ -101,7 +116,8 @@ fun BoothExploreContent(
                     onDetailsClick = { onDetailsClick(preview.id) },
                     onCloseClick = onClosePreview,
                     modifier = overlayModifier,
-                    footer = if (stops.isEmpty()) null else ({ routePanel(Modifier) })
+                    footer = if (stops.isEmpty()) null else ({ routePanel(Modifier) }),
+                    isHere = preview.id == hereId
                 )
             } else if (state.showRecommended) {
                 RecommendedTourPanel(

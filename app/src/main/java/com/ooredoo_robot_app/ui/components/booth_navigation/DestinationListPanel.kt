@@ -32,7 +32,8 @@ fun DestinationListPanel(
     destinations: List<BoothDestination>,
     route: List<String>,
     onDestinationClick: (String) -> Unit,
-    onMapClick: () -> Unit,
+    /** Null when there is no map to return to. */
+    onMapClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val colors = OoredooTheme.colors
@@ -60,7 +61,9 @@ fun DestinationListPanel(
                     color = colors.onBackgroundMuted
                 )
             }
-            BoothButton(stringResource(R.string.booth_map_view), onMapClick, outlined = true, compact = true)
+            onMapClick?.let {
+                BoothButton(stringResource(R.string.booth_map_view), it, outlined = true, compact = true)
+            }
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {

@@ -10,4 +10,8 @@ class GetPlansByNameUseCase(
 ) : RemoteBaseUseCase<List<String>, Result<PlansCatalog>> {
     override suspend fun invoke(params: List<String>): Result<PlansCatalog> =
         repository.getPlansByName(params)
+
+    /** Showcases are not product plans, they come from their own list. */
+    suspend fun showcases(names: List<String>): Result<PlansCatalog> =
+        repository.getShowcasesByName(names)
 }

@@ -21,6 +21,10 @@ fun shortNameRes(destination: BoothDestination): Int = when (destination.id) {
     "flow_cpaas" -> R.string.booth_flow_short
     "quantum_safe" -> R.string.booth_quantum_short
     "qatar_industries" -> R.string.booth_industries_short
+    "startup_1" -> R.string.booth_startup1_short
+    "startup_2" -> R.string.booth_startup2_short
+    "startup_3" -> R.string.booth_startup3_short
+    "startup_4" -> R.string.booth_startup4_short
     else -> destination.nameRes
 }
 
@@ -42,7 +46,11 @@ private val Doors = mapOf(
     "edge_ai" to Door(Offset(562f, 345f), 3),
     "flow_cpaas" to Door(Offset(510f, 660f), 1),
     "quantum_safe" to Door(Offset(597f, 529f), 2),
-    "qatar_industries" to Door(Offset(716f, 407f), 3)
+    "qatar_industries" to Door(Offset(716f, 407f), 3),
+    "startup_1" to Door(Offset(110f, 598f), 0),
+    "startup_2" to Door(Offset(200f, 656f), 0),
+    "startup_3" to Door(Offset(290f, 714f), 0),
+    "startup_4" to Door(Offset(380f, 772f), 0)
 )
 
 fun doorOf(id: String): Offset = Doors[id]?.at ?: RobotStart

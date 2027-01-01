@@ -48,7 +48,9 @@ fun DestinationPreviewCard(
     onDetailsClick: () -> Unit,
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null
+    footer: (@Composable () -> Unit)? = null,
+    /** The robot is known to stand at this destination. */
+    isHere: Boolean = false
 ) {
     val colors = OoredooTheme.colors
     val spacing = OoredooTheme.spacing
@@ -96,6 +98,14 @@ fun DestinationPreviewCard(
                         color = colors.onBackgroundMuted,
                         modifier = Modifier.padding(top = 6.dp)
                     )
+                    if (isHere) {
+                        BoothStatusPill(
+                            text = stringResource(R.string.booth_already_here),
+                            tone = BoothTone.Success,
+                            showCheck = true,
+                            modifier = Modifier.padding(top = spacing.md)
+                        )
+                    }
                     Spacer(Modifier.height(spacing.xl))
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         val buttonModifier = Modifier.widthIn(min = ButtonMinWidth)

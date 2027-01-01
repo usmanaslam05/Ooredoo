@@ -158,7 +158,18 @@ fun BoothNavigationMap(
 
                 drawImage(plain, dstOffset = dstOffset, dstSize = dstSize)
 
+                destinations.filter { it.isDrawn }.forEach { station ->
+                    val index = stops.indexOf(station.id)
+                    val fill = when {
+                        index < 0 -> Color.White
+                        stopStatus(index, visitedCount) == StopStatus.Visited -> BoothTone.Success.background
+                        else -> primary
+                    }
+                    drawStation(outlinePath(station.outline.map(::place)), fill, CardBorder, 2f * line)
+                }
+
                 route.forEachIndexed { index, destination ->
+                    if (destination.isDrawn) return@forEachIndexed
                     val outline = Path().apply {
                         destination.outline.map(::place).forEachIndexed { i, p ->
                             if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)

@@ -13,6 +13,8 @@ data class BoothRouteState(
     val step: BoothStep = BoothStep.Explore,
     val showList: Boolean = false,
     val previewId: String? = null,
+    /** Asked about by voice: shown on the map, but not stops until the visitor adds them. */
+    val highlightedIds: List<String> = emptyList(),
     val detailsId: String? = null,
     val route: List<String> = emptyList(),
     val isRoutePanelVisible: Boolean = false,
@@ -22,9 +24,12 @@ data class BoothRouteState(
     val showResumePrompt: Boolean = false
 ) {
     /** The screen was opened: with stops already selected, ask before going on, see [showResumePrompt]. */
-    fun onReturn() =
-        if (route.isEmpty()) this
-        else copy(showResumePrompt = true, showList = false, showRecommended = false, previewId = null, detailsId = null)
+    fun onReturn(): BoothRouteState {
+        // what was asked about by voice belongs to the previous visit
+        val fresh = copy(highlightedIds = emptyList())
+        return if (route.isEmpty()) fresh
+        else fresh.copy(showResumePrompt = true, showList = false, showRecommended = false, previewId = null, detailsId = null)
+    }
 
     /** The stops are shown again, also when their panel was closed before leaving. */
     fun continueTour() = copy(showResumePrompt = false, isRoutePanelVisible = true)
@@ -33,6 +38,17 @@ data class BoothRouteState(
 
     fun preview(id: String) = copy(previewId = id, showList = false, showRecommended = false)
 
+    /** One destination opens its preview, several are only highlighted so the visitor can choose. */
+    fun show(ids: List<String>) = copy(
+        step = BoothStep.Explore,
+        highlightedIds = ids,
+        previewId = ids.singleOrNull(),
+        detailsId = null,
+        showList = false,
+        showRecommended = false,
+        showResumePrompt = false
+    )
+
     fun openRecommended() = copy(showRecommended = true, showList = false, previewId = null)
 
     fun closeRecommended() = copy(showRecommended = false)
@@ -40,12 +56,27 @@ data class BoothRouteState(
     fun startRecommended(ids: List<String>) =
         copy(route = ids, showRecommended = false, isRoutePanelVisible = true, step = BoothStep.Ready)
 
-    fun closePreview() = copy(previewId = null)
+    /** The robot is already guiding to [ids], asked by voice or by a tour: show them as the route. */
+    fun follow(ids: List<String>) = copy(
+        route = ids,
+        isRoutePanelVisible = true,
+        showResumePrompt = false,
+        showList = false,
+        showRecommended = false,
+        previewId = null
+    )
+
+    /** Closing the only highlighted destination removes its highlight, a choice of several stays. */
+    fun closePreview() = copy(
+        previewId = null,
+        highlightedIds = if (highlightedIds.size == 1) emptyList() else highlightedIds
+    )
 
     /** A destination is added once; its position is its stop number. */
     fun addToRoute(id: String) = copy(
         route = if (id in route) route else route + id,
         previewId = null,
+        highlightedIds = highlightedIds - id,
         isRoutePanelVisible = true
     )
 

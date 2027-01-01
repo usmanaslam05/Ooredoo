@@ -10,4 +10,6 @@ interface PlansRepository {
 
     /** Consumer plans with these names, in the same order. Fails only when none could be loaded. */
     suspend fun getPlansByName(names: List<String>): Result<PlansCatalog>
+    /** The business showcases of these names, in the order asked for. */
+    suspend fun getShowcasesByName(names: List<String>): Result<PlansCatalog>
 }

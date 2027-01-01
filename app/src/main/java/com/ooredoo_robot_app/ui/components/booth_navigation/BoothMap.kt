@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.components.booth_navigation
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,9 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,7 +79,7 @@ private val MapFloor = Color(0xFFEFEFEF)
  */
 /**
  * The robot marker of the map, and what the dev build needs to set it by hand.
- * [position] is in map image pixels, null = the start point. While [onMapPoint] is set,
+ * [position] is in map image pixels, null = unknown, no marker. While [onMapPoint] is set,
  * a tap reports the point instead of selecting a booth.
  */
 data class MapLocation(
@@ -88,19 +91,47 @@ data class MapLocation(
     val onMapPoint: ((Offset) -> Unit)? = null
 )
 
+/** The pictures of the map. */
+class BoothMapImages(
+    val normal: ImageBitmap,
+    val highlighted: ImageBitmap,
+    val visited: ImageBitmap,
+    val robot: ImageBitmap
+)
+
+/** Null when the map cannot be loaded, the destinations are then offered as a list only. */
+@Composable
+fun rememberBoothMapImages(): BoothMapImages? {
+    val resources = LocalContext.current.resources
+    return remember(resources) {
+        fun load(id: Int) = ImageBitmap.imageResource(resources, id)
+        runCatching {
+            BoothMapImages(
+                normal = load(R.drawable.img_booth_map),
+                highlighted = load(R.drawable.img_booth_map_selected),
+                visited = load(R.drawable.img_booth_map_visited),
+                robot = load(R.drawable.img_booth_obot)
+            )
+        }.onFailure { Log.e("BoothMap", "The booth map cannot be loaded", it) }.getOrNull()
+    }
+}
+
 @Composable
 fun BoothMap(
+    images: BoothMapImages,
     destinations: List<BoothDestination>,
     previewId: String?,
     route: List<String>,
     onDestinationClick: (String) -> Unit,
     onListClick: () -> Unit,
     modifier: Modifier = Modifier,
-    location: MapLocation = MapLocation()
+    location: MapLocation = MapLocation(),
+    highlightedIds: List<String> = emptyList(),
+    visitedIds: List<String> = emptyList(),
+    blockedId: String? = null
 ) {
-    val normal = ImageBitmap.imageResource(R.drawable.img_booth_map)
-    val highlighted = ImageBitmap.imageResource(R.drawable.img_booth_map_selected)
-    val robot = ImageBitmap.imageResource(R.drawable.img_booth_obot)
+    val primary = OoredooTheme.colors.primary
+    val previewEdge = OoredooTheme.colors.onBackground
     val onMapPoint by rememberUpdatedState(location.onMapPoint)
     var zoom by remember { mutableFloatStateOf(MinZoom) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -164,16 +195,31 @@ fun BoothMap(
                 val dstSize = IntSize(size.width.roundToInt(), (BoothMapHeight * scale).roundToInt())
                 val dstOffset = IntOffset(0, top.roundToInt())
 
-                drawImage(normal, dstOffset = dstOffset, dstSize = dstSize)
+                drawImage(images.normal, dstOffset = dstOffset, dstSize = dstSize)
 
-                destinations.filter { it.id == previewId || it.id in route }.forEach { destination ->
-                    val path = Path().apply {
-                        destination.outline.map(::place).forEachIndexed { i, p ->
-                            if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                // obstructed, then visited, then previewed or selected
+                destinations.forEach { destination ->
+                    val id = destination.id
+                    val isBlocked = id == blockedId
+                    val isVisited = id in visitedIds
+                    val isMarked = id == previewId || id in route || id in highlightedIds
+                    val path = outlinePath(destination.outline.map(::place))
+                    if (destination.isDrawn) {
+                        val fill = when {
+                            isBlocked -> BoothTone.Warning.background
+                            isVisited -> BoothTone.Success.background
+                            isMarked -> primary
+                            else -> Color.White
                         }
-                        close()
+                        drawStation(path, fill, LineGrey, 2f * scale)
+                    } else if (isBlocked) {
+                        drawStation(path, BoothTone.Warning.background, BoothTone.Warning.content, 2f * scale)
+                    } else if (isVisited || isMarked) {
+                        val image = if (isVisited) images.visited else images.highlighted
+                        clipPath(path) { drawImage(image, dstOffset = dstOffset, dstSize = dstSize) }
                     }
-                    clipPath(path) { drawImage(highlighted, dstOffset = dstOffset, dstSize = dstSize) }
+                    // tells the previewed one from those already selected
+                    if (id == previewId) drawPath(path, previewEdge, style = Stroke(4f * scale))
                 }
 
                 // planned connections, in stop order
@@ -185,18 +231,27 @@ fun BoothMap(
 
                 stops.forEachIndexed { index, destination ->
                     val centre = place(destination.badge)
-                    val number = textMeasurer.measure((index + 1).toString(), badgeStyle)
+                    val number = when {
+                        destination.id == blockedId ->
+                            textMeasurer.measure("!", badgeStyle.copy(color = BoothTone.Warning.content))
+                        destination.id in visitedIds ->
+                            textMeasurer.measure("\u2713", badgeStyle.copy(color = BoothTone.Success.content))
+                        else -> textMeasurer.measure((index + 1).toString(), badgeStyle)
+                    }
                     drawCircle(Color.White, radius = 17f * scale, center = centre)
                     drawText(number, topLeft = centre - Offset(number.size.width / 2f, number.size.height / 2f))
                 }
 
-                val at = place(location.position ?: RobotStart)
-                val robotSize = (72f * scale).roundToInt()
-                drawImage(
-                    robot,
-                    dstOffset = IntOffset((at.x - robotSize / 2f).roundToInt(), (at.y - robotSize / 2f).roundToInt()),
-                    dstSize = IntSize(robotSize, robotSize)
-                )
+                // an unknown location is not shown
+                location.position?.let { position ->
+                    val at = place(position)
+                    val robotSize = (72f * scale).roundToInt()
+                    drawImage(
+                        images.robot,
+                        dstOffset = IntOffset((at.x - robotSize / 2f).roundToInt(), (at.y - robotSize / 2f).roundToInt()),
+                        dstSize = IntSize(robotSize, robotSize)
+                    )
+                }
             }
         }
 

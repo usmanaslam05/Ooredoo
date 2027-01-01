@@ -79,6 +79,35 @@ class PlansRepositoryImpl(
     }
 
     /** Business: the showcases behind one tile, shown like plans. */
+    override suspend fun getShowcasesByName(names: List<String>): Result<PlansCatalog> =
+        try {
+            when (val result = getResult { planApi.getB2bShowcases() }) {
+                is Result.Error -> result
+                is Result.Success -> {
+                    val response = result.data
+                    if (response.isSuccess) {
+                        val all = response.data.orEmpty()
+                        val showcases = names.mapNotNull { name ->
+                            all.firstOrNull {
+                                it.shortTitle.equals(name, ignoreCase = true) || it.title.equals(name, ignoreCase = true)
+                            }
+                        }.distinct()
+                        Result.Success(showcases.toBusinessCatalog(NAMED_PLANS_TITLE))
+                    } else {
+                        Result.Error(
+                            Errors.RemoteError(
+                                code = response.statusCode?.toIntOrNull() ?: -1,
+                                msg = response.message.orEmpty(),
+                                cause = null
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (exception: Exception) {
+            Result.Error(Errors.UnknownError(exception))
+        }
+
     private suspend fun loadBusinessShowcases(category: String): Result<PlansCatalog> =
         when (val result = getResult { planApi.getB2bShowcases() }) {
             is Result.Error -> result

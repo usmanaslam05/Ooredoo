@@ -96,6 +96,9 @@ import com.ooredoo_robot_app.data.remote.http.mapper.plans.planRequestFromJson
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_AUDIO_DELTA
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_OPEN_SECTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_DESTINATIONS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.BOOTH_SECTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FALLBACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
@@ -117,8 +120,13 @@ import com.ooredoo_robot_app.data.remote.http.mapper.agent.tourUpdateFromJson
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.ToolCommand
 import com.ooredoo_robot_app.domain.remote.web_socket_copy.model.TourUpdate
 import com.ooredoo_robot_app.ui.robot.DriveResult
-import com.ooredoo_robot_app.ui.robot.RobotNavigator
 import com.ooredoo_robot_app.ui.robot.TOUR_STOPS
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothCatalog
+import com.ooredoo_robot_app.ui.robot.DriveStatus
+import com.ooredoo_robot_app.ui.robot.GuidanceState
+import com.ooredoo_robot_app.ui.robot.robotNavigator
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_BLOCKED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_RESUMED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
@@ -341,10 +349,33 @@ class VoiceCommandViewModel @Inject constructor(
     private var messagesJob: Job? = null
 
     /* Voice navigation and tours */
-    private val navigator = RobotNavigator()
+    private val navigator = robotNavigator()
     private var driveJob: Job? = null
     private var stopDrivingJob: Job? = null
-    private var tourStops: List<String> = emptyList()
+    private val _guidance = MutableStateFlow(GuidanceState())
+    val guidance: StateFlow<GuidanceState> = _guidance.asStateFlow()
+
+    /* Places the robot arrived at in this session, by name; kept after the tour or drive ends */
+    private val _visitedBooths = MutableStateFlow<Set<String>>(emptySet())
+    val visitedBooths: StateFlow<Set<String>> = _visitedBooths.asStateFlow()
+
+    /* Where the robot is known to stand: set by an arrival, unknown again once it drives */
+    private val _robotAt = MutableStateFlow<String?>(null)
+    val robotAt: StateFlow<String?> = _robotAt.asStateFlow()
+
+    /* ui.show_destinations: kept until the booth screen has shown them */
+    private val _shownDestinations = MutableStateFlow<List<String>>(emptyList())
+    val shownDestinations: StateFlow<List<String>> = _shownDestinations.asStateFlow()
+
+    /* A solution's "Navigate to booth": the map opens with its preview, the robot does not move */
+    fun showBooth(name: String) {
+        _shownDestinations.value = listOf(name)
+        _destinationChannel.trySend(VoiceCommandDestination.BOOTHS)
+    }
+
+    fun onDestinationsShown() {
+        _shownDestinations.value = emptyList()
+    }
 
     /* booths.recommend -> ui.recommendations */
     private val _recommendedBooths = MutableStateFlow<List<String>>(emptyList())
@@ -534,6 +565,7 @@ class VoiceCommandViewModel @Inject constructor(
             sendToolResult(command.callId, DriveResult.Failed(null))
             return
         }
+        _guidance.value = GuidanceState(stops = listOf(command.destination), status = DriveStatus.Moving)
         drive(command.destination, VOICE_DRIVE_TIMEOUT_MS) { sendToolResult(command.callId, it) }
     }
 
@@ -562,21 +594,25 @@ class VoiceCommandViewModel @Inject constructor(
             }
             // only these stops are driven, the other robot's are already left out
             "started" -> {
-                tourStops = tour.stops
-                tourStops.firstOrNull()?.let { driveToStop(1, it) }
+                _guidance.value = GuidanceState(stops = tour.stops, isTour = true)
+                tour.stops.firstOrNull()?.let { driveToStop(1, it) }
             }
             "continue" -> tour.next?.let { driveToStop(tour.stop, it) }
-            "paused" -> viewModelScope.launch { navigator.pause() }
-            "resumed" -> viewModelScope.launch { navigator.resume() }
-            "ended" -> {
-                tourStops = emptyList()
-                stopDriving()
+            "paused" -> {
+                _guidance.update { it.paused() }
+                viewModelScope.launch { navigator.pause() }
             }
+            "resumed" -> {
+                _guidance.update { it.resumed() }
+                viewModelScope.launch { navigator.resume() }
+            }
+            "ended" -> endGuidance()
         }
     }
 
     private fun driveToStop(stop: Int, name: String) {
-        val stops = tourStops
+        val stops = _guidance.value.stops
+        _guidance.update { it.movingTo(stop) }
         drive(name, TOUR_DRIVE_TIMEOUT_MS) { result ->
             val destination = JSONObject().put("destination", name)
             when (result) {
@@ -597,10 +633,35 @@ class VoiceCommandViewModel @Inject constructor(
     /** One drive at a time: a new destination replaces the one being driven to. */
     private fun drive(destination: String, timeoutMs: Long, onResult: (DriveResult) -> Unit) {
         stopDriving()
+        // already there: no movement is needed
+        if (destination.equals(_robotAt.value, ignoreCase = true)) {
+            _guidance.update { it.finished(DriveResult.Arrived) }
+            _visitedBooths.update { it + destination }
+            onResult(DriveResult.Arrived)
+            return
+        }
+        _robotAt.value = null
         driveJob = viewModelScope.launch {
             stopDrivingJob?.join()
-            onResult(navigator.driveTo(destination, timeoutMs))
+            val result = navigator.driveTo(destination, timeoutMs) { onBlocked(destination, it) }
+            _guidance.update { it.finished(result) }
+            if (result == DriveResult.Arrived) {
+                _visitedBooths.update { it + destination }
+                _robotAt.value = destination
+            }
+            onResult(result)
         }
+    }
+
+    private fun onBlocked(destination: String, isBlocked: Boolean) {
+        _guidance.update { it.blocked(isBlocked) }
+        if (isBlocked) sendRobotEvent(NAVIGATION_BLOCKED, JSONObject().put("destination", destination))
+        else sendRobotEvent(NAVIGATION_RESUMED, JSONObject())
+    }
+
+    private fun endGuidance() {
+        stopDriving()
+        _guidance.value = GuidanceState()
     }
 
     private fun stopDriving() {
@@ -1167,7 +1228,7 @@ class VoiceCommandViewModel @Inject constructor(
                                             }
                                             VoiceCommandDestination.HOME
                                         }
-//                                    "booth", "booths" -> VoiceCommandDestination.BOOTHS
+                                        "booth", "booths" -> VoiceCommandDestination.BOOTHS
 //                                    "schedule" -> VoiceCommandDestination.SCHEDULE
                                         ALL_SERVICES -> VoiceCommandDestination.ALL_SERVICES
                                         PLAN, PLANS -> VoiceCommandDestination.SERVICE_PLANS
@@ -1251,7 +1312,10 @@ class VoiceCommandViewModel @Inject constructor(
                                             _planRequest.value = null
                                             clearPlanComparison()
                                             _recommendedBooths.value = emptyList()
-                                            tourStops = emptyList()
+                                            endGuidance()
+                                            onDestinationsShown()
+                                            _visitedBooths.value = emptySet()
+                                            _robotAt.value = null
                                             skipSectionCards = false
                                             _isSessionEndDetected.value = ""
                                             _sessionEndReason.value = null
@@ -1385,7 +1449,34 @@ class VoiceCommandViewModel @Inject constructor(
                                 message.event.equals(AGENT_NAVIGATION, ignoreCase = true) -> {
                                     val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
                                         .getOrDefault("")
-                                    if (status == "cancelled" || status == "timeout") stopDriving()
+                                    if (status == "cancelled" || status == "timeout") endGuidance()
+                                }
+
+                                /* The visitor asked by voice to see a section of the app */
+                                message.event.equals(AGENT_OPEN_SECTION, ignoreCase = true) -> {
+                                    val section = runCatching { JSONObject(message.payload.orEmpty()).optString("section") }
+                                        .getOrDefault("")
+                                    if (section == BOOTH_SECTION) {
+                                        _destinationChannel.send(VoiceCommandDestination.BOOTHS)
+                                    } else {
+                                        Log.w(TAG, "ui.open_section with unknown section: '$section'")
+                                    }
+                                }
+
+                                /* The visitor asked about places by voice: show them, nothing is driven.
+                                   Names that are not booths of ours are left out. */
+                                message.event.equals(AGENT_SHOW_DESTINATIONS, ignoreCase = true) -> {
+                                    val names = runCatching {
+                                        val array = JSONObject(message.payload.orEmpty()).getJSONArray("destinations")
+                                        List(array.length()) { array.optString(it) }
+                                    }.getOrDefault(emptyList())
+                                    val known = names.filter { BoothCatalog.findByName(it) != null }
+                                    if (known.isEmpty()) {
+                                        Log.w(TAG, "ui.show_destinations without a known booth: $names")
+                                    } else {
+                                        _shownDestinations.value = known
+                                        _destinationChannel.send(VoiceCommandDestination.BOOTHS)
+                                    }
                                 }
 
                                 message.event.equals(AGENT_TOUR, ignoreCase = true) -> {

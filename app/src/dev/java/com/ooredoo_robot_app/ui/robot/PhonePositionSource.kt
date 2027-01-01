@@ -64,10 +64,8 @@ class PhonePositionSource(context: Context) : PositionSource {
     private var spot = 0
 
     override fun moveToNextSpot() {
-//        spot = (spot + 1) % TestSpots.size
-//        position.value = TestSpots[spot]
-
-        position.value = RobotPosition(10.0,2.0)
+        spot = (spot + 1) % TestSpots.size
+        position.value = TestSpots[spot]
     }
 
     override fun positions(): Flow<RobotPosition> = callbackFlow {

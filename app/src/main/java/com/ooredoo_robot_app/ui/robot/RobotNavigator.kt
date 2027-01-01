@@ -4,6 +4,7 @@ import android.util.Log
 import com.csjbot.sdk.core.NavigationState
 import com.csjbot.sdk.core.RobotSDK
 import com.csjbot.sdk.core.error.RobotError
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -12,8 +13,8 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-// FIXME: fill with the booth names of the full tour, spelt as on the robot's map. Empty = no tour.
-val TOUR_STOPS = emptyList<String>()
+// FIXME: mock booth names until Ooredoo provides the final list
+val TOUR_STOPS = BoothCatalog.destinations.map { it.robotName }
 
 sealed interface DriveResult {
     data object Arrived : DriveResult
@@ -21,10 +22,24 @@ sealed interface DriveResult {
     data class Failed(val errorCode: Int?) : DriveResult
 }
 
-/** Drives the robot to a named point of its map through the robot SDK. */
-class RobotNavigator {
+/** Drives the robot to a named point of its map. Which one is used depends on the build, see robotNavigator(). */
+interface RobotNavigator {
 
-    suspend fun driveTo(point: String, timeoutMs: Long): DriveResult = try {
+    /** [onBlocked] is called when the way gets blocked and again when it is clear. */
+    suspend fun driveTo(point: String, timeoutMs: Long, onBlocked: (Boolean) -> Unit = {}): DriveResult
+
+    suspend fun stop()
+
+    suspend fun pause()
+
+    suspend fun resume()
+}
+
+/** Through the robot SDK. */
+class SdkRobotNavigator : RobotNavigator {
+
+    // FIXME: onBlocked is not reported yet, how the SDK tells has to be checked on the robot
+    override suspend fun driveTo(point: String, timeoutMs: Long, onBlocked: (Boolean) -> Unit): DriveResult = try {
         coroutineScope {
             // subscribed before goTo: the previous ARRIVED stays latched until a new move starts
             val outcome = async(start = CoroutineStart.UNDISPATCHED) {
@@ -58,11 +73,11 @@ class RobotNavigator {
         DriveResult.Failed(null)
     }
 
-    suspend fun stop() = run("cancel") { RobotSDK.navigation.cancel() }
+    override suspend fun stop() = run("cancel") { RobotSDK.navigation.cancel() }
 
-    suspend fun pause() = run("pause") { RobotSDK.navigation.pause() }
+    override suspend fun pause() = run("pause") { RobotSDK.navigation.pause() }
 
-    suspend fun resume() = run("resume") { RobotSDK.navigation.resume() }
+    override suspend fun resume() = run("resume") { RobotSDK.navigation.resume() }
 
     private suspend fun run(action: String, call: suspend () -> Result<Unit>) {
         try {

@@ -66,7 +66,8 @@ fun PlanCard(
     onQrClick: () -> Unit = {},
     isSwitchLayout: Boolean,
     isRecommended: Boolean = false,   // red "Recommended" tag on the top border
-    isHighlighted: Boolean = true    // red border + check mark (selected)
+    isHighlighted: Boolean = true,   // red border + check mark (selected)
+    viewLabel: String? = null,       // replaces "View plan"
 )
 {
     if(isSwitchLayout){
@@ -329,7 +330,7 @@ fun PlanCard(
 //                }
                 ) {
                     Text(
-                        text = stringResource(R.string.plan_view_plan),
+                        text = viewLabel ?: stringResource(R.string.plan_view_plan),
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White
                     )

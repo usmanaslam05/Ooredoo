@@ -56,6 +56,7 @@ import androidx.constraintlayout.compose.Dimension
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ooredoo_robot_app.R
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothCatalog
 import com.ooredoo_robot_app.base.BaseUiState
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.domain.remote.http.model.all_services.AllServiceIcon
@@ -199,7 +200,7 @@ fun ServicesScreen(
         if (request != null) {
             showQuickExplore = false
             selectedTab = AccountType.Personal
-            plansViewModel.loadPlansByName(request.names)
+            plansViewModel.loadPlansByName(request.names, request.source == "showcases")
         } else selectedServiceId?.let {
             plansViewModel.loadPlans(
                 category = it,
@@ -406,6 +407,10 @@ fun ServicesScreen(
                 // a new service starts with fresh plan tabs and sheets
                 key(serviceId, planRequest?.id) {
                     PlansContent(
+                        // the Business tab lists showcases
+                        isShowcase = planRequest?.let { it.source == "showcases" }
+                            ?: (selectedTab == AccountType.Business),
+                        onNavigateToBooth = voiceCommandViewModel::showBooth,
                         catalog = catalog,
                         uiState = plansState.uiState,
                         isObotExpanded = expanded,
@@ -417,7 +422,7 @@ fun ServicesScreen(
                         onRetry = {
                             val request = planRequest
                             if (request != null) {
-                                plansViewModel.loadPlansByName(request.names)
+                                plansViewModel.loadPlansByName(request.names, request.source == "showcases")
                             } else if (serviceId != null) {
                                 plansViewModel.loadPlans(
                                     category = serviceId,
@@ -683,8 +688,16 @@ private fun PlansContent(
     audioLevel: (() -> Float)? = null,
     onViewPlanClicked: (com.ooredoo_robot_app.domain.remote.http.model.plans.PlanOffer) -> Unit,
     onSpeakClick: () -> Unit = {},
-    onStopClick: () -> Unit = {}
+    onStopClick: () -> Unit = {},
+    isShowcase: Boolean = false,
+    onNavigateToBooth: (String) -> Unit = {}
 ) {
+    // a showcase can be visited when the map has a booth of exactly that name
+    val navigateFor: (PlanOffer) -> (() -> Unit)? = { plan ->
+        BoothCatalog.findByName(plan.name)
+            ?.takeIf { isShowcase }
+            ?.let { booth -> { onNavigateToBooth(booth.robotName) } }
+    }
     var selectedCategory by remember { mutableStateOf(AllTabKey) }
 
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
@@ -809,6 +822,7 @@ private fun PlansContent(
                     is BaseUiState.Success<*> -> ResponsiveScale {
                         PlanCardGrid(
                             selectedPlanId = selectedPlanId,
+                            viewLabel = if (isShowcase) stringResource(R.string.solution_learn_more) else null,
                             horizontalOrientation = isObotExpanded,
                             onViewPlanClick = {
                                 selectedSheetTab = 0
@@ -867,6 +881,7 @@ private fun PlansContent(
                 // FIXME: replace Home placeholders with the real icons and plan details from the API
                 val icon = Icons.Default.Home
                 ResponsiveScale {
+                    val navigate = navigateFor(plan)
                     PlanDetailsContent(
                         category = stringResource(R.string.plan_category_plans, plan.category),
                         title = plan.name,
@@ -887,6 +902,9 @@ private fun PlansContent(
                         onSpeakClick = onSpeakClick,
                         onStopClick = onStopClick,
                         showQrButton = true,
+                        // a showcase is visited, not bought
+                        showSelectPlanButton = !isShowcase || navigate != null,
+                        selectLabel = if (navigate != null) stringResource(R.string.solution_navigate_booth) else null,
                         onQrClick = {
                             qrPlan = plan
                             showQrCode = true
@@ -896,9 +914,14 @@ private fun PlansContent(
                             scope.launch { sheetState.hide() }.invokeOnCompletion { selectedPlan = null }
                         },
                         onSelectPlanClick = {
-                            //FIXME with navigating to a particular screen on plan selection.
-                            qrPlan = plan
-                            showQrCode = true
+                            if (navigate != null) {
+                                selectedPlan = null
+                                navigate()
+                            } else {
+                                //FIXME with navigating to a particular screen on plan selection.
+                                qrPlan = plan
+                                showQrCode = true
+                            }
                         }
                     )
                 }

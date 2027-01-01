@@ -82,6 +82,7 @@ fun PlanDetailsContent(
     oldPrice: String? = null,           // struck-through price before the current one
     showQrButton: Boolean = true,      // QR button next to the close button
     showSelectPlanButton: Boolean = true, // red "Select plan" button in the price bar
+    selectLabel: String? = null,          // replaces "Select plan"
     showSpeakFooter: Boolean = true,   // dark "Tap to speak" pill under the price bar
     onSpeakClick: () -> Unit = {},
     isListening: Boolean = false,
@@ -382,7 +383,7 @@ fun PlanDetailsContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ){
 
-                        Text(stringResource(R.string.plan_select_plan), style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Text(selectLabel ?: stringResource(R.string.plan_select_plan), style = MaterialTheme.typography.titleMedium, color = Color.White)
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                 }

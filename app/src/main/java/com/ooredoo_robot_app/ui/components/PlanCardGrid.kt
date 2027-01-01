@@ -45,7 +45,8 @@ fun PlanCardGrid(
     onViewPlanClick: (PlanOffer) -> Unit = {},
     onQrClick: (PlanOffer) -> Unit = {},
     // when set, this card is marked as selected instead of the recommended one
-    selectedPlanId: String? = null
+    selectedPlanId: String? = null,
+    viewLabel: String? = null,
 ) {
     if(!horizontalOrientation){
         LazyVerticalGrid(
@@ -85,6 +86,7 @@ fun PlanCardGrid(
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) },
                         isSwitchLayout = isSwitchLayout,
+                        viewLabel = viewLabel,
                         qrPlan = plan.link
 
                     )
@@ -132,6 +134,7 @@ fun PlanCardGrid(
                         onViewPlanClick = { onViewPlanClick(plan) },
                         onQrClick = { onQrClick(plan) },
                         isSwitchLayout = isSwitchLayout,
+                        viewLabel = viewLabel,
                         qrPlan = plan.link
                     )
                 }

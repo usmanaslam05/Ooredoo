@@ -35,6 +35,8 @@ import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothCatalog
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothMapHeight
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothMapWidth
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothChatSheet
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothExploreContent
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothRouteState
@@ -45,6 +47,7 @@ import com.ooredoo_robot_app.ui.components.booth_navigation.ReplaceRouteDialog
 import com.ooredoo_robot_app.ui.components.booth_navigation.ResumeGuidanceDialog
 import com.ooredoo_robot_app.ui.components.booth_navigation.SafetyTipsRow
 import com.ooredoo_robot_app.ui.rememberAudioListening
+import com.ooredoo_robot_app.ui.robot.DriveStatus
 import com.ooredoo_robot_app.utils.PreviewDimen
 import com.ooredoo_robot_app.utils.SpeechMode
 
@@ -87,12 +90,35 @@ fun BoothNavigationScreen(
 
     var showChat by rememberSaveable { mutableStateOf(false) }
 
+    /* Robot guidance, also when it was asked for by voice */
+    val guidance by voiceCommandViewModel.guidance.collectAsStateWithLifecycle()
+    val robotAt by voiceCommandViewModel.robotAt.collectAsStateWithLifecycle()
+    val visitedBooths by voiceCommandViewModel.visitedBooths.collectAsStateWithLifecycle()
+    LaunchedEffect(guidance.stops) {
+        val ids = guidance.stops.mapNotNull { BoothCatalog.findByName(it)?.id }
+        if (ids.isNotEmpty()) boothViewModel.update { follow(ids) }
+    }
+
+    /* Places asked about by voice. Declared after the two effects above, so it wins on arrival. */
+    val shownDestinations by voiceCommandViewModel.shownDestinations.collectAsStateWithLifecycle()
+    LaunchedEffect(shownDestinations) {
+        if (shownDestinations.isNotEmpty()) {
+            val ids = shownDestinations.mapNotNull { BoothCatalog.findByName(it)?.id }
+            boothViewModel.update { show(ids) }
+            voiceCommandViewModel.onDestinationsShown()
+        }
+    }
+
     // once per visit: a route left from earlier is offered again
     var isReturnChecked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!isReturnChecked) {
-            boothViewModel.update { onReturn() }
-            voiceCommandViewModel.requestBoothRecommendations()
+            // nothing to resume while the robot is guiding
+            if (!guidance.isActive) boothViewModel.update { onReturn() }
+            // it counts as a tap for the agent, which would cut off its answer to a voice request
+            if (voiceCommandViewModel.shownDestinations.value.isEmpty()) {
+                voiceCommandViewModel.requestBoothRecommendations()
+            }
             isReturnChecked = true
         }
     }
@@ -142,7 +168,16 @@ fun BoothNavigationScreen(
             onBack = onBack,
             onHomeClick = onHomeClick
         ) {
-            BoothNavigationBody(state = state, onChange = boothViewModel::update, location = rememberMapLocation())
+            BoothNavigationBody(
+                state = state,
+                onChange = boothViewModel::update,
+                location = rememberMapLocation(),
+                visitedIds = visitedBooths.mapNotNull { BoothCatalog.findByName(it)?.id },
+                blockedId = guidance.destination
+                    ?.takeIf { guidance.status == DriveStatus.Blocked }
+                    ?.let { BoothCatalog.findByName(it)?.id },
+                hereId = robotAt?.let { BoothCatalog.findByName(it)?.id }
+            )
         }
 
         if (showChat) {
@@ -193,7 +228,9 @@ private fun rememberMapLocation(): MapLocation {
     var permissionAnswers by remember { mutableIntStateOf(0) }
     val positions = remember(source, permissionAnswers) { source.positions() }
     val position by positions.collectAsStateWithLifecycle(initialValue = null)
+    // a position outside the map is no known place on it
     val pixel = position?.let(BoothMapCalibration::toPixel)
+        ?.takeIf { it.x in 0f..BoothMapWidth && it.y in 0f..BoothMapHeight }
     if (!source.needsCalibration) return MapLocation(position = pixel)
 
     var isSetting by remember { mutableStateOf(false) }
@@ -262,7 +299,10 @@ private fun boothSubtitle(step: BoothStep) =
 private fun BoothNavigationBody(
     state: BoothRouteState,
     onChange: (BoothRouteState.() -> BoothRouteState) -> Unit,
-    location: MapLocation = MapLocation()
+    location: MapLocation = MapLocation(),
+    visitedIds: List<String> = emptyList(),
+    blockedId: String? = null,
+    hereId: String? = null
 ) {
     when (state.step) {
         BoothStep.Explore -> BoothExploreContent(
@@ -280,7 +320,10 @@ private fun BoothNavigationBody(
             onRecommendedClick = { onChange { openRecommended() } },
             onCloseRecommended = { onChange { closeRecommended() } },
             onStartRecommended = { onChange { startRecommended(BoothCatalog.recommendedIds) } },
-            location = location
+            location = location,
+            visitedIds = visitedIds,
+            blockedId = blockedId,
+            hereId = hereId
         )
 
         BoothStep.Ready -> Column(verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.lg)) {

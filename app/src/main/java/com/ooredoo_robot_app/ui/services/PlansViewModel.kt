@@ -87,9 +87,9 @@ class PlansViewModel @Inject constructor(
     }
 
     /** Plans the server asked for by name; the first one is selected. */
-    fun loadPlansByName(names: List<String>) {
+    fun loadPlansByName(names: List<String>, showcases: Boolean = false) {
         load("Unable to load the requested plans", selectFirst = true) {
-            getPlansByNameUseCase(names)
+            if (showcases) getPlansByNameUseCase.showcases(names) else getPlansByNameUseCase(names)
         }
     }
 
