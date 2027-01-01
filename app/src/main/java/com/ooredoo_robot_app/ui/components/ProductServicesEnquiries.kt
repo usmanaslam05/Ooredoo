@@ -100,6 +100,9 @@ fun ProductServicesEnquiries(
     onStartSpeechRecognition: () -> Unit,
     onHomeClick: () -> Unit,
     // isObotExpanded: true when the chat is dragged up (show cards in a row), false = grid
+    showBack: Boolean = true,
+    chatExpandable: Boolean = true,
+    onViewChat: () -> Unit = {}, // only used when the chat cannot expand
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 
 ){
@@ -147,6 +150,9 @@ fun ProductServicesEnquiries(
                 watchOnPhone = watchOnPhone,
                 onObotExpandedChange = onObotExpandedChange,
                 content = content,
+                showBack = showBack,
+                chatExpandable = chatExpandable,
+                onViewChat = onViewChat,
                 modifier = Modifier.constrainAs(contentRef) {
                     top.linkTo(headerRef.bottom)
                     bottom.linkTo(footerRef.top)
@@ -218,6 +224,9 @@ fun ProductServicesEnquiriesContent(
     onStartSpeechRecognition: () -> Unit,
     // Dynamic body: fills the space under the subtitle. Not scrollable, it must fit.
     // It gets isObotExpanded so it can switch its layout when the chat is dragged up / down.
+    showBack: Boolean = true,
+    chatExpandable: Boolean = true,
+    onViewChat: () -> Unit = {},
     content: @Composable (isObotExpanded: Boolean) -> Unit = {}
 ) {
     var isObotExpanded by remember { mutableStateOf(isObotExpanded) }
@@ -375,27 +384,37 @@ fun ProductServicesEnquiriesContent(
         }
 
         // Back link
-        Row(
-            modifier = Modifier
-                .constrainAs(backLink) {
+        if (showBack) {
+            Row(
+                modifier = Modifier
+                    .constrainAs(backLink) {
+                        start.linkTo(parent.start)
+                        top.linkTo(parent.top)
+                    }
+                    .clickable(onClick = onBack)
+                    .padding(vertical = spacing.xs, horizontal = OoredooTheme.spacing.screenHorizontal),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    tint = colors.onBackgroundMuted,
+                    modifier = Modifier.size(OoredooTheme.sizes.iconSm)
+                )
+                Text(
+                    text = backLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onBackgroundMuted
+                )
+            }
+        } else {
+            // keeps the reference the title is placed under
+            Spacer(
+                modifier = Modifier.constrainAs(backLink) {
                     start.linkTo(parent.start)
                     top.linkTo(parent.top)
                 }
-                .clickable(onClick = onBack)
-                .padding(vertical = spacing.xs, horizontal = OoredooTheme.spacing.screenHorizontal),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = null,
-                tint = colors.onBackgroundMuted,
-                modifier = Modifier.size(OoredooTheme.sizes.iconSm)
-            )
-            Text(
-                text = backLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onBackgroundMuted
             )
         }
 
@@ -419,7 +438,7 @@ fun ProductServicesEnquiriesContent(
         }
 
         // Subtitle: hidden while the chat is dragged up
-        if (!isObotExpanded && !watchOnPhone) Text(
+        if (!isObotExpanded && !watchOnPhone && subtitle.isNotEmpty()) Text(
             text = subtitle,
             style = TextStyle(
                 fontFamily = OutfitFamily,
@@ -442,7 +461,7 @@ fun ProductServicesEnquiriesContent(
                     start.linkTo(parent.start)
                     end.linkTo(parent.end)
                     if (watchBarrier != null) top.linkTo(watchBarrier, margin = spacing.lg)
-                    else top.linkTo(if (isObotExpanded) titleText.bottom else subtitleText.bottom, margin = spacing.lg)
+                    else top.linkTo(if (isObotExpanded || subtitle.isEmpty()) titleText.bottom else subtitleText.bottom, margin = spacing.lg)
                     bottom.linkTo(obotChatConstraint.top)
                     width = Dimension.fillToConstraints
                     height = Dimension.fillToConstraints
@@ -485,7 +504,9 @@ fun ProductServicesEnquiriesContent(
                 onPhraseButtonClick = onPhraseButtonClick,
                 onPlanCardClick = onPlanCardClick,
                 onStartSpeechRecognition = onStartSpeechRecognition,
-                recognizedText = recognizedText
+                recognizedText = recognizedText,
+                expandable = chatExpandable,
+                onViewChat = onViewChat
             )
         }
         /* Obot Chat Screen */

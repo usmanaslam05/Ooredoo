@@ -51,6 +51,12 @@ android {
         }
     }
 
+    // qa and uat read the robot's position from the SDK, dev has its own in src/dev
+    sourceSets {
+        getByName("qa") { java.srcDir("src/sdk/java") }
+        getByName("uat") { java.srcDir("src/sdk/java") }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -123,7 +123,10 @@ fun ObotChatScreen(
     onMessageSend: (String) -> Unit = {},
     onPhraseButtonClick: (String) -> Unit = {},
     onPlanCardClick: (ChatPlanCard) -> Unit = {},
-    onStartSpeechRecognition: () -> Unit
+    onStartSpeechRecognition: () -> Unit,
+    // false: the panel cannot be dragged up, "View chat" calls onViewChat instead
+    expandable: Boolean = true,
+    onViewChat: () -> Unit = {}
 ) {
     val spacing = OoredooTheme.spacing
     val colors = OoredooTheme.colors
@@ -290,38 +293,40 @@ fun ObotChatScreen(
         // DRAG HANDLE
         // =============================================================
 
-        DragHandle(
-            modifier = Modifier
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Vertical,
-                    onDragStarted = {
-                        isDragging = true
-                    },
-                    onDragStopped = { velocity ->
+        if (expandable) {
+            DragHandle(
+                modifier = Modifier
+                    .draggable(
+                        state = dragState,
+                        orientation = Orientation.Vertical,
+                        onDragStarted = {
+                            isDragging = true
+                        },
+                        onDragStopped = { velocity ->
 
-                        val expanded = when {
-                            velocity < -FlingVelocity -> true
-                            velocity > FlingVelocity -> false
-                            else -> extraPx > maxExtraPx / 2
+                            val expanded = when {
+                                velocity < -FlingVelocity -> true
+                                velocity > FlingVelocity -> false
+                                else -> extraPx > maxExtraPx / 2
+                            }
+
+                            try {
+                                settleTo(expanded)
+                            } finally {
+                                isDragging = false
+                            }
+
+                            onExpandedChange(expanded)
                         }
-
-                        try {
-                            settleTo(expanded)
-                        } finally {
-                            isDragging = false
-                        }
-
-                        onExpandedChange(expanded)
+                    )
+                    .constrainAs(handle) {
+                        top.linkTo(divider.top)
+                        bottom.linkTo(divider.bottom)
+                        start.linkTo(parent.start)
+                        end.linkTo(parent.end)
                     }
-                )
-                .constrainAs(handle) {
-                    top.linkTo(divider.top)
-                    bottom.linkTo(divider.bottom)
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                }
-        )
+            )
+        }
 
         // =============================================================
         // OBOT AVATAR
@@ -562,7 +567,7 @@ fun ObotChatScreen(
                     }.orEmpty(),
                     isThinking = isBotThinking,
                     onViewChat = {
-                        onExpandedChange(true)
+                        if (expandable) onExpandedChange(true) else onViewChat()
                     },
                     modifier = Modifier.padding(
                         top = spacing.md

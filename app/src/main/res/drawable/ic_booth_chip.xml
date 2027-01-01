@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- STAND-IN for previews: replace with the design asset of the same name. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FF222222" android:fillType="evenOdd" android:pathData="M6,6h12v12H6z M9,9v6h6V9z" />
+    <path android:fillColor="#FF222222" android:fillType="evenOdd" android:pathData="M9,2h2v3H9zM13,2h2v3h-2zM9,19h2v3H9zM13,19h2v3h-2zM2,9h3v2H2zM2,13h3v2H2zM19,9h3v2h-3zM19,13h3v2h-3z" />
+</vector>

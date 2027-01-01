@@ -26,6 +26,14 @@ class OoredooApp : Application() {
             return
         }
 
+        // The robot is 64-bit and parts of the SDK (face recognition) only exist for 64-bit:
+        // on a 32-bit test phone, starting it crashes the app.
+        if (!android.os.Process.is64Bit()) {
+            AppLog.d(TAG, "32-bit device, the Robot SDK is not started")
+            sdkState.value = SdkState.Failed // continue without it
+            return
+        }
+
         val result = RobotSDK.init(this, SDKConfig.DEFAULT)
         AppLog.d(TAG, "${SpeechMode.description}; SDK init: $result")
         RobotSDK.setOnReadyListener { result ->

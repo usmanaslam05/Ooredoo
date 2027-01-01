@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.navigation
 
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.CompositionLocalProvider
 import com.ooredoo_robot_app.logging.AppLog
 import com.ooredoo_robot_app.ui.logs.LocalOpenLogs
@@ -21,7 +22,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.ooredoo_robot_app.ui.services.ServicesScreen
-import com.ooredoo_robot_app.ui.booths.BoothsScreen
+import com.ooredoo_robot_app.ui.booths.BoothNavigationScreen
+import com.ooredoo_robot_app.ui.booths.BoothNavigationViewModel
 import com.ooredoo_robot_app.ui.home.HomeScreen
 import com.ooredoo_robot_app.ui.idle.IdleScreen
 import com.ooredoo_robot_app.ui.schedule.ScheduleScreen
@@ -39,6 +41,8 @@ fun AppNavGraph(
     startDestination: String = Screen.Welcome.route
 ) {
     var sessionStep by remember { mutableStateOf(SessionEndStep.None) }
+    val boothViewModel: BoothNavigationViewModel =
+        viewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity)
 
     /* Server sent SILENCE_DETECTED: ask "Still there?" unless another end-session dialog is already open */
     val voiceCommandViewModel: VoiceCommandViewModel =
@@ -192,9 +196,17 @@ fun AppNavGraph(
                 )
             }
             composable(Screen.Booths.route) {
-                BoothsScreen(
+                BoothNavigationScreen(
                     onBack = { navController.popBackStack() },
-                    onOpenSchedule = { navController.navigate(Screen.Schedule.route) }
+                    onEndConversation = endConversation,
+                    onHomeClick = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Home.route) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable(Screen.Schedule.route) {
@@ -230,6 +242,7 @@ fun AppNavGraph(
             onStepChange = { sessionStep = it },
             onFinished = {
                 sessionStep = SessionEndStep.None
+                boothViewModel.reset()
                 // back to the idle screen, the next visitor starts fresh
                 navController.navigate(Screen.Welcome.route) {
                     popUpTo(Screen.Welcome.route) { inclusive = true }
