@@ -39,6 +39,8 @@ object OoredooAppConstants {
     const val AGENT_SESSION = "ui.session"
     const val AGENT_FEEDBACK = "ui.feedback"
     const val AGENT_SHOW_PLANS = "ui.show_plans"
+    const val AGENT_OPEN_SECTION = "ui.open_section"
+    const val SECTION_ALL_SERVICES = "all_services"
     const val AGENT_DISMISS = "ui.dismiss"
     const val AGENT_FALLBACK = "ui.fallback"
     const val AGENT_ACK = "ack"
