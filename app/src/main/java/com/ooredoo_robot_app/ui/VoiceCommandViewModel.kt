@@ -121,6 +121,8 @@ import com.ooredoo_robot_app.ui.robot.RobotNavigator
 import com.ooredoo_robot_app.ui.robot.TOUR_STOPS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SESSION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_PLANS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_OPEN_SECTION
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SECTION_ALL_SERVICES
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ERROR
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INACTIVITY
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_INTERRUPT
@@ -299,6 +301,21 @@ class VoiceCommandViewModel @Inject constructor(
     fun clearPlanRequest() {
         clearPlanComparison()
         _planRequest.value = null
+    }
+
+    /* ui.open_section: one-time request to show a screen */
+    private val _openSection = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val openSection: SharedFlow<String> = _openSection.asSharedFlow()
+
+    private fun handleOpenSection(data: JSONObject) {
+        val section = data.optString("section")
+        if (section == SECTION_ALL_SERVICES) {
+            // the visitor asked for the full list, not the plans shown before
+            clearPlanRequest()
+            _openSection.tryEmit(section)
+        } else {
+            Log.w(TAG, "Unknown ui.open_section: $section")
+        }
     }
 
     /* The robot's voice (response.audio.delta) */
@@ -1338,6 +1355,12 @@ class VoiceCommandViewModel @Inject constructor(
                                                 }
                                             }
                                     }.onFailure { Log.e(TAG, "Invalid ui.show_plans: ${it.message}") }
+                                }
+
+                                message.event.equals(AGENT_OPEN_SECTION, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .onSuccess(::handleOpenSection)
+                                        .onFailure { Log.e(TAG, "Invalid ui.open_section payload", it) }
                                 }
 
                                 message.event.equals(AGENT_DISMISS, ignoreCase = true) -> {

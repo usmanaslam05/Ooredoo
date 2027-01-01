@@ -204,6 +204,16 @@ fun AppNavGraph(
             }
         }
 
+        /* ui.open_section: a fresh All Services screen, so it starts on the list */
+        LaunchedEffect(navController) {
+            voiceCommandViewModel.openSection.collect {
+                navController.navigate(Screen.AllServices.route) {
+                    popUpTo(Screen.AllServices.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+
         LaunchedEffect(planRequest?.id) {
             if (planRequest != null && navController.currentDestination?.route !in servicesRoutes) {
                 navController.navigate(Screen.AllServices.route) { launchSingleTop = true }
