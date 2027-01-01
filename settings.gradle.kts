@@ -21,4 +21,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Ooredoo_Robot_App"
-include(":app", ":domain", ":data", ":newSceneSDK")
+include(":app", ":domain", ":data")
+
+//":newSceneSDK"

@@ -10,12 +10,17 @@ import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
 import com.ooredoo_robot_app.domain.utils.Result
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class PlansByNameTest {
 
@@ -38,33 +43,63 @@ class PlansByNameTest {
     }
 
     @Test
-    fun oneMissingPlanDoesNotHideTheOthers() = runBlocking {
-        val repository = PlansRepositoryImpl(api(failing = setOf("Missing")))
+    fun allNamesGoInOneRequest() = runBlocking {
+        var url: HttpUrl? = null
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            url = chain.request().url
+            okhttp3.Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body("""{"Success":true,"StatusCode":200,"data":[]}""".toResponseBody(null))
+                .build()
+        }.build()
+        val api = Retrofit.Builder()
+            .baseUrl("https://localhost/api/")
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(OoredooApi::class.java)
 
-        val result = repository.getPlansByName(listOf("Shahry+ Super", "Missing", "Shahry+ Go"))
+        PlansRepositoryImpl(api).getPlansByName(listOf("Data SIM+ Super", "Shahry+ Shahid"))
+
+        assertEquals("/api/product-plans/product-names", url?.encodedPath)
+        assertEquals(
+            "productNames=Data%20SIM%2B%20Super&productNames=Shahry%2B%20Shahid",
+            url?.encodedQuery
+        )
+    }
+
+    @Test
+    fun failsWhenTheRequestFails() = runBlocking {
+        val repository = PlansRepositoryImpl(api(code = 404))
+
+        assertTrue(repository.getPlansByName(listOf("Missing")) is Result.Error)
+    }
+
+    @Test
+    fun returnsThePlansOfTheResponse() = runBlocking {
+        val repository = PlansRepositoryImpl(api(code = 200))
+
+        val result = repository.getPlansByName(listOf("Shahry+ Super", "Shahry+ Go"))
 
         val catalog = (result as Result.Success<PlansCatalog>).data
         assertEquals(listOf("Shahry+ Super", "Shahry+ Go"), catalog.plans.map { it.name })
     }
 
-    @Test
-    fun failsWhenNoPlanCouldBeLoaded() = runBlocking {
-        val repository = PlansRepositoryImpl(api(failing = setOf("Missing")))
-
-        assertTrue(repository.getPlansByName(listOf("Missing")) is Result.Error)
-    }
-
-    /* Only getPlansByName is used: one product named as asked, or 404 for the failing names. */
-    private fun api(failing: Set<String>): OoredooApi = Proxy.newProxyInstance(
+    /* Only getPlansByName is used: one product per asked name, or the given error code. */
+    private fun api(code: Int): OoredooApi = Proxy.newProxyInstance(
         OoredooApi::class.java.classLoader,
         arrayOf(OoredooApi::class.java)
     ) { _, _, args ->
-        val name = args[0] as String
-        if (name in failing) {
-            Response.error<Any>(404, "".toResponseBody(null))
+        if (code != 200) {
+            Response.error<Any>(code, "".toResponseBody(null))
         } else {
-            val product = Gson().fromJson("""{"id":"$name","name":"$name"}""", PlanProductData::class.java)
-            Response.success(BaseResponseData("true", null, "200", null, listOf(product)))
+            val products = (args[0] as List<*>).map { name ->
+                Gson().fromJson("""{"id":"$name","name":"$name"}""", PlanProductData::class.java)
+            }
+            Response.success(BaseResponseData("true", null, "200", null, products))
         }
     } as OoredooApi
 }

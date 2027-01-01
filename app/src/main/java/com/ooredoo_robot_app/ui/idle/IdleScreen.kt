@@ -191,7 +191,7 @@ fun IdleScreen(
             Log.d("Video_Result",videoUri)
             if(videoUri.isEmpty()){
                 if (selectedVideoUri == null && !isPreview) {
-                    videoPickerLauncher?.launch(arrayOf("video/mp4"))
+                    videoPickerLauncher?.launch(arrayOf("video/mp4", "video/quicktime"))
                 }
             } else {
                 selectedVideoUri = videoUri.toUri()

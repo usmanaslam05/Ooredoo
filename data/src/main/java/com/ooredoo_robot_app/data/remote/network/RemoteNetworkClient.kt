@@ -52,7 +52,9 @@ object RemoteNetworkClient {
     ): Retrofit{
         // The shared client already adds the APIM key; only API calls are written to the log screen
         val apiClient = okHttpClient.newBuilder()
-            .apply { if (BuildConfig.DEBUG) addInterceptor(ApiLogInterceptor()) }
+            // before the log, so that the log shows the URL that is sent
+            .addInterceptor(PlusEncodingInterceptor())
+            .apply{ if (BuildConfig.DEBUG) addInterceptor(ApiLogInterceptor()) }
             .build()
 
         return Retrofit.Builder().baseUrl(BuildConfig.OOREDOO_DEV_URL).addConverterFactory(

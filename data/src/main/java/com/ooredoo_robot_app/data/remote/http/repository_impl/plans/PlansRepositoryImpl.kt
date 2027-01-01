@@ -11,9 +11,6 @@ import com.ooredoo_robot_app.domain.remote.http.model.plans.PlansCatalog
 import com.ooredoo_robot_app.domain.remote.http.repository.plans.PlansRepository
 import com.ooredoo_robot_app.domain.utils.Errors
 import com.ooredoo_robot_app.domain.utils.Result
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 
 class PlansRepositoryImpl(
     private val planApi: OoredooApi
@@ -57,26 +54,17 @@ class PlansRepositoryImpl(
         }
     }
 
-    override suspend fun getPlansByName(names: List<String>): Result<PlansCatalog> = coroutineScope {
-        val results = names.map { async { loadByName(it) } }.awaitAll()
-        val products = results.filterIsInstance<Result.Success<List<PlanProductData>>>()
-            .flatMap { it.data }
-            .distinctBy { it.id.orEmpty().ifBlank { it.name.orEmpty() } }
-        val error = results.filterIsInstance<Result.Error>().firstOrNull()
-        if (products.isEmpty() && error != null) {
-            error
-        } else {
-            Result.Success(products.toPlansCatalog(NAMED_PLANS_TITLE))
-        }
-    }
-
-    private suspend fun loadByName(name: String): Result<List<PlanProductData>> =
-        when (val result = getResult { planApi.getPlansByName(name, CONSUMER) }) {
+    override suspend fun getPlansByName(names: List<String>): Result<PlansCatalog> {
+        // without names the request would carry no filter at all
+        if (names.isEmpty()) return Result.Success(emptyList<PlanProductData>().toPlansCatalog(NAMED_PLANS_TITLE))
+        return when (val result = getResult { planApi.getPlansByName(names) }) {
             is Result.Error -> result
             is Result.Success -> {
                 val response = result.data
                 if (response.isSuccess) {
-                    Result.Success(response.data.orEmpty())
+                    val products = response.data.orEmpty()
+                        .distinctBy { it.id.orEmpty().ifBlank { it.name.orEmpty() } }
+                    Result.Success(products.toPlansCatalog(NAMED_PLANS_TITLE))
                 } else {
                     Result.Error(
                         Errors.RemoteError(
@@ -88,6 +76,7 @@ class PlansRepositoryImpl(
                 }
             }
         }
+    }
 
     /** Business: the showcases behind one tile, shown like plans. */
     private suspend fun loadBusinessShowcases(category: String): Result<PlansCatalog> =
