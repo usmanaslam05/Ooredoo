@@ -9,5 +9,13 @@ data class HomePromotion(
     val pricePeriod: String,
     val numeral: String,
     val imageDescription: String,
-    val arrowDescription: String
+    val arrowDescription: String,
+    val badgeAr: String = "",
+    val titleAr: String = "",
+    val descriptionAr: String = "",
+    val promptAr: String = "",
+    val priceAr: String = "",
+    val pricePeriodAr: String = "",
+    val imageDescriptionAr: String = "",
+    val arrowDescriptionAr: String = ""
 )

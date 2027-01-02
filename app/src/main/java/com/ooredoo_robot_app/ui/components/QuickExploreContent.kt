@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
@@ -59,13 +61,15 @@ fun QuickExploreContent(
     val tileHeight = if (isObotExpanded) 170.dp else 170.dp
     val gap = if (isObotExpanded) spacing.sm else spacing.lg
 
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
     // "Postpaid plans" tile first, then the other tiles, then "View all services"
     val tiles = buildList {
         categories.filterIsInstance<HomeCategory.MobilePlan>().firstOrNull()?.let {
-            add(QuickTile(it.title, R.drawable.ic_sim, onOpenPlans))
+            add(QuickTile(localized(it.title, it.titleAr, isRtl), R.drawable.ic_sim, onOpenPlans))
         }
         categories.filterIsInstance<HomeCategory.Tile>().forEach {
-            add(QuickTile(it.title, quickTileIcon(it.iconKey), onOpenPlans))
+            add(QuickTile(localized(it.title, it.titleAr, isRtl), quickTileIcon(it.iconKey), onOpenPlans))
         }
     } + QuickTile(stringResource(R.string.home_category_all_services), R.drawable.ic_view_all_services, onOpenAllServices)
 
@@ -103,6 +107,10 @@ fun QuickExploreContent(
         }
     }
 }
+
+/* The Arabic text of a Home category in Arabic, when it has one */
+internal fun localized(english: String, arabic: String, isRtl: Boolean): String =
+    if (isRtl && arabic.isNotBlank()) arabic else english
 
 private class QuickTile(val title: String, val icon: Int, val onClick: () -> Unit)
 

@@ -120,6 +120,7 @@ fun ProductServicesEnquiries(
                 onHomeClick = onHomeClick,
                 showHomeButton = true,
                 showAccessibility = false,
+                clockColor = Color.Black,
                 sendLanguageChangeEvent = {},
                 modifier = Modifier.constrainAs(headerRef) {
                     top.linkTo(parent.top, margin = 50.dp)

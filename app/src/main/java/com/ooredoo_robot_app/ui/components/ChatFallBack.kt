@@ -63,7 +63,7 @@ fun ChatFallBack(
     message: String = stringResource(R.string.fallback_message),
     keepChattingLabel: String = stringResource(R.string.fallback_browse_plans),
     findBoothLabel: String = stringResource(R.string.home_find_a_booth),
-    selfieLabel: String = stringResource(R.string.fallback_selfie),
+    selfieLabel: String = stringResource(R.string.fallback_talk_to_staff),
     onKeepChattingClick: () -> Unit = {},
     onFindBoothClick: () -> Unit = {},
     onSelfieClick: () -> Unit = {},
@@ -170,16 +170,16 @@ fun ChatFallBack(
                 }
             )
 
-//            FallBackAction(
-//                text = selfieLabel,
-//                icon = placeholder,
-//                onClick = onSelfieClick,
-//                modifier = Modifier.constrainAs(selfieRef) {
-//                    start.linkTo(parent.start)
-//                    top.linkTo(keepRef.bottom, margin = spacing.md)
-//                    bottom.linkTo(parent.bottom)
-//                }
-//            )
+            FallBackAction(
+                text = selfieLabel,
+                icon = R.drawable.ic_staff,
+                onClick = onSelfieClick,
+                modifier = Modifier.constrainAs(selfieRef) {
+                    start.linkTo(parent.start)
+                    top.linkTo(keepRef.bottom, margin = spacing.md)
+                    bottom.linkTo(parent.bottom)
+                }
+            )
         }
     }
 

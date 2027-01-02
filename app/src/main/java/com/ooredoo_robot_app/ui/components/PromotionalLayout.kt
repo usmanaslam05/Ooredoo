@@ -1,6 +1,8 @@
 package com.ooredoo_robot_app.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -370,6 +372,9 @@ private fun HomePromotionCard(
 ) {
     val spacing = OoredooTheme.spacing
     val cardShape = RoundedCornerShape(OoredooTheme.radius.xl)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // dark under the text, clear towards the art: the text starts on the right in Arabic
+    val fade = listOf(Night, Night.copy(alpha = 0.85f), Color.Transparent)
 
     Box(
         modifier = Modifier
@@ -404,11 +409,7 @@ private fun HomePromotionCard(
                         height = Dimension.fillToConstraints
                     }
                     .background(
-                        Brush.horizontalGradient(
-                            0.0f to Night,
-                            0.50f to Night.copy(alpha = 0.85f),
-                            1.0f to Color.Transparent
-                        )
+                        Brush.horizontalGradient(if (isRtl) fade.reversed() else fade)
                     )
             )
 
@@ -448,8 +449,8 @@ private fun HomePromotionCard(
                             .padding(horizontal = spacing.md, vertical = spacing.xxs + 2.dp)
                     ) {
                         Text(
-                            text = promotion.badge,
-                            style = MaterialTheme.typography.labelSmall,
+                            text = localized(promotion.badge, promotion.badgeAr, isRtl),
+                            style = MaterialTheme.typography.labelSmall.arabicSafe(isRtl),
                             color = Color.White
                         )
                     }
@@ -457,15 +458,15 @@ private fun HomePromotionCard(
                     Spacer(Modifier.height(spacing.md))
 
                     Text(
-                        text = promotion.title,
-                        style = MaterialTheme.typography.displayMedium,
+                        text = localized(promotion.title, promotion.titleAr, isRtl),
+                        style = MaterialTheme.typography.displayMedium.arabicSafe(isRtl),
                         color = Color.White
                     )
 
                     Spacer(Modifier.height(spacing.xs))
 
                     Text(
-                        text = promotion.description,
+                        text = localized(promotion.description, promotion.descriptionAr, isRtl),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.6f)
                     )
@@ -485,13 +486,13 @@ private fun HomePromotionCard(
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
                             Text(
-                                text = promotion.prompt,
+                                text = localized(promotion.prompt, promotion.promptAr, isRtl),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Ink
                             )
                             Icon(
                                 painter = painterResource(R.drawable.ic_right_arrow),
-                                contentDescription = promotion.arrowDescription,
+                                contentDescription = localized(promotion.arrowDescription, promotion.arrowDescriptionAr, isRtl),
                                 tint = Color.Unspecified
                             )
                         }
@@ -501,12 +502,12 @@ private fun HomePromotionCard(
                         // Price
                         Column {
                             Text(
-                                text = promotion.price,
+                                text = localized(promotion.price, promotion.priceAr, isRtl),
                                 style = MaterialTheme.typography.displaySmall,
                                 color = Color.White
                             )
                             Text(
-                                text = promotion.pricePeriod,
+                                text = localized(promotion.pricePeriod, promotion.pricePeriodAr, isRtl),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.55f)
                             )
@@ -562,3 +563,5 @@ fun PreviewHomePromotionalContent() {
         )
     }
 }
+
+private fun TextStyle.arabicSafe(isRtl: Boolean) = if (isRtl) copy(letterSpacing = 0.sp) else this

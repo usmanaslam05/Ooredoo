@@ -133,6 +133,7 @@
     <string name="fallback_message">I\'m your go-to for Ooredoo plans, devices and everything at the Summit. Want to try one of these?</string>
     <string name="fallback_browse_plans">Browse Plans</string>
     <string name="fallback_selfie">Take a Selfie</string>
+    <string name="fallback_talk_to_staff">Talk to Staff</string>
     <string name="fallback_you_asked">You asked: “%1$s”</string>
     <string name="fallback_didnt_catch">Sorry, I didn\'t catch that!</string>
     <string name="fallback_speak_again">Please try speaking again or type your message instead.</string>
@@ -229,6 +230,6 @@
     <string name="common_ok">OK</string>
     <string name="agent_assist_requested">Ooredoo team has been called to help you.</string>
     <string name="booths_recommended_title">Recommended for you</string>
-    <string name="sdk_starting">Getting Obot ready…</string>
+    <string name="sdk_starting">Getting obot ready…</string>
     <string name="logs_copy">Copy</string>
 </resources>

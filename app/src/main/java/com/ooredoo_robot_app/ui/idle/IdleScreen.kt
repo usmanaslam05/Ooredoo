@@ -68,6 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.constraintlayout.compose.ConstraintLayout
@@ -514,6 +516,8 @@ private fun IdleScreenContent(
 
 
 
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ){
@@ -588,7 +592,7 @@ private fun IdleScreenContent(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 24.sp,
                     lineHeight = 24.sp,
-                    letterSpacing = 3.sp
+                    letterSpacing = if (isRtl) 0.sp else 3.sp
                 ),
                 color = BrandRed,
 //                textAlign = TextAlign.Center,
@@ -649,6 +653,7 @@ private fun IdleScreenContent(
                         top.linkTo(parent.top, margin = headLineMargin)
                         bottom.linkTo(parent.bottom, margin = headLineMargin)
                         start.linkTo(parent.start, margin = sideMargin)
+                        end.linkTo(parent.end, margin = sideMargin)
                         width = Dimension.fillToConstraints
                     },
                 verticalAlignment = Alignment.CenterVertically,
@@ -661,7 +666,7 @@ private fun IdleScreenContent(
                         fontWeight = FontWeight.Bold,
                         fontSize = 100.sp,
                         lineHeight = 104.sp,
-                        letterSpacing = (-4).sp
+                        letterSpacing = if (isRtl) 0.sp else (-4).sp
                     ),
                     color = OoredooTheme.colors.onBackground
                 )
@@ -863,28 +868,27 @@ fun IdleScreenVoiceStartButton() {
 
         // 3. Primary Greeting
         Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Text(
                 text = "\"${stringResource(R.string.idle_wake_word)}",
                 style = MaterialTheme.typography.headlineLarge,
-                color = OoredooTheme.colors.onBackground
+                color = OoredooTheme.colors.onBackground,
+                modifier = Modifier.alignByBaseline()
             )
 
             Spacer(modifier = Modifier.width(8.dp))
 
             ObotScreen(
-                modifier = Modifier
-                    .height(40.dp)
-                    .fillMaxHeight(),
-                isWhite = true
+                modifier = Modifier.alignBy { it.measuredHeight },
+                isWhite = true,
+                height = 40.dp
             )
             Text(
                 text = "\"",
                 style = MaterialTheme.typography.headlineLarge,
-                color = OoredooTheme.colors.onBackground
+                color = OoredooTheme.colors.onBackground,
+                modifier = Modifier.alignByBaseline()
             )
         }
     }

@@ -6,11 +6,14 @@ import com.ooredoo_robot_app.domain.remote.http.model.home.HomeCategory
 fun HomeCategoryData.toDomain(): HomeCategory = when (type) {
     "mobile_plan" -> HomeCategory.MobilePlan(
         title = title,
-        subtitle = subtitle
+        subtitle = subtitle,
+        titleAr = titleAr,
+        subtitleAr = subtitleAr
     )
     "tile" -> HomeCategory.Tile(
         id = id,
         title = title,
+        titleAr = titleAr,
         iconKey = icon,
         style = when (style) {
             "dark" -> HomeCategory.Style.Dark

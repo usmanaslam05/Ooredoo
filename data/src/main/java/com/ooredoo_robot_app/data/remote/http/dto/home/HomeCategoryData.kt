@@ -9,8 +9,12 @@ data class HomeCategoryData(
     val id: String = "",
     @SerializedName("title")
     val title: String,
+    @SerializedName("titleAr")
+    val titleAr: String,
     @SerializedName("subtitle")
     val subtitle: String = "",
+    @SerializedName("subtitleAr")
+    val subtitleAr: String = "",
     @SerializedName("icon")
     val icon: String = "",
     @SerializedName("style")

@@ -61,7 +61,8 @@ fun AppNavGraph(
             sessionStep = SessionEndStep.None
         }
         if (inactivityState?.status == "expired" && sessionStep == SessionEndStep.Silence) {
-            sessionStep = SessionEndStep.None
+            voiceCommandViewModel.stopMicrophone()
+            sessionStep = SessionEndStep.InactivityRating
         }
 
         when(isSessionEndDetected){
@@ -78,25 +79,19 @@ fun AppNavGraph(
             "open" -> {
                 sessionStep = SessionEndStep.Confirm
             }
-            /* Keep the socket open through `ending`; show feedback only for a visitor-ended session. */
+            /* The visitor's own end asks for the rating, and so does an end on "Still there?". */
             "ended" -> {
                 voiceCommandViewModel.stopMicrophone()
-                if (sessionStep != SessionEndStep.Rating && sessionStep != SessionEndStep.Thanks &&
-                    sessionStep != SessionEndStep.Voice_Thanks
-                ) {
-                    sessionStep = if (sessionEndReason == "visitor" &&
-                        feedbackPrompt?.show == "after_session"
-                    ) SessionEndStep.Rating
-                    else SessionEndStep.Voice_Thanks
+                sessionStep = when {
+                    // a rating or a thanks screen is already up
+                    sessionStep == SessionEndStep.Rating || sessionStep == SessionEndStep.Thanks ||
+                        sessionStep == SessionEndStep.InactivityRating ||
+                        sessionStep == SessionEndStep.InactivityThanks -> sessionStep
+                    sessionStep == SessionEndStep.Silence -> SessionEndStep.InactivityRating
+                    sessionEndReason == "visitor" -> SessionEndStep.Rating
+                    else -> SessionEndStep.Voice_Thanks
                 }
             }
-        }
-        if (isSessionEndDetected == "ended" &&
-            sessionEndReason == "visitor" &&
-            feedbackPrompt?.show == "after_session" &&
-            sessionStep == SessionEndStep.Voice_Thanks
-        ) {
-            sessionStep = SessionEndStep.Rating
         }
     }
 
@@ -111,7 +106,16 @@ fun AppNavGraph(
         navController.currentBackStackEntryFlow.collect { AppLog.d("Screen", it.destination.route.orEmpty()) }
     }
 
-    CompositionLocalProvider(LocalOpenLogs provides { showLogs = true }) {
+    val isStillTherePrompt = sessionStep == SessionEndStep.Silence
+    // the card is closed for good, like the sheets, so it does not return after the prompt
+    val fallbackQuestion by voiceCommandViewModel.fallbackQuestion.collectAsStateWithLifecycle()
+    LaunchedEffect(isStillTherePrompt, fallbackQuestion) {
+        if (isStillTherePrompt && fallbackQuestion != null) voiceCommandViewModel.dismissFallback()
+    }
+    CompositionLocalProvider(
+        LocalOpenLogs provides { showLogs = true },
+        LocalStillTherePrompt provides isStillTherePrompt
+    ) {
         NavHost(navController = navController, startDestination = startDestination) {
             composable(Screen.Welcome.route) {
                 IdleScreen(onStart = { navController.navigate(Screen.Home.route) })
@@ -232,7 +236,10 @@ fun AppNavGraph(
         }
 
         /* Server said I_DONT_KNOW: fallback card on top of whatever screen is open */
-        ChatFallBackFlow(onFindBooth = { navController.navigate(Screen.Booths.route) })
+        // not while "Still there?" is asked: a card opened later would cover it
+        if (!isStillTherePrompt) {
+            ChatFallBackFlow(onFindBooth = { navController.navigate(Screen.Booths.route) })
+        }
 
         /* End session dialogs: on top of whatever screen is open */
         SessionEndFlow(
@@ -240,6 +247,8 @@ fun AppNavGraph(
             onStepChange = { sessionStep = it },
             onFinished = {
                 sessionStep = SessionEndStep.None
+                // a late feedback event must not open the end of this session again
+                voiceCommandViewModel.dismissEndSession()
                 // back to the idle screen, the next visitor starts fresh
                 navController.navigate(Screen.Welcome.route) {
                     popUpTo(Screen.Welcome.route) { inclusive = true }
