@@ -1,5 +1,7 @@
 package com.ooredoo_robot_app.ui.components.booth_navigation
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,9 @@ import com.ooredoo_robot_app.R
 import com.ooredoo_robot_app.core.design_system.theme.OoredooTheme
 import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 
+/** What stopped the robot, and the [stops] (agent names) it was guiding to. */
+data class BoothAlert(val scenario: GuidanceScenario, val stops: List<String>, val visitedCount: Int)
+
 sealed interface GuidanceScenario {
     data class Blocked(val secondsLeft: Int, val attempt: Int, val maxAttempts: Int = 3) : GuidanceScenario
 
@@ -52,7 +57,8 @@ fun GuidanceScenarioContent(
     stops: List<BoothDestination>,
     visitedCount: Int,
     onPrimaryClick: () -> Unit,
-    onSecondaryClick: () -> Unit,
+    /** Null hides the button. */
+    onSecondaryClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     // FIXME: placeholder, part way down the first leg as in the mock-ups; must come from the robot
     robotPosition: Offset = Offset(491f, 512f)
@@ -96,7 +102,8 @@ fun GuidanceScenarioContent(
         }
     }
 
-    ConstraintLayout(modifier = modifier.fillMaxSize()) {
+    // scrolls rather than cuts the buttons off on a shorter body
+    ConstraintLayout(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val (pillRef, title, map, card, secondaryButton, primaryButton, progress) = createRefs()
 
         BoothStatusPill(
@@ -198,23 +205,26 @@ fun GuidanceScenarioContent(
             }
         }
 
-        BoothButton(
-            text = stringResource(if (ended) R.string.booth_nav_take_selfie else R.string.booth_guide_cancel),
-            onClick = onSecondaryClick,
-            outlined = true,
-            modifier = Modifier.constrainAs(secondaryButton) {
-                top.linkTo(card.bottom, margin = 40.dp)
-                start.linkTo(parent.start)
-                end.linkTo(primaryButton.start, margin = 8.dp)
-                width = Dimension.fillToConstraints
-            }
-        )
+        if (onSecondaryClick != null) {
+            BoothButton(
+                text = stringResource(if (ended) R.string.booth_nav_take_selfie else R.string.booth_guide_cancel),
+                onClick = onSecondaryClick,
+                outlined = true,
+                modifier = Modifier.constrainAs(secondaryButton) {
+                    top.linkTo(card.bottom, margin = 40.dp)
+                    start.linkTo(parent.start)
+                    end.linkTo(primaryButton.start, margin = 8.dp)
+                    width = Dimension.fillToConstraints
+                }
+            )
+        }
         BoothButton(
             text = stringResource(primary),
             onClick = onPrimaryClick,
             modifier = Modifier.constrainAs(primaryButton) {
-                top.linkTo(secondaryButton.top)
-                start.linkTo(secondaryButton.end, margin = 8.dp)
+                top.linkTo(card.bottom, margin = 40.dp)
+                if (onSecondaryClick != null) start.linkTo(secondaryButton.end, margin = 8.dp)
+                else start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 width = Dimension.fillToConstraints
             }
@@ -223,7 +233,7 @@ fun GuidanceScenarioContent(
         val resumeProgress = (scenario as? GuidanceScenario.Cleared)?.resumeProgress
         if (resumeProgress != null) {
             Column(
-                modifier = Modifier.constrainAs(progress) { top.linkTo(secondaryButton.bottom, margin = 44.dp) },
+                modifier = Modifier.constrainAs(progress) { top.linkTo(primaryButton.bottom, margin = 44.dp) },
                 verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.lg)
             ) {
                 GuidanceFooterRow(

@@ -238,6 +238,9 @@
     <!-- Journey 2: booth navigation -->
     <string name="booth_add_to_route">Add to route</string>
     <string name="booth_add_another_stop">Add another stop</string>
+    <string name="booth_end_guidance">End guidance</string>
+    <string name="booth_guidance_locked">End guidance to change your route.</string>
+    <string name="booth_stops_skipped">Not on this tour: %1$s</string>
     <string name="booth_remove_from_route">Remove</string>
     <string name="booth_view_details">View more details</string>
     <string name="booth_answers_ready">Your answer about %1$s is ready</string>

@@ -110,7 +110,7 @@ fun rememberBoothMapImages(): BoothMapImages? {
                 normal = load(R.drawable.img_booth_map),
                 highlighted = load(R.drawable.img_booth_map_selected),
                 visited = load(R.drawable.img_booth_map_visited),
-                robot = load(R.drawable.img_booth_obot)
+                robot = load(R.drawable.img_obot_marker)
             )
         }.onFailure { Log.e("BoothMap", "The booth map cannot be loaded", it) }.getOrNull()
     }
@@ -133,6 +133,9 @@ fun BoothMap(
 ) {
     val primary = OoredooTheme.colors.primary
     val previewEdge = OoredooTheme.colors.onBackground
+    val card = OoredooTheme.colors.card
+    // read while drawing only, so the screen is not recomposed for each frame
+    val pulse = rememberRobotPulse()
     val onMapPoint by rememberUpdatedState(location.onMapPoint)
     var zoom by remember { mutableFloatStateOf(MinZoom) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -246,12 +249,7 @@ fun BoothMap(
                 // an unknown location is not shown
                 location.position?.let { position ->
                     val at = place(position)
-                    val robotSize = (72f * scale).roundToInt()
-                    drawImage(
-                        images.robot,
-                        dstOffset = IntOffset((at.x - robotSize / 2f).roundToInt(), (at.y - robotSize / 2f).roundToInt()),
-                        dstSize = IntSize(robotSize, robotSize)
-                    )
+                    drawRobot(images.robot, at, scale, primary, card, pulse.value)
                 }
             }
         }

@@ -1,5 +1,11 @@
 package com.ooredoo_robot_app.ui.components.booth_navigation
 
+import androidx.compose.runtime.State
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +30,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -63,6 +70,64 @@ private const val ImageShift = 0.172f
 
 /** The design is drawn for a map this wide, line widths scale from it. */
 private const val DesignWidth = 928f
+
+/*
+ * The robot marker, outside in: a red range ring, a pale circle, a white circle with a soft shadow
+ * and the face. Proportions from the design, in the same units as the booth map.
+ */
+private const val RangeRingRadius = 54f
+private const val RangeHaloRadius = 43f
+private const val RangeDiscRadius = 32f
+private const val RobotFaceWidth = 40f
+private const val RangePulseMillis = 1_800
+
+/* From 0 to 1 over and over, the red ring grows out of the white circle and fades */
+@Composable
+internal fun rememberRobotPulse(): State<Float> = rememberInfiniteTransition(label = "robotPulse").animateFloat(
+    initialValue = 0f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(tween(RangePulseMillis, easing = LinearOutSlowInEasing)),
+    label = "robotPulseProgress"
+)
+
+internal fun DrawScope.drawRobot(
+    face: ImageBitmap,
+    at: Offset,
+    unit: Float,
+    red: Color,
+    white: Color,
+    pulse: Float
+) {
+    drawCircle(red.copy(alpha = 0.09f), radius = RangeHaloRadius * unit, center = at)
+
+    // the shadow of the white circle falls slightly below it
+    val shadowCentre = at + Offset(0f, 4f * unit)
+    val shadowRadius = (RangeDiscRadius + 7f) * unit
+    drawCircle(
+        Brush.radialGradient(
+            0.75f to Color.Black.copy(alpha = 0.14f),
+            1f to Color.Transparent,
+            center = shadowCentre,
+            radius = shadowRadius
+        ),
+        radius = shadowRadius,
+        center = shadowCentre
+    )
+    drawCircle(white, radius = RangeDiscRadius * unit, center = at)
+    val ringRadius = RangeDiscRadius + (RangeRingRadius - RangeDiscRadius) * pulse
+    // stays solid for the first half of the way, then fades out
+    val ringAlpha = (2f * (1f - pulse)).coerceAtMost(1f)
+    drawCircle(red.copy(alpha = ringAlpha), radius = ringRadius * unit, center = at, style = Stroke(width = 1.3f * unit))
+
+    // the face is wider than it is tall
+    val width = RobotFaceWidth * unit
+    val height = width * face.height / face.width
+    drawImage(
+        face,
+        dstOffset = IntOffset((at.x - width / 2f).roundToInt(), (at.y - height / 2f).roundToInt()),
+        dstSize = IntSize(width.roundToInt(), height.roundToInt())
+    )
+}
 
 /** Small round sign next to the robot, telling why it is not moving. */
 enum class MapMarker(val color: Color) {
@@ -126,9 +191,11 @@ fun BoothNavigationMap(
     val plain = ImageBitmap.imageResource(R.drawable.img_booth_map_plain)
     val red = ImageBitmap.imageResource(R.drawable.img_booth_map_selected)
     val green = ImageBitmap.imageResource(R.drawable.img_booth_map_visited)
-    val robot = ImageBitmap.imageResource(R.drawable.img_booth_obot)
+    val robot = ImageBitmap.imageResource(R.drawable.img_obot_marker)
     val textMeasurer = rememberTextMeasurer()
     val primary = OoredooTheme.colors.primary
+    val card = OoredooTheme.colors.card
+    val pulse = rememberRobotPulse()
     val badgeStyle = MaterialTheme.typography.bodySmall.copy(color = primary, fontWeight = FontWeight.Bold)
     val shape = RoundedCornerShape(OoredooTheme.radius.md)
     val lastVisitedId = stops.getOrNull(visitedCount - 1)
@@ -228,12 +295,7 @@ fun BoothNavigationMap(
                 }
 
                 val at = place(robotAt)
-                val robotSize = (72f * line).roundToInt()
-                drawImage(
-                    robot,
-                    dstOffset = IntOffset((at.x - robotSize / 2f).roundToInt(), (at.y - robotSize / 2f).roundToInt()),
-                    dstSize = IntSize(robotSize, robotSize)
-                )
+                drawRobot(robot, at, line, primary, card, pulse.value)
                 marker?.let { drawMarker(it, at + Offset(39f * line, -40f * line), line) }
             }
 

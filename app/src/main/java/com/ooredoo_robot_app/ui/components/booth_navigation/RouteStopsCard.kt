@@ -137,7 +137,8 @@ private fun StopRow(index: Int, count: Int, name: String, onMove: (Int, Int) -> 
                 text = name,
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onBackground,
-                maxLines = 1,
+                // the full name, over two lines when needed
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )

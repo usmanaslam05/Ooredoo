@@ -64,7 +64,9 @@ fun RouteSummaryPanel(
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier,
     /** Continue browsing, the stops stay selected. */
-    onAddStopClick: () -> Unit = {}
+    onAddStopClick: () -> Unit = {},
+    /** Not null while guidance is underway: the route cannot be changed until it is ended. */
+    onEndGuidance: (() -> Unit)? = null
 ) {
     val colors = OoredooTheme.colors
     val spacing = OoredooTheme.spacing
@@ -97,14 +99,18 @@ fun RouteSummaryPanel(
                             color = colors.onBackground
                         )
                         Text(
-                            text = stringResource(R.string.booth_route_hint),
+                            text = stringResource(routeHint(onEndGuidance)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onBackgroundMuted
                         )
                     }
                     StopChips(stops, onRemoveStop)
                 }
-                BoothButton(stringResource(R.string.booth_start_navigation), onStartClick)
+                if (onEndGuidance != null) {
+                    BoothButton(stringResource(R.string.booth_end_guidance), onEndGuidance)
+                } else {
+                    BoothButton(stringResource(R.string.booth_start_navigation), onStartClick)
+                }
             }
         } else {
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -115,14 +121,18 @@ fun RouteSummaryPanel(
                 ) {
                     Text(text = title, style = MaterialTheme.typography.headlineLarge, color = colors.onBackground)
                     Text(
-                        text = stringResource(R.string.booth_route_hint),
+                        text = stringResource(routeHint(onEndGuidance)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onBackgroundMuted
                     )
                     Spacer(Modifier.height(spacing.xl))
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                        BoothButton(stringResource(R.string.booth_start_navigation), onStartClick)
-                        BoothButton(stringResource(R.string.booth_add_another_stop), onAddStopClick, outlined = true)
+                        if (onEndGuidance != null) {
+                            BoothButton(stringResource(R.string.booth_end_guidance), onEndGuidance)
+                        } else {
+                            BoothButton(stringResource(R.string.booth_start_navigation), onStartClick)
+                            BoothButton(stringResource(R.string.booth_add_another_stop), onAddStopClick, outlined = true)
+                        }
                     }
                 }
                 BoothCloseButton(onCloseClick, Modifier.padding(top = 20.dp, end = 20.dp))
@@ -137,6 +147,9 @@ fun RouteSummaryPanel(
         }
     }
 }
+
+private fun routeHint(onEndGuidance: (() -> Unit)?) =
+    if (onEndGuidance != null) R.string.booth_guidance_locked else R.string.booth_route_hint
 
 /** "1 > 2 > 3" row of chips, scrolls sideways when they do not fit. */
 @Composable

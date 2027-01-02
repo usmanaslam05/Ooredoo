@@ -238,6 +238,9 @@
     <!-- Journey 2: booth navigation -->
     <string name="booth_add_to_route">أضف إلى المسار</string>
     <string name="booth_add_another_stop">إضافة محطة أخرى</string>
+    <string name="booth_end_guidance">إنهاء الإرشاد</string>
+    <string name="booth_guidance_locked">أنهِ الإرشاد لتغيير مسارك.</string>
+    <string name="booth_stops_skipped">غير مشمولة في هذه الجولة: %1$s</string>
     <string name="booth_remove_from_route">إزالة</string>
     <string name="booth_view_details">عرض المزيد</string>
     <string name="booth_answers_ready">إجابتك حول %1$s جاهزة</string>

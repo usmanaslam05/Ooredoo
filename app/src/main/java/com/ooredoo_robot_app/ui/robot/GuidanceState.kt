@@ -19,6 +19,15 @@ data class GuidanceState(
 
     val isActive: Boolean get() = stops.isNotEmpty()
 
+    /** Guidance has begun and is not over, also between two stops of a tour: the route is locked. */
+    val isUnderway: Boolean
+        get() = isActive && when (status) {
+            DriveStatus.Moving, DriveStatus.Blocked, DriveStatus.Paused -> true
+            DriveStatus.Idle -> isTour
+            DriveStatus.Arrived -> isTour && stopIndex < stops.lastIndex
+            DriveStatus.Failed -> false
+        }
+
     /** [stop] counts from 1, as in ui.tour. */
     fun movingTo(stop: Int) = copy(stopIndex = stop - 1, status = DriveStatus.Moving)
 

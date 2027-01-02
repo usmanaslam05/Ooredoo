@@ -31,7 +31,8 @@ fun BoothExploreContent(
     hereId: String? = null,
     recommended: List<BoothDestination> = BoothCatalog.recommended,
     recommendationReasons: Map<String, String> = emptyMap(),
-    onZoomClick: (zoomIn: Boolean) -> Unit = {}
+    onZoomClick: (zoomIn: Boolean) -> Unit = {},
+    onEndGuidance: (() -> Unit)? = null
 ) {
     val preview = destinations.firstOrNull { it.id == state.previewId }
     val stops = state.route.mapNotNull { id -> destinations.firstOrNull { it.id == id } }
@@ -112,7 +113,8 @@ fun BoothExploreContent(
                     onCloseClick = onCloseRoutePanel,
                     modifier = panelModifier,
                     // the list is the quickest way to pick another one
-                    onAddStopClick = { onListToggle(true) }
+                    onAddStopClick = { onListToggle(true) },
+                    onEndGuidance = onEndGuidance
                 )
             }
             if (preview != null) {

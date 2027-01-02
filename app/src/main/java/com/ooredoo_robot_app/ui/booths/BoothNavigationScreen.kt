@@ -1,5 +1,12 @@
 package com.ooredoo_robot_app.ui.booths
 
+import com.ooredoo_robot_app.ui.components.booth_navigation.legPath
+import com.ooredoo_robot_app.ui.components.booth_navigation.RobotStart
+import com.ooredoo_robot_app.ui.components.booth_navigation.GuidanceScenarioContent
+import com.ooredoo_robot_app.ui.components.booth_navigation.GuidanceScenario
+import com.ooredoo_robot_app.ui.components.booth_navigation.CancelGuidanceDialog
+import com.ooredoo_robot_app.logging.AppLog
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -96,9 +103,30 @@ fun BoothNavigationScreen(
     val guidance by voiceCommandViewModel.guidance.collectAsStateWithLifecycle()
     val robotAt by voiceCommandViewModel.robotAt.collectAsStateWithLifecycle()
     val visitedBooths by voiceCommandViewModel.visitedBooths.collectAsStateWithLifecycle()
+    val boothAlert by voiceCommandViewModel.boothAlert.collectAsStateWithLifecycle()
+    var showCancel by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    /* No editing in motion: the change is refused and the visitor is told why */
+    val refuseEdit = {
+        AppLog.d("Booth", "Route change refused, guidance is underway")
+        Toast.makeText(context, R.string.booth_guidance_locked, Toast.LENGTH_LONG).show()
+    }
+    val isRefused: (BoothRouteState.() -> BoothRouteState) -> Boolean = { change ->
+        val current = boothViewModel.uiState.value
+        voiceCommandViewModel.guidance.value.isUnderway && current.isRouteEdit(current.change())
+    }
     LaunchedEffect(guidance.stops) {
         val ids = guidance.stops.mapNotNull { BoothCatalog.findByName(it)?.id }
-        if (ids.isNotEmpty()) boothViewModel.update { follow(ids) }
+        if (ids.isNotEmpty()) {
+            // a tour can leave out booths of the other robot, the visitor is told
+            val left = boothViewModel.uiState.value.route - ids.toSet()
+            if (guidance.isTour && left.isNotEmpty()) {
+                val names = left.mapNotNull { BoothCatalog.find(it)?.nameRes }.joinToString { context.getString(it) }
+                AppLog.d("Booth", "Not on this tour: $left")
+                Toast.makeText(context, context.getString(R.string.booth_stops_skipped, names), Toast.LENGTH_LONG).show()
+            }
+            boothViewModel.update { follow(ids) }
+        }
     }
 
     /* Places asked about by voice. Declared after the two effects above, so it wins on arrival. */
@@ -148,7 +176,14 @@ fun BoothNavigationScreen(
         if (routeCommands.isNotEmpty()) {
             routeCommands.forEach { command ->
                 val ids = command.destinations.mapNotNull { BoothCatalog.findByName(it)?.id }
-                boothViewModel.update { applyVoice(command.action, ids) }
+                val current = boothViewModel.uiState.value
+                if (voiceCommandViewModel.guidance.value.isUnderway &&
+                    current.isRouteEdit(current.applyVoice(command.action, ids))
+                ) {
+                    refuseEdit()
+                } else {
+                    boothViewModel.update { applyVoice(command.action, ids) }
+                }
             }
             voiceCommandViewModel.onRouteCommandsApplied(routeCommands)
         }
@@ -170,10 +205,13 @@ fun BoothNavigationScreen(
     // declared last, so Back closes the chat first
     BackHandler(enabled = showChat) { showChat = false }
 
+    val alertStops = boothAlert?.stops.orEmpty().mapNotNull { BoothCatalog.findByName(it) }
+
     Box(modifier = Modifier.fillMaxSize()) {
         ProductServicesEnquiries(
-            title = boothTitle(state.step),
-            subtitle = boothSubtitle(state.step),
+            // the movement screens have their own headline
+            title = if (alertStops.isEmpty()) boothTitle(state.step) else "",
+            subtitle = if (alertStops.isEmpty()) boothSubtitle(state.step) else "",
             showBack = false,
             chatExpandable = false,
             onViewChat = { showChat = true },
@@ -217,9 +255,48 @@ fun BoothNavigationScreen(
                 onHomeClick()
             }
         ) {
-            BoothNavigationBody(
-                state = state,
-                onChange = boothViewModel::update,
+            val alert = boothAlert
+            if (alert != null && alertStops.isNotEmpty()) {
+                val isEnded = alert.scenario == GuidanceScenario.Ended
+                val visited = alert.visitedCount.coerceIn(0, alertStops.lastIndex)
+                // halfway along the current leg, the map has no live position of the robot yet
+                val leg = legPath(alertStops.getOrNull(visited - 1)?.id, alertStops[visited].id)
+                GuidanceScenarioContent(
+                    scenario = alert.scenario,
+                    stops = alertStops,
+                    visitedCount = visited,
+                    robotPosition = leg.getOrNull(leg.size / 2) ?: RobotStart,
+                    onPrimaryClick = {
+                        when (alert.scenario) {
+                            is GuidanceScenario.Blocked -> {
+                                voiceCommandViewModel.requestBoothAssistance()
+                                onTouch("request_assistance", null)
+                            }
+                            is GuidanceScenario.Cleared -> {
+                                voiceCommandViewModel.dismissBoothAlert()
+                                onTouch("resume_now", null)
+                            }
+                            GuidanceScenario.NeedsHelp -> {
+                                voiceCommandViewModel.continueGuidance()
+                                onTouch("continue_guidance", null)
+                            }
+                            GuidanceScenario.Ended -> {
+                                voiceCommandViewModel.dismissBoothAlert()
+                                onTouch("explore_destinations", null)
+                            }
+                        }
+                    },
+                    // no selfie screen yet, so nothing second once guidance has ended
+                    onSecondaryClick = if (isEnded) null else ({ showCancel = true })
+                )
+            } else BoothNavigationBody(
+                // the panel holds "End guidance", it stays while the robot is guiding
+                state = if (guidance.isUnderway) state.copy(isRoutePanelVisible = true) else state,
+                onChange = { change ->
+                    if (isRefused(change)) refuseEdit() else boothViewModel.update(change)
+                },
+                isRefused = isRefused,
+                onEndGuidance = if (!guidance.isUnderway) null else ({ showCancel = true }),
                 location = rememberMapLocation(),
                 visitedIds = visitedBooths.mapNotNull { BoothCatalog.findByName(it)?.id },
                 blockedId = guidance.destination
@@ -247,6 +324,20 @@ fun BoothNavigationScreen(
                     )
                     // the map shows where the robot is going
                     if (started) boothViewModel.update { copy(step = BoothStep.Explore, isRoutePanelVisible = true) }
+                }
+            )
+        }
+
+        // asked before a touch stops the robot, voice cancels at once
+        val destination = guidance.destination?.let { BoothCatalog.findByName(it) }
+        if (showCancel && guidance.isUnderway && destination != null) {
+            CancelGuidanceDialog(
+                destinationName = stringResource(destination.nameRes),
+                onKeepWaiting = { showCancel = false },
+                onCancel = {
+                    showCancel = false
+                    voiceCommandViewModel.cancelGuidance()
+                    onTouch("guidance_ended", null)
                 }
             )
         }
@@ -403,12 +494,16 @@ private fun BoothNavigationBody(
     recommendationReasons: Map<String, String> = emptyMap(),
     onRecommendedClick: () -> Unit = { onChange { openRecommended() } },
     onTouch: (action: String, id: String?) -> Unit = { _, _ -> },
-    onStartGuidance: () -> Unit = {}
+    onStartGuidance: () -> Unit = {},
+    onEndGuidance: (() -> Unit)? = null,
+    isRefused: (BoothRouteState.() -> BoothRouteState) -> Boolean = { false }
 ) {
     /* A touch changes the screen and is then reported */
     fun touched(action: String, id: String? = null, change: BoothRouteState.() -> BoothRouteState) {
+        // a refused change is not reported to the agent, onChange only explains why
+        val isRefused = isRefused(change)
         onChange(change)
-        onTouch(action, id)
+        if (!isRefused) onTouch(action, id)
     }
 
     when (state.step) {
@@ -437,7 +532,8 @@ private fun BoothNavigationBody(
             hereId = hereId,
             recommended = recommended,
             recommendationReasons = recommendationReasons,
-            onZoomClick = { zoomIn -> onTouch(if (zoomIn) "zoom_in" else "zoom_out", null) }
+            onZoomClick = { zoomIn -> onTouch(if (zoomIn) "zoom_in" else "zoom_out", null) },
+            onEndGuidance = onEndGuidance
         )
 
         BoothStep.Ready -> Column(verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.lg)) {

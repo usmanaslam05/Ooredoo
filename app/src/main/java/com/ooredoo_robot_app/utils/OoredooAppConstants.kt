@@ -57,6 +57,7 @@ object OoredooAppConstants {
     const val SCREEN_SECTION_OPENED = "screen.section_opened"
     const val BOOTHS_RECOMMEND = "booths.recommend"
     const val TOOL_RESULT = "tool.result"
+    const val TOUR_CANCELLED = "tour.cancelled"
     const val TOUR_STARTED = "tour.started"
     const val TOUR_STOP_REACHED = "tour.stop_reached"
     const val NAVIGATION_REQUESTED = "navigation.requested"

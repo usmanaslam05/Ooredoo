@@ -100,7 +100,9 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_OPEN_SECTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_DESTINATIONS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ROUTE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.BOOTH_SECTION
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothAlert
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothRouteCommand
+import com.ooredoo_robot_app.ui.components.booth_navigation.GuidanceScenario
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FALLBACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
@@ -117,6 +119,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_REQUESTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_STARTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_SECTION_OPENED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.TOOL_RESULT
+import com.ooredoo_robot_app.utils.OoredooAppConstants.TOUR_CANCELLED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.TOUR_STARTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.TOUR_STOP_REACHED
 import com.ooredoo_robot_app.data.remote.http.mapper.agent.boothRecommendationsFromJson
@@ -200,6 +203,13 @@ private const val COMPARISON_TIMEOUT_MS = 20_000L
 private const val MIC_RELEASE_TIMEOUT_MS = 2_000L
 // the agent gives up on tool.command after 180 s
 private const val VOICE_DRIVE_TIMEOUT_MS = 175_000L
+
+/* Blocked way: how often the screen checks again, and the SDK code of a blocked path */
+private const val BLOCKED_ATTEMPTS = 3
+private const val BLOCKED_CHECK_SECONDS = 5
+private const val CLEARED_STEPS = 30
+private const val CLEARED_SHOWN_MS = 3_000L
+private const val PATH_BLOCKED_ERROR = 30030004
 // a tour drive can be paused on the way
 private const val TOUR_DRIVE_TIMEOUT_MS = 600_000L
 private const val SHOWCASES_SECTION = "showcases"
@@ -435,6 +445,8 @@ class VoiceCommandViewModel @Inject constructor(
     /* The booth screen opens and applies the change */
     private fun showRoute(action: String, names: List<String>) {
         AppLog.d(BOOTH_LOG, "Route change: $action $names")
+        // a route asked for replaces the "guidance stopped" screen
+        if (_boothAlert.value?.scenario == GuidanceScenario.Ended) dismissBoothAlert()
         _routeCommands.update { it + BoothRouteCommand(action, names) }
         _destinationChannel.trySend(VoiceCommandDestination.BOOTHS)
     }
@@ -670,6 +682,122 @@ class VoiceCommandViewModel @Inject constructor(
         return true
     }
 
+    /* The screen shown while something stops the robot */
+    private val _boothAlert = MutableStateFlow<BoothAlert?>(null)
+    val boothAlert: StateFlow<BoothAlert?> = _boothAlert.asStateFlow()
+    private var alertJob: Job? = null
+
+    private fun showAlert(scenario: GuidanceScenario) {
+        val guidance = _guidance.value
+        val previous = _boothAlert.value
+        // an ended drive has no stops left, they are kept from the alert before
+        _boothAlert.value = when {
+            guidance.isActive -> BoothAlert(scenario, guidance.stops, guidance.visitedCount)
+            previous != null -> previous.copy(scenario = scenario)
+            else -> return
+        }
+    }
+
+    /* The robot is checked on three times, then the visitor is asked to get help */
+    private fun showBlocked() {
+        alertJob?.cancel()
+        AppLog.d(BOOTH_LOG, "Path blocked")
+        alertJob = viewModelScope.launch {
+            for (attempt in 1..BLOCKED_ATTEMPTS) {
+                for (seconds in BLOCKED_CHECK_SECONDS downTo 1) {
+                    showAlert(GuidanceScenario.Blocked(seconds, attempt, BLOCKED_ATTEMPTS))
+                    delay(1_000)
+                }
+            }
+            AppLog.d(BOOTH_LOG, "Still blocked after $BLOCKED_ATTEMPTS attempts")
+            showAlert(GuidanceScenario.NeedsHelp)
+        }
+    }
+
+    /* The robot drives on by itself, the screen only says so for a moment */
+    private fun showCleared() {
+        alertJob?.cancel()
+        AppLog.d(BOOTH_LOG, "Path cleared")
+        alertJob = viewModelScope.launch {
+            for (step in 0..CLEARED_STEPS) {
+                showAlert(GuidanceScenario.Cleared(step / CLEARED_STEPS.toFloat()))
+                delay(CLEARED_SHOWN_MS / CLEARED_STEPS)
+            }
+            _boothAlert.value = null
+        }
+    }
+
+    private val isBlockedShown
+        get() = _boothAlert.value?.scenario.let {
+            it is GuidanceScenario.Blocked || it == GuidanceScenario.NeedsHelp
+        }
+
+    /* Blocked for good: guidance stops and the screen says why */
+    private fun endAsBlocked() {
+        alertJob?.cancel()
+        AppLog.d(BOOTH_LOG, "Guidance ended, the way stayed blocked")
+        showAlert(GuidanceScenario.Ended)
+        endGuidance()
+    }
+
+    private fun clearAlert() {
+        alertJob?.cancel()
+        _boothAlert.value = null
+    }
+
+    /* "Explore destinations" and "Resume now" */
+    fun dismissBoothAlert() {
+        val wasEnded = _boothAlert.value?.scenario == GuidanceScenario.Ended
+        clearAlert()
+        if (wasEnded) endGuidance()
+    }
+
+    fun requestBoothAssistance() {
+        alertJob?.cancel()
+        AppLog.d(BOOTH_LOG, "Assistance requested")
+        showAlert(GuidanceScenario.NeedsHelp)
+    }
+
+    /* "Continue navigation": back to waiting when the way is still blocked */
+    fun continueGuidance() {
+        if (_guidance.value.status == DriveStatus.Blocked) showBlocked() else clearAlert()
+    }
+
+    /* ui.navigation and ui.assist about the drive that is going on */
+    private fun handleDriveStatus(status: String, reason: String) {
+        when {
+            status == "cancelled" || status == "timeout" -> endGuidance()
+            !_guidance.value.isUnderway -> Unit
+            status == "blocked" && !isBlockedShown -> {
+                _guidance.update { it.blocked(true) }
+                showBlocked()
+            }
+            status == "cleared" && isBlockedShown -> {
+                _guidance.update { it.blocked(false) }
+                showCleared()
+            }
+            status == "failed" && reason == "blocked" -> endAsBlocked()
+        }
+    }
+
+    private fun handleAssist(reason: String) {
+        if (!_guidance.value.isUnderway) return
+        when (reason) {
+            "path_blocked" -> requestBoothAssistance()
+            "blocked_timeout" -> endAsBlocked()
+        }
+    }
+
+    /* "End guidance" on the screen: the robot stops and the route can be changed again */
+    fun cancelGuidance() {
+        val current = _guidance.value
+        if (!current.isActive) return
+        AppLog.d(BOOTH_LOG, "Guidance ended on the screen")
+        endGuidance()
+        if (current.isTour) sendRobotEvent(TOUR_CANCELLED, JSONObject())
+        else sendRobotEvent(NAVIGATION_CANCELLED, JSONObject().put("destination", current.destination))
+    }
+
     private fun handleToolCommand(command: ToolCommand) {
         if (command.name != "navigate_to" || command.destination.isBlank()) {
             Log.w(TAG, "Unsupported tool.command '${command.name}'")
@@ -745,6 +873,7 @@ class VoiceCommandViewModel @Inject constructor(
     /** One drive at a time: a new destination replaces the one being driven to. */
     private fun drive(destination: String, timeoutMs: Long, onResult: (DriveResult) -> Unit) {
         stopDriving()
+        clearAlert()
         // already there: no movement is needed
         if (destination.equals(_robotAt.value, ignoreCase = true)) {
             _guidance.update { it.finished(DriveResult.Arrived) }
@@ -756,6 +885,13 @@ class VoiceCommandViewModel @Inject constructor(
         driveJob = viewModelScope.launch {
             stopDrivingJob?.join()
             val result = navigator.driveTo(destination, timeoutMs, driveSpeed) { onBlocked(destination, it) }
+            // the robot gave up on a blocked way, or the drive is over
+            if (result is DriveResult.Failed && result.errorCode == PATH_BLOCKED_ERROR) {
+                alertJob?.cancel()
+                showAlert(GuidanceScenario.Ended)
+            } else {
+                clearAlert()
+            }
             _guidance.update { it.finished(result) }
             if (result == DriveResult.Arrived) {
                 _visitedBooths.update { it + destination }
@@ -767,12 +903,15 @@ class VoiceCommandViewModel @Inject constructor(
 
     private fun onBlocked(destination: String, isBlocked: Boolean) {
         _guidance.update { it.blocked(isBlocked) }
+        if (isBlocked) showBlocked() else if (isBlockedShown) showCleared()
         if (isBlocked) sendRobotEvent(NAVIGATION_BLOCKED, JSONObject().put("destination", destination))
         else sendRobotEvent(NAVIGATION_RESUMED, JSONObject())
     }
 
     private fun endGuidance() {
         stopDriving()
+        // "guidance stopped" stays until the visitor has read it
+        if (_boothAlert.value?.scenario != GuidanceScenario.Ended) clearAlert()
         _guidance.value = GuidanceState()
     }
 
@@ -1433,6 +1572,7 @@ class VoiceCommandViewModel @Inject constructor(
                                             onTourOfferShown()
                                             _routeCommands.value = emptyList()
                                             endGuidance()
+                                            clearAlert()
                                             onDestinationsShown()
                                             _visitedBooths.value = emptySet()
                                             _robotAt.value = null
@@ -1546,8 +1686,13 @@ class VoiceCommandViewModel @Inject constructor(
                                     handleAgentAcknowledgement(message)
 
                                 /* ui.assist: the Ooredoo team is called */
-                                message.event.equals(AGENT_ASSIST, ignoreCase = true) ->
+                                message.event.equals(AGENT_ASSIST, ignoreCase = true) -> {
                                     _voiceError.tryEmit(context.getString(R.string.agent_assist_requested))
+                                    handleAssist(
+                                        runCatching { JSONObject(message.payload.orEmpty()).optString("reason") }
+                                            .getOrDefault("")
+                                    )
+                                }
 
                                 message.event.equals(AGENT_COMPARE_SUMMARY, ignoreCase = true) -> {
                                     runCatching { comparePlanSummaryFromJson(message.payload.orEmpty()) }
@@ -1573,9 +1718,9 @@ class VoiceCommandViewModel @Inject constructor(
                                 /* The robot speaks the phrase for each status; only a stop by the agent needs action.
                                    A refusal (failed: out_of_area / no_places) comes without a tool.command. */
                                 message.event.equals(AGENT_NAVIGATION, ignoreCase = true) -> {
-                                    val status = runCatching { JSONObject(message.payload.orEmpty()).optString("status") }
-                                        .getOrDefault("")
-                                    if (status == "cancelled" || status == "timeout") endGuidance()
+                                    val data = runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .getOrDefault(JSONObject())
+                                    handleDriveStatus(data.optString("status"), data.optString("reason"))
                                 }
 
                                 /* The visitor asked by voice to see a section of the app */
@@ -1603,7 +1748,14 @@ class VoiceCommandViewModel @Inject constructor(
 
                                 message.event.equals(AGENT_TOUR, ignoreCase = true) -> {
                                     runCatching { tourUpdateFromJson(message.payload.orEmpty()) }
-                                        .onSuccess(::handleTour)
+                                        .onSuccess { tour ->
+                                            val reason = runCatching {
+                                                JSONObject(message.payload.orEmpty()).optString("reason")
+                                            }.getOrDefault("")
+                                            if (tour.status == "ended" && reason == "blocked" &&
+                                                _guidance.value.isUnderway
+                                            ) endAsBlocked() else handleTour(tour)
+                                        }
                                         .onFailure { Log.e(TAG, "Invalid ui.tour payload", it) }
                                 }
 

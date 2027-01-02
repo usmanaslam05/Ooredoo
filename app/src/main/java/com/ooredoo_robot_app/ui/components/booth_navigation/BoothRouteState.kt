@@ -159,6 +159,10 @@ data class BoothRouteState(
         return copy(route = route.toMutableList().apply { add(to, removeAt(from)) })
     }
 
+    /** [next] changes the stops or goes back to preparation, not allowed while guidance is underway. */
+    fun isRouteEdit(next: BoothRouteState) =
+        next.route != route || next.confirmFullTour || (step != BoothStep.Ready && next.step == BoothStep.Ready)
+
     val canGoBack get() = step == BoothStep.Ready || previewId != null || showList || showRecommended
 
     fun back() = when {
