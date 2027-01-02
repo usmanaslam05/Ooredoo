@@ -1,6 +1,10 @@
 package com.ooredoo_robot_app.ui.home
 
 import com.ooredoo_robot_app.utils.SpeechMode
+import com.ooredoo_robot_app.ui.components.localized
+import com.ooredoo_robot_app.core.design_system.theme.HomeHeadlineStyle
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.activity.ComponentActivity
 import android.widget.Toast
 import com.ooredoo_robot_app.ui.BotStatus
@@ -348,8 +352,10 @@ private fun HomeCategoryTile(
     category: HomeCategory.Tile,
     onClick: (String) -> Unit
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     CategoryTile(
-        title = category.title,
+        // shown in the visitor's language; the English title stays the key of the click
+        title = localized(category.title, category.titleAr, isRtl),
         onClick = { onClick(category.title) },
         modifier = TileModifier,
         icon = when (category.iconKey) {
@@ -412,15 +418,16 @@ private fun HomeScreenContent(
         )
 
         // Headline: black line + red line
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Text(
             text = buildAnnotatedString {
-                append(stringResource(R.string.home_headline_prefix))
+                append(stringResource(R.string.home_headline_prefix).uppercase())
                 append('\n')
-                withStyle(SpanStyle(color = colors.primary)) {
-                    append(stringResource(R.string.home_headline_highlight))
-                }
+                append(stringResource(R.string.home_headline_highlight).uppercase())
+//                withStyle(SpanStyle(color = colors.primary)) {}
             },
-            style = MaterialTheme.typography.displayMedium,
+            // letter spacing would break the joined Arabic letters
+            style = if (isRtl) HomeHeadlineStyle.copy(letterSpacing = 0.sp) else HomeHeadlineStyle,
             color = colors.onBackground,
             modifier = Modifier.constrainAs(subtitle) {
                 start.linkTo(parent.start)
@@ -523,12 +530,11 @@ private fun HomeScreenContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         if (mobilePlans != null) {
                             MobilePlans(
-                                title = mobilePlans.title,
-                                subtitle = mobilePlans.subtitle,
+                                title = localized(mobilePlans.title, mobilePlans.titleAr, isRtl),
+                                subtitle = localized(mobilePlans.subtitle, mobilePlans.subtitleAr, isRtl),
                                 modifier = Modifier.weight(309f),
-                                onClick = { id ->
-                                    onOpenPlans(id)
-                                }
+                                // the card reports the shown title, the click needs the English one
+                                onClick = { onOpenPlans(mobilePlans.title) }
                             )
                         }
 

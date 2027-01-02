@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.services
 
+import com.ooredoo_robot_app.navigation.LocalStillTherePrompt
 import com.ooredoo_robot_app.utils.SpeechMode
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -313,6 +314,8 @@ fun ServicesScreen(
                 )
             }
 
+            val closeForStillThere = LocalStillTherePrompt.current
+            LaunchedEffect(closeForStillThere) { if (closeForStillThere) showVideoQrCode = false }
             if (showVideoQrCode) {
                 ModalBottomSheet(
                     onDismissRequest = { showVideoQrCode = false },
@@ -451,6 +454,10 @@ fun ServicesScreen(
 
     /* Question asked by the server (ASK_QUESTION event) */
     val askedQuestion by voiceCommandViewModel.askedQuestion.collectAsStateWithLifecycle()
+    val isStillTherePrompt = LocalStillTherePrompt.current
+    LaunchedEffect(isStillTherePrompt, askedQuestion) {
+        if (isStillTherePrompt && askedQuestion != null) voiceCommandViewModel.dismissQuestion()
+    }
     askedQuestion?.let {
         QuestionSheet(title = it, onDismiss = voiceCommandViewModel::dismissQuestion)
     }
@@ -685,6 +692,7 @@ private fun PlansContent(
     onSpeakClick: () -> Unit = {},
     onStopClick: () -> Unit = {}
 ) {
+    val isStillTherePrompt = LocalStillTherePrompt.current
     var selectedCategory by remember { mutableStateOf(AllTabKey) }
 
     /* Bottom sheet state: the plan whose details are shown (null = sheet hidden) */
@@ -964,6 +972,18 @@ private fun PlansContent(
         comparePlans.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }.distinct().takeIf { it.size == 2 }
     LaunchedEffect(voicePlans != null) { if (voicePlans != null) onComparisonShown() }
+
+    /* "Still there?" closes every sheet of the plans, so the dialog is not covered */
+    LaunchedEffect(isStillTherePrompt, voicePlans != null) {
+        if (!isStillTherePrompt) return@LaunchedEffect
+        selectedPlan = null
+        showCompare = false
+        showQrCode = false
+        if (showCompareDetails || voicePlans != null) {
+            showCompareDetails = false
+            onComparisonClosed()
+        }
+    }
     val closeCompareDetails = {
         scope.launch { compareDetailsSheetState.hide() }.invokeOnCompletion {
             showCompareDetails = false

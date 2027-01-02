@@ -20,5 +20,21 @@ data class HomePromotionData(
     @SerializedName("imageDescriptionRes")
     val imageDescription: String,
     @SerializedName("arrowDescriptionRes")
-    val arrowDescription: String
+    val arrowDescription: String,
+    @SerializedName("badgeAr")
+    val badgeAr: String = "",
+    @SerializedName("titleAr")
+    val titleAr: String = "",
+    @SerializedName("descriptionAr")
+    val descriptionAr: String = "",
+    @SerializedName("promptAr")
+    val promptAr: String = "",
+    @SerializedName("priceAr")
+    val priceAr: String = "",
+    @SerializedName("pricePeriodAr")
+    val pricePeriodAr: String = "",
+    @SerializedName("imageDescriptionAr")
+    val imageDescriptionAr: String = "",
+    @SerializedName("arrowDescriptionAr")
+    val arrowDescriptionAr: String = ""
 )

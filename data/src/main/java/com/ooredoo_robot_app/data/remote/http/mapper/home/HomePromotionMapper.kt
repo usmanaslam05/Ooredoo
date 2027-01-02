@@ -12,5 +12,13 @@ fun HomePromotionData.toDomain() = HomePromotion(
     pricePeriod = pricePeriod,
     numeral = numeral,
     imageDescription = imageDescription,
-    arrowDescription = arrowDescription
+    arrowDescription = arrowDescription,
+    badgeAr = badgeAr,
+    titleAr = titleAr,
+    descriptionAr = descriptionAr,
+    promptAr = promptAr,
+    priceAr = priceAr,
+    pricePeriodAr = pricePeriodAr,
+    imageDescriptionAr = imageDescriptionAr,
+    arrowDescriptionAr = arrowDescriptionAr
 )

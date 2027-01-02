@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ooredoo_robot_app.R
 
@@ -48,6 +50,17 @@ private fun style(size: Int, lineHeight: Int, weight: FontWeight, letterSpacing:
         lineHeight = lineHeight.sp,
         letterSpacing = letterSpacing.sp
     )
+
+/* Home headline ("What can I help you discover today?"): Outfit bold 64, line 102%, spacing -2% */
+val HomeHeadlineStyle = TextStyle(
+    fontFamily = OutfitFamily,
+    fontWeight = FontWeight.Bold,
+    fontSize = 64.sp,
+    lineHeight = 1.02.em,
+    letterSpacing = (-0.02).em,
+    // Figma "leading-trim: none"
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+)
 
 val OoredooTypography = Typography(
     // Hero greeting ("Hello, I'm obot.")

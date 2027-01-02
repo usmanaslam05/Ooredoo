@@ -133,6 +133,7 @@
     <string name="fallback_message">أنا مرجعك لباقات أوريدو والأجهزة وكل ما يخص القمة. هل تود تجربة أحد هذه الخيارات؟</string>
     <string name="fallback_browse_plans">تصفّح الباقات</string>
     <string name="fallback_selfie">التقط صورة سيلفي</string>
+    <string name="fallback_talk_to_staff">تحدث إلى الموظفين</string>
     <string name="fallback_you_asked">سؤالك: «%1$s»</string>
     <string name="fallback_didnt_catch">عذراً، لم أسمع ذلك جيداً!</string>
     <string name="fallback_speak_again">يرجى المحاولة مرة أخرى أو كتابة رسالتك بدلاً من ذلك.</string>
@@ -232,6 +233,6 @@
     <string name="logs_title">السجلات</string>
     <string name="logs_clear">مسح</string>
     <string name="logs_close">إغلاق</string>
-    <string name="sdk_starting">جارٍ تجهيز Obot…</string>
+    <string name="sdk_starting">جارٍ تجهيز obot…</string>
     <string name="logs_copy">نسخ</string>
 </resources>

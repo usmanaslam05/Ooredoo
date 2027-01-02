@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.navigation
 
+import androidx.compose.runtime.compositionLocalOf
 import com.ooredoo_robot_app.R
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.Animatable
@@ -35,8 +36,20 @@ import com.ooredoo_robot_app.ui.components.ThanksForVisiting
 import com.ooredoo_robot_app.ui.components.ThanksForVisitingContent
 import kotlin.math.ceil
 
-/** Steps of "End conversation": confirm -> rating -> thanks (then the app goes back to the idle screen). */
-enum class SessionEndStep { None, Confirm, Rating, Thanks, Voice_Thanks, Silence }
+/**
+ * Steps of the end of a session, after which the app goes back to the idle screen.
+ * Ended by the visitor: Confirm -> Rating -> Thanks (dialog).
+ * Ended on "Still there?": Silence -> InactivityRating -> InactivityThanks (full screen).
+ */
+enum class SessionEndStep {
+    None, Confirm, Rating, Thanks, Voice_Thanks, Silence, InactivityRating, InactivityThanks
+}
+
+/**
+ * True while "Still there?" is on screen. Bottom sheets are windows of their own and can cover
+ * the dialog, so screens close their sheets when it appears.
+ */
+val LocalStillTherePrompt = compositionLocalOf { false }
 
 private const val ThanksSeconds = 3
 
@@ -96,7 +109,7 @@ fun SessionEndFlow(
                 voiceCommandViewModel.sendButton("end_chat")
                 voiceCommandViewModel.stopMicrophone()
                 voiceCommandViewModel.disconnectWebSocket { _, _ -> }
-                onStepChange(SessionEndStep.Voice_Thanks)
+                onStepChange(SessionEndStep.InactivityRating)
             }
             val continueButton = inactivityState?.buttons
                 ?.firstOrNull { it.id == "continue" || it.id == "keep_chatting" }
@@ -131,8 +144,12 @@ fun SessionEndFlow(
                     onStepChange(SessionEndStep.None)
                 },
                 onEndSessionClick = {
-                    if (remoteInactivity) voiceCommandViewModel.sendButton(endButtonId)
-                    else exitChat()
+                    if (remoteInactivity) {
+                        // the server ends the session; the rating does not wait for it
+                        voiceCommandViewModel.sendButton(endButtonId)
+                        voiceCommandViewModel.stopMicrophone()
+                        onStepChange(SessionEndStep.InactivityRating)
+                    } else exitChat()
                 }
             )
 //            OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.None) }) {
@@ -140,7 +157,10 @@ fun SessionEndFlow(
 //            }
         }
 
-        SessionEndStep.Rating -> {
+        SessionEndStep.Rating, SessionEndStep.InactivityRating -> {
+            val thanksStep = if (step == SessionEndStep.InactivityRating) SessionEndStep.InactivityThanks
+            else SessionEndStep.Thanks
+            LaunchedEffect(Unit) { isFeedBackSubmitted = false }
             var rating by remember { mutableStateOf<Int?>(null) }
             var comment by remember { mutableStateOf("") }
             val feedBackState by feedbackViewModel.uiState.collectAsStateWithLifecycle()
@@ -158,7 +178,7 @@ fun SessionEndFlow(
             val question = feedbackPrompt?.question?.joinToString("\n")
                 ?.takeIf { it.isNotBlank() }
                 ?: stringResource(R.string.rating_subtitle)
-            OoredooDialog(onDismissRequest = { onStepChange(SessionEndStep.Thanks) }) {
+            OoredooDialog(onDismissRequest = { onStepChange(thanksStep) }) {
                 SessionRatingContent(
                     isLoading = feedBackState == BaseUiState.Loading,
                     ratings = ratings,
@@ -169,7 +189,7 @@ fun SessionEndFlow(
                     onCommentChange = { comment = it },
                     onSkipClick = {
                         isFeedBackSubmitted = false
-                        onStepChange(SessionEndStep.Thanks)
+                        onStepChange(thanksStep)
                     },
                     onSubmitClick = {
                         val serverRating = rating?.let { selected ->
@@ -187,7 +207,7 @@ fun SessionEndFlow(
                         ) { isSubmitted ->
                             if (isSubmitted) {
                                 isFeedBackSubmitted = true
-                                onStepChange(SessionEndStep.Thanks)
+                                onStepChange(thanksStep)
                             } else {
                                 Toast.makeText(
                                     context, context.getString(R.string.feedback_not_submitted), Toast.LENGTH_SHORT
@@ -233,7 +253,7 @@ fun SessionEndFlow(
             }
         }
 
-        SessionEndStep.Voice_Thanks -> {
+        SessionEndStep.Voice_Thanks, SessionEndStep.InactivityThanks -> {
             val progress = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
                 progress.animateTo(1f, tween(ThanksSeconds * 1000, easing = LinearEasing))
@@ -243,7 +263,8 @@ fun SessionEndFlow(
                 progress = progress.value,
                 secondsLeft = ceil(ThanksSeconds * (1f - progress.value)).toInt().coerceAtLeast(1),
                 message = feedbackPrompt?.acknowledgement?.joinToString("\n")
-                    ?.takeIf { it.isNotBlank() }
+                    // after a skipped rating there is no feedback to thank for
+                    ?.takeIf { it.isNotBlank() && (step == SessionEndStep.Voice_Thanks || isFeedBackSubmitted) }
                     ?: stringResource(R.string.thanks_message_day)
             )
         }
