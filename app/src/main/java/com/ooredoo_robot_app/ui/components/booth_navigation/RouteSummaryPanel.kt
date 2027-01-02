@@ -62,7 +62,9 @@ fun RouteSummaryPanel(
     onStartClick: () -> Unit,
     onRemoveStop: (String) -> Unit,
     onCloseClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Continue browsing, the stops stay selected. */
+    onAddStopClick: () -> Unit = {}
 ) {
     val colors = OoredooTheme.colors
     val spacing = OoredooTheme.spacing
@@ -118,7 +120,10 @@ fun RouteSummaryPanel(
                         color = colors.onBackgroundMuted
                     )
                     Spacer(Modifier.height(spacing.xl))
-                    BoothButton(stringResource(R.string.booth_start_navigation), onStartClick)
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        BoothButton(stringResource(R.string.booth_start_navigation), onStartClick)
+                        BoothButton(stringResource(R.string.booth_add_another_stop), onAddStopClick, outlined = true)
+                    }
                 }
                 BoothCloseButton(onCloseClick, Modifier.padding(top = 20.dp, end = 20.dp))
             }

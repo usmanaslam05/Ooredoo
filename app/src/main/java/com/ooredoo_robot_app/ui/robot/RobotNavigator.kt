@@ -1,6 +1,12 @@
 package com.ooredoo_robot_app.ui.robot
 
-import android.util.Log
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import com.ooredoo_robot_app.logging.AppLog
+import com.csjbot.sdk.core.NavOptions
 import com.csjbot.sdk.core.NavigationState
 import com.csjbot.sdk.core.RobotSDK
 import com.csjbot.sdk.core.error.RobotError
@@ -26,7 +32,13 @@ sealed interface DriveResult {
 interface RobotNavigator {
 
     /** [onBlocked] is called when the way gets blocked and again when it is clear. */
-    suspend fun driveTo(point: String, timeoutMs: Long, onBlocked: (Boolean) -> Unit = {}): DriveResult
+    suspend fun driveTo(
+        point: String,
+        timeoutMs: Long,
+        /** Metres per second, null = the SDK's own. */
+        speed: Float? = null,
+        onBlocked: (Boolean) -> Unit = {}
+    ): DriveResult
 
     suspend fun stop()
 
@@ -38,38 +50,52 @@ interface RobotNavigator {
 /** Through the robot SDK. */
 class SdkRobotNavigator : RobotNavigator {
 
-    // FIXME: onBlocked is not reported yet, how the SDK tells has to be checked on the robot
-    override suspend fun driveTo(point: String, timeoutMs: Long, onBlocked: (Boolean) -> Unit): DriveResult = try {
+    override suspend fun driveTo(
+        point: String,
+        timeoutMs: Long,
+        speed: Float?,
+        onBlocked: (Boolean) -> Unit
+    ): DriveResult = try {
         coroutineScope {
             // subscribed before goTo: the previous ARRIVED stays latched until a new move starts
             val outcome = async(start = CoroutineStart.UNDISPATCHED) {
                 RobotSDK.chassis.naviState()
+                    .onEach { AppLog.d(TAG, "Navigation state: $it") }
                     .dropWhile { it != NavigationState.NAVIGATING }
                     .first {
                         it == NavigationState.ARRIVED || it == NavigationState.ERROR ||
                                 it == NavigationState.CANCELLED
                     }
             }
-            val failure = RobotSDK.navigation.goTo(point).exceptionOrNull()
+            AppLog.d(TAG, "goTo $point, speed ${speed ?: "default"}")
+            val options = if (speed == null) NavOptions() else NavOptions(speed = speed)
+            val failure = RobotSDK.navigation.goTo(point, options).exceptionOrNull()
             if (failure != null) {
                 outcome.cancel()
-                Log.e(TAG, "Could not drive to $point", failure)
+                AppLog.e(TAG, "Could not drive to $point", failure)
                 DriveResult.Failed((failure as? RobotError)?.code?.code)
             } else {
-                when (withTimeoutOrNull(timeoutMs) { outcome.await() }) {
-                    NavigationState.ARRIVED -> DriveResult.Arrived
-                    NavigationState.CANCELLED -> DriveResult.Cancelled
-                    else -> {
-                        outcome.cancel()
-                        DriveResult.Failed(null)
+                val obstacles = launch { watchObstacles(onBlocked) }
+                val result = try {
+                    when (withTimeoutOrNull(timeoutMs) { outcome.await() }) {
+                        NavigationState.ARRIVED -> DriveResult.Arrived
+                        NavigationState.CANCELLED -> DriveResult.Cancelled
+                        else -> {
+                            outcome.cancel()
+                            DriveResult.Failed(null)
+                        }
                     }
+                } finally {
+                    obstacles.cancel()
                 }
+                AppLog.d(TAG, "Drive to $point ended: $result")
+                result
             }
         }
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (exception: Exception) {
-        Log.e(TAG, "Navigation is not available", exception)
+        AppLog.e(TAG, "Navigation is not available", exception)
         DriveResult.Failed(null)
     }
 
@@ -79,17 +105,40 @@ class SdkRobotNavigator : RobotNavigator {
 
     override suspend fun resume() = run("resume") { RobotSDK.navigation.resume() }
 
-    private suspend fun run(action: String, call: suspend () -> Result<Unit>) {
+    /* Blocked: an obstacle that stays for a while, a person walking by is not one */
+    private suspend fun watchObstacles(onBlocked: (Boolean) -> Unit) {
+        var isBlocked = false
         try {
-            call().onFailure { Log.e(TAG, "Could not $action navigation", it) }
+            RobotSDK.sensor.obstacleDetected().distinctUntilChanged().collectLatest { detected ->
+                AppLog.d(TAG, "Obstacle detected: $detected")
+                if (detected) delay(BLOCKED_AFTER_MS)
+                if (detected != isBlocked) {
+                    isBlocked = detected
+                    AppLog.d(TAG, if (detected) "Way blocked" else "Way clear")
+                    onBlocked(detected)
+                }
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (exception: Exception) {
-            Log.e(TAG, "Could not $action navigation", exception)
+            // the drive goes on without it
+            AppLog.e(TAG, "Obstacle sensor is not available", exception)
+        }
+    }
+
+    private suspend fun run(action: String, call: suspend () -> Result<Unit>) {
+        try {
+            AppLog.d(TAG, "Navigation $action")
+            call().onFailure { AppLog.e(TAG, "Could not $action navigation", it) }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (exception: Exception) {
+            AppLog.e(TAG, "Could not $action navigation", exception)
         }
     }
 
     private companion object {
-        const val TAG = "RobotNavigator"
+        const val TAG = "RobotSDK"
+        const val BLOCKED_AFTER_MS = 3_000L
     }
 }

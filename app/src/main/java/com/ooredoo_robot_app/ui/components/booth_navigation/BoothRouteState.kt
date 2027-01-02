@@ -49,7 +49,49 @@ data class BoothRouteState(
         showResumePrompt = false
     )
 
-    fun openRecommended() = copy(showRecommended = true, showList = false, previewId = null)
+    /** A change asked for by voice, with the ids of the named booths. */
+    fun applyVoice(action: String, ids: List<String>): BoothRouteState {
+        val base = copy(
+            showResumePrompt = false,
+            showRecommended = false,
+            showList = false,
+            previewId = null,
+            detailsId = null,
+            // any other request leaves the "replace your route?" question
+            confirmFullTour = false
+        )
+        return when (action) {
+            // asks first when the visitor already has a route of their own
+            BoothRouteCommand.FULL_TOUR -> base.requestFullTour(ids)
+            BoothRouteCommand.CONFIRM_REPLACE -> if (confirmFullTour) base.startFullTour(ids) else this
+            BoothRouteCommand.KEEP_ROUTE -> base
+            BoothRouteCommand.ADD -> ids.fold(base) { state, id -> state.addToRoute(id) }
+            BoothRouteCommand.REMOVE -> ids.fold(base) { state, id -> state.removeFromRoute(id) }
+                .let { it.copy(isRoutePanelVisible = it.route.isNotEmpty()) }
+            BoothRouteCommand.CLEAR -> base.copy(
+                route = emptyList(),
+                highlightedIds = emptyList(),
+                isRoutePanelVisible = false,
+                step = BoothStep.Explore
+            )
+            // the named stops first, in that order; no stop is added or lost
+            BoothRouteCommand.REORDER -> {
+                val first = ids.filter { it in route }.distinct()
+                base.copy(route = first + (route - first.toSet()), isRoutePanelVisible = route.isNotEmpty())
+            }
+            BoothRouteCommand.REVIEW -> base.reviewRoute()
+            else -> this
+        }
+    }
+
+    fun openRecommended() = copy(
+        step = BoothStep.Explore,
+        showRecommended = true,
+        showList = false,
+        previewId = null,
+        detailsId = null,
+        showResumePrompt = false
+    )
 
     fun closeRecommended() = copy(showRecommended = false)
 
@@ -58,6 +100,9 @@ data class BoothRouteState(
 
     /** The robot is already guiding to [ids], asked by voice or by a tour: show them as the route. */
     fun follow(ids: List<String>) = copy(
+        // the map shows where the robot is going, also when it was started by voice
+        step = BoothStep.Explore,
+        confirmFullTour = false,
         route = ids,
         isRoutePanelVisible = true,
         showResumePrompt = false,
@@ -122,5 +167,20 @@ data class BoothRouteState(
         showList -> copy(showList = false)
         showRecommended -> closeRecommended()
         else -> this
+    }
+}
+
+/** ui.route: what the visitor asked by voice to do with the route. */
+data class BoothRouteCommand(val action: String, val destinations: List<String>) {
+    companion object {
+        const val ADD = "add"
+        const val REMOVE = "remove"
+        const val CLEAR = "clear"
+        const val REORDER = "reorder"
+        const val REVIEW = "review"
+        const val FULL_TOUR = "full_tour"
+        const val CONFIRM_REPLACE = "confirm_replace"
+        const val KEEP_ROUTE = "keep_route"
+        val ACTIONS = setOf(ADD, REMOVE, CLEAR, REORDER, REVIEW, FULL_TOUR, CONFIRM_REPLACE, KEEP_ROUTE)
     }
 }

@@ -31,11 +31,13 @@ fun tourUpdateFromJson(json: String): TourUpdate {
 /** Json of ui.recommendations; "booths" can be null. */
 fun boothRecommendationsFromJson(json: String): BoothRecommendations {
     val data = JsonParser.parseString(json).asJsonObject
+    val booths = data.items("booths").mapNotNull { it.takeIf(JsonElement::isJsonObject)?.asJsonObject }
     return BoothRecommendations(
         requestId = data.text("request_id").takeIf { it.isNotBlank() },
-        booths = data.items("booths")
-            .mapNotNull { it.takeIf(JsonElement::isJsonObject)?.asJsonObject?.text("name") }
-            .filter { it.isNotBlank() }
+        booths = booths.map { it.text("name") }.filter { it.isNotBlank() },
+        reasons = booths
+            .filter { it.text("name").isNotBlank() && it.text("reason").isNotBlank() }
+            .associate { it.text("name") to it.text("reason") }
     )
 }
 

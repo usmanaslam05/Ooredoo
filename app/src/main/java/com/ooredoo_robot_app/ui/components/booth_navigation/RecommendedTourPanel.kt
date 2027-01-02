@@ -69,7 +69,9 @@ fun RecommendedTourPanel(
     onStartClick: () -> Unit,
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null
+    footer: (@Composable () -> Unit)? = null,
+    /** Why each is suggested, by id; without one its description is shown. */
+    reasons: Map<String, String> = emptyMap()
 ) {
     val colors = OoredooTheme.colors
     val spacing = OoredooTheme.spacing
@@ -118,6 +120,7 @@ fun RecommendedTourPanel(
                     val added = destination.id in route
                     RecommendedCard(
                         destination = destination,
+                        reason = reasons[destination.id],
                         isAdded = added,
                         onClick = { if (added) onRemoveClick(destination.id) else onAddClick(destination.id) }
                     )
@@ -155,7 +158,7 @@ fun RecommendedTourPanel(
 }
 
 @Composable
-private fun RecommendedCard(destination: BoothDestination, isAdded: Boolean, onClick: () -> Unit) {
+private fun RecommendedCard(destination: BoothDestination, reason: String?, isAdded: Boolean, onClick: () -> Unit) {
     val colors = OoredooTheme.colors
     val spacing = OoredooTheme.spacing
     val shape = RoundedCornerShape(OoredooTheme.radius.sm)
@@ -189,7 +192,7 @@ private fun RecommendedCard(destination: BoothDestination, isAdded: Boolean, onC
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = stringResource(destination.descriptionRes),
+            text = reason ?: stringResource(destination.descriptionRes),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onBackgroundMuted,
             minLines = 2,

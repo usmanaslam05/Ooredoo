@@ -98,7 +98,9 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ASSIST
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_OPEN_SECTION
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_SHOW_DESTINATIONS
+import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_ROUTE
 import com.ooredoo_robot_app.utils.OoredooAppConstants.BOOTH_SECTION
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothRouteCommand
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_DISMISS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FALLBACK
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_FEEDBACK
@@ -109,7 +111,10 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TOOL_COMMAND
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TOUR
 import com.ooredoo_robot_app.utils.OoredooAppConstants.BOOTHS_RECOMMEND
 import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_CANCELLED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_ARRIVED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_FAILED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_REQUESTED
+import com.ooredoo_robot_app.utils.OoredooAppConstants.NAVIGATION_STARTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_SECTION_OPENED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.TOOL_RESULT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.TOUR_STARTED
@@ -142,6 +147,7 @@ import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_TRANSCRIPT
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_AUDIO
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_BUTTON_PRESS
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SEND_CHAT_MESSAGE
+import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_BOOTH_TOUCH
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SCREEN_PLAN_SELECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.SUGGESTION_SELECTED
 import com.ooredoo_robot_app.utils.OoredooAppConstants.AGENT_COMPARE_SUMMARY
@@ -197,6 +203,13 @@ private const val VOICE_DRIVE_TIMEOUT_MS = 175_000L
 // a tour drive can be paused on the way
 private const val TOUR_DRIVE_TIMEOUT_MS = 600_000L
 private const val SHOWCASES_SECTION = "showcases"
+
+/* The booth lines of the hidden log screen */
+private const val BOOTH_LOG = "Booth"
+private val BOOTH_EVENTS = setOf(
+    AGENT_OPEN_SECTION, AGENT_SHOW_DESTINATIONS, AGENT_ROUTE, AGENT_RECOMMENDATIONS, AGENT_TOUR,
+    "tool.command", "ui.navigation", "ack"
+)
 /* sections whose screen already lists the plans, so the cards of the answer do not replace it */
 private val PLAN_LIST_SECTIONS = setOf("postpaid", "home_internet")
 
@@ -321,6 +334,8 @@ class VoiceCommandViewModel @Inject constructor(
             // the visitor asked for the full list, not the plans shown before
             clearPlanRequest()
             _openSection.tryEmit(section)
+        } else if (section == BOOTH_SECTION) {
+            _destinationChannel.trySend(VoiceCommandDestination.BOOTHS)
         } else {
             Log.w(TAG, "Unknown ui.open_section: $section")
         }
@@ -367,6 +382,8 @@ class VoiceCommandViewModel @Inject constructor(
 
     /* Voice navigation and tours */
     private val navigator = robotNavigator()
+    /* Chosen on the screen before Start, metres per second */
+    private var driveSpeed: Float? = null
     private var driveJob: Job? = null
     private var stopDrivingJob: Job? = null
     private val _guidance = MutableStateFlow(GuidanceState())
@@ -386,6 +403,7 @@ class VoiceCommandViewModel @Inject constructor(
 
     /* A solution's "Navigate to booth": the map opens with its preview, the robot does not move */
     fun showBooth(name: String) {
+        sendBoothTouch("navigate_to_booth", name)
         _shownDestinations.value = listOf(name)
         _destinationChannel.trySend(VoiceCommandDestination.BOOTHS)
     }
@@ -394,9 +412,46 @@ class VoiceCommandViewModel @Inject constructor(
         _shownDestinations.value = emptyList()
     }
 
+    /* ui.route: the visitor changed the route by voice; kept until the booth screen applied them */
+    private val _routeCommands = MutableStateFlow<List<BoothRouteCommand>>(emptyList())
+    val routeCommands: StateFlow<List<BoothRouteCommand>> = _routeCommands.asStateFlow()
+
+    fun onRouteCommandsApplied(applied: List<BoothRouteCommand>) {
+        _routeCommands.update { it.drop(applied.size) }
+    }
+
+    private fun handleRoute(data: JSONObject) {
+        val action = data.optString("action")
+        val array = data.optJSONArray("destinations")
+        val names = List(array?.length() ?: 0) { array?.optString(it).orEmpty() }.filter { it.isNotBlank() }
+        if (action !in BoothRouteCommand.ACTIONS) {
+            Log.w(TAG, "ui.route with unknown action: '$action'")
+            return
+        }
+        val isAllStops = action == BoothRouteCommand.FULL_TOUR || action == BoothRouteCommand.CONFIRM_REPLACE
+        showRoute(action, if (isAllStops) TOUR_STOPS else names)
+    }
+
+    /* The booth screen opens and applies the change */
+    private fun showRoute(action: String, names: List<String>) {
+        AppLog.d(BOOTH_LOG, "Route change: $action $names")
+        _routeCommands.update { it + BoothRouteCommand(action, names) }
+        _destinationChannel.trySend(VoiceCommandDestination.BOOTHS)
+    }
+
     /* booths.recommend -> ui.recommendations */
     private val _recommendedBooths = MutableStateFlow<List<String>>(emptyList())
     val recommendedBooths: StateFlow<List<String>> = _recommendedBooths.asStateFlow()
+    private val _recommendationReasons = MutableStateFlow<Map<String, String>>(emptyMap())
+    val recommendationReasons: StateFlow<Map<String, String>> = _recommendationReasons.asStateFlow()
+
+    /* A recommendation nobody requested answers a spoken request: the booth screen shows it */
+    private val _isTourOffered = MutableStateFlow(false)
+    val isTourOffered: StateFlow<Boolean> = _isTourOffered.asStateFlow()
+
+    fun onTourOfferShown() {
+        _isTourOffered.value = false
+    }
     private var boothRequestId: String? = null
 
     private var skipSectionCards = false
@@ -570,10 +625,49 @@ class VoiceCommandViewModel @Inject constructor(
 
     fun requestBoothRecommendations() {
         _recommendedBooths.value = emptyList()
+        _recommendationReasons.value = emptyMap()
         if (_connectionState.value !is WebSocketConnectionState.Connected) return
         val requestId = UUID.randomUUID().toString()
         boothRequestId = requestId
         sendAgentRequest(WebSocketMessage(event = BOOTHS_RECOMMEND, payload = "{}", requestId = requestId))
+    }
+
+    /* The Start button. One booth is a navigation, several are a tour: the agent answers a tour with
+       the stops to drive (ui.tour "started"). False = nothing was started. */
+    fun startGuidance(stops: List<String>, isFullTour: Boolean, speed: Float): Boolean {
+        if (stops.isEmpty()) return false
+        if (_connectionState.value !is WebSocketConnectionState.Connected) {
+            AppLog.d(BOOTH_LOG, "Start ignored, not connected")
+            _voiceError.tryEmit(context.getString(R.string.voice_connection_lost))
+            return false
+        }
+        endGuidance()
+        driveSpeed = speed
+        val name = stops.singleOrNull()
+        if (name == null) {
+            AppLog.d(BOOTH_LOG, "Tour requested, waiting for ui.tour started: $stops")
+            sendRobotEvent(
+                TOUR_STARTED,
+                JSONObject().put("mode", if (isFullTour) "full" else "custom").put("stops", JSONArray(stops))
+            )
+        } else {
+            val destination = JSONObject().put("destination", name)
+            AppLog.d(BOOTH_LOG, "Navigation to $name")
+            sendRobotEvent(NAVIGATION_REQUESTED, destination)
+            _guidance.value = GuidanceState(stops = stops, status = DriveStatus.Moving)
+            sendRobotEvent(NAVIGATION_STARTED, destination)
+            drive(name, VOICE_DRIVE_TIMEOUT_MS) { result ->
+                when (result) {
+                    DriveResult.Arrived -> sendRobotEvent(NAVIGATION_ARRIVED, destination)
+                    DriveResult.Cancelled -> sendRobotEvent(NAVIGATION_CANCELLED, destination)
+                    is DriveResult.Failed -> sendRobotEvent(
+                        NAVIGATION_FAILED,
+                        destination.apply { result.errorCode?.let { put("error_code", it) } }
+                    )
+                }
+            }
+        }
+        return true
     }
 
     private fun handleToolCommand(command: ToolCommand) {
@@ -582,6 +676,7 @@ class VoiceCommandViewModel @Inject constructor(
             sendToolResult(command.callId, DriveResult.Failed(null))
             return
         }
+        driveSpeed = null // asked by voice: the robot's own speed
         _guidance.value = GuidanceState(stops = listOf(command.destination), status = DriveStatus.Moving)
         drive(command.destination, VOICE_DRIVE_TIMEOUT_MS) { sendToolResult(command.callId, it) }
     }
@@ -600,15 +695,15 @@ class VoiceCommandViewModel @Inject constructor(
     }
 
     private fun handleTour(tour: TourUpdate) {
+        // a tour asked by voice drives at the robot's own speed
+        if (tour.status == "requested") driveSpeed = null
         when (tour.status) {
-            "requested" -> if (TOUR_STOPS.isEmpty()) {
-                Log.w(TAG, "Tour requested, but no tour stops are configured (TOUR_STOPS)")
-            } else {
-                sendRobotEvent(
-                    TOUR_STARTED,
-                    JSONObject().put("mode", tour.mode.ifBlank { "full" }).put("stops", JSONArray(TOUR_STOPS))
-                )
-            }
+            // nothing moves yet: the visitor reviews the stops on the safety screen first, and
+            // tour.started is sent when Start is pressed
+            "requested" -> showRoute(
+                if (tour.mode == "custom") BoothRouteCommand.REVIEW else BoothRouteCommand.FULL_TOUR,
+                TOUR_STOPS
+            )
             // only these stops are driven, the other robot's are already left out
             "started" -> {
                 _guidance.value = GuidanceState(stops = tour.stops, isTour = true)
@@ -660,7 +755,7 @@ class VoiceCommandViewModel @Inject constructor(
         _robotAt.value = null
         driveJob = viewModelScope.launch {
             stopDrivingJob?.join()
-            val result = navigator.driveTo(destination, timeoutMs) { onBlocked(destination, it) }
+            val result = navigator.driveTo(destination, timeoutMs, driveSpeed) { onBlocked(destination, it) }
             _guidance.update { it.finished(result) }
             if (result == DriveResult.Arrived) {
                 _visitedBooths.update { it + destination }
@@ -1195,6 +1290,9 @@ class VoiceCommandViewModel @Inject constructor(
                         .collect { message ->
                             // voice chunks are large and frequent, they are not logged
                             if (message.event != AGENT_AUDIO_DELTA) Log.d(TAG, "Message received: $message")
+                            if (message.event in BOOTH_EVENTS) {
+                                AppLog.d(BOOTH_LOG, "Received ${message.event}: ${message.payload.orEmpty()}")
+                            }
                             _latestMessage.value = message
                             /* Here when message is recieved we will check if it is out of the following
                             * 1. Screen Navigation
@@ -1328,7 +1426,12 @@ class VoiceCommandViewModel @Inject constructor(
                                             _confirmEndButtons.value = emptyList()
                                             _planRequest.value = null
                                             clearPlanComparison()
+                                            // nothing of the previous visitor is recommended
                                             _recommendedBooths.value = emptyList()
+                                            _recommendationReasons.value = emptyMap()
+                                            boothRequestId = null
+                                            onTourOfferShown()
+                                            _routeCommands.value = emptyList()
                                             endGuidance()
                                             onDestinationsShown()
                                             _visitedBooths.value = emptySet()
@@ -1476,14 +1579,10 @@ class VoiceCommandViewModel @Inject constructor(
                                 }
 
                                 /* The visitor asked by voice to see a section of the app */
-                                message.event.equals(AGENT_OPEN_SECTION, ignoreCase = true) -> {
-                                    val section = runCatching { JSONObject(message.payload.orEmpty()).optString("section") }
-                                        .getOrDefault("")
-                                    if (section == BOOTH_SECTION) {
-                                        _destinationChannel.send(VoiceCommandDestination.BOOTHS)
-                                    } else {
-                                        Log.w(TAG, "ui.open_section with unknown section: '$section'")
-                                    }
+                                message.event.equals(AGENT_ROUTE, ignoreCase = true) -> {
+                                    runCatching { JSONObject(message.payload.orEmpty()) }
+                                        .onSuccess(::handleRoute)
+                                        .onFailure { Log.e(TAG, "Invalid ui.route payload", it) }
                                 }
 
                                 /* The visitor asked about places by voice: show them, nothing is driven.
@@ -1511,7 +1610,15 @@ class VoiceCommandViewModel @Inject constructor(
                                 message.event.equals(AGENT_RECOMMENDATIONS, ignoreCase = true) -> {
                                     runCatching { boothRecommendationsFromJson(message.payload.orEmpty()) }
                                         .onSuccess {
-                                            if (it.requestId == boothRequestId) _recommendedBooths.value = it.booths
+                                            val isOffer = it.requestId == null
+                                            if (isOffer || it.requestId == boothRequestId) {
+                                                _recommendationReasons.value = it.reasons
+                                                _recommendedBooths.value = it.booths
+                                            }
+                                            if (isOffer) {
+                                                _isTourOffered.value = true
+                                                _destinationChannel.trySend(VoiceCommandDestination.BOOTHS)
+                                            }
                                         }
                                         .onFailure { Log.e(TAG, "Invalid ui.recommendations payload", it) }
                                 }
@@ -2602,6 +2709,27 @@ class VoiceCommandViewModel @Inject constructor(
             WebSocketMessage(
                 event = event.ifEmpty { SEND_BUTTON_PRESS },
                 payload = JSONObject().put("id", id).toString(),
+                requestId = UUID.randomUUID().toString()
+            )
+        )
+    }
+
+    /* Every touch on the booth is reported, so the agent knows what the visitor did by hand.
+       [route] is the route after the touch. */
+    fun sendBoothTouch(action: String, destination: String? = null, route: List<String>? = null) {
+        val payload = JSONObject().put("action", action)
+        destination?.let { payload.put("destination", it) }
+        route?.let { payload.put("route", JSONArray(it)) }
+        if (_connectionState.value !is WebSocketConnectionState.Connected) {
+            // no connection error for the visitor: the screen works without it
+            AppLog.d(BOOTH_LOG, "Touch not sent, not connected: $payload")
+            return
+        }
+        AppLog.d(BOOTH_LOG, "Touch sent: $payload")
+        sendAgentRequest(
+            WebSocketMessage(
+                event = SCREEN_BOOTH_TOUCH,
+                payload = payload.toString(),
                 requestId = UUID.randomUUID().toString()
             )
         )

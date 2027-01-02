@@ -124,6 +124,7 @@ fun BoothMap(
     route: List<String>,
     onDestinationClick: (String) -> Unit,
     onListClick: () -> Unit,
+    onZoomClick: (zoomIn: Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     location: MapLocation = MapLocation(),
     highlightedIds: List<String> = emptyList(),
@@ -282,12 +283,16 @@ fun BoothMap(
             },
             verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.sm)
         ) {
-            MapButton(onClick = { zoom = (zoom + ZoomStep).coerceAtMost(MaxZoom) }) {
+            MapButton(onClick = {
+                zoom = (zoom + ZoomStep).coerceAtMost(MaxZoom)
+                onZoomClick(true)
+            }) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.booth_zoom_in))
             }
             MapButton(onClick = {
                 zoom = (zoom - ZoomStep).coerceAtLeast(MinZoom)
                 if (zoom == MinZoom) pan = Offset.Zero
+                onZoomClick(false)
             }) {
                 // the core icon set has no "minus"
                 val label = stringResource(R.string.booth_zoom_out)

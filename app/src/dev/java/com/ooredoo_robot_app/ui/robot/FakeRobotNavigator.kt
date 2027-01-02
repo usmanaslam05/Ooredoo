@@ -1,5 +1,6 @@
 package com.ooredoo_robot_app.ui.robot
 
+import com.ooredoo_robot_app.logging.AppLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,13 @@ object FakeRobotNavigator : RobotNavigator {
     private var outcome: CompletableDeferred<DriveResult>? = null
     private var onBlocked: (Boolean) -> Unit = {}
 
-    override suspend fun driveTo(point: String, timeoutMs: Long, onBlocked: (Boolean) -> Unit): DriveResult {
+    override suspend fun driveTo(
+        point: String,
+        timeoutMs: Long,
+        speed: Float?,
+        onBlocked: (Boolean) -> Unit
+    ): DriveResult {
+        AppLog.d("FakeRobot", "goTo $point, speed ${speed ?: "default"}")
         val result = CompletableDeferred<DriveResult>()
         outcome = result
         this.onBlocked = onBlocked

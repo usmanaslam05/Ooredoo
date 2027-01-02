@@ -35,6 +35,8 @@ import com.ooredoo_robot_app.core.design_system.theme.Ooredoo_Robot_AppTheme
 import com.ooredoo_robot_app.ui.VoiceCommandViewModel
 import com.ooredoo_robot_app.ui.components.ProductServicesEnquiries
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothCatalog
+import com.ooredoo_robot_app.ui.components.booth_navigation.NoRecommendationDialog
+import com.ooredoo_robot_app.ui.components.booth_navigation.BoothDestination
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothMapHeight
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothMapWidth
 import com.ooredoo_robot_app.ui.components.booth_navigation.BoothChatSheet
@@ -109,6 +111,12 @@ fun BoothNavigationScreen(
         }
     }
 
+    /* Recommended tour: only booths of the map, in the agent's order */
+    val recommendedBooths by voiceCommandViewModel.recommendedBooths.collectAsStateWithLifecycle()
+    val recommendationReasons by voiceCommandViewModel.recommendationReasons.collectAsStateWithLifecycle()
+    val isTourOffered by voiceCommandViewModel.isTourOffered.collectAsStateWithLifecycle()
+    val recommended = recommendedBooths.mapNotNull { BoothCatalog.findByName(it) }.distinct()
+
     // once per visit: a route left from earlier is offered again
     var isReturnChecked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -116,14 +124,49 @@ fun BoothNavigationScreen(
             // nothing to resume while the robot is guiding
             if (!guidance.isActive) boothViewModel.update { onReturn() }
             // it counts as a tap for the agent, which would cut off its answer to a voice request
-            if (voiceCommandViewModel.shownDestinations.value.isEmpty()) {
+            if (voiceCommandViewModel.shownDestinations.value.isEmpty() &&
+                voiceCommandViewModel.routeCommands.value.isEmpty() &&
+                !voiceCommandViewModel.isTourOffered.value
+            ) {
                 voiceCommandViewModel.requestBoothRecommendations()
             }
             isReturnChecked = true
         }
     }
 
-    BackHandler(enabled = state.canGoBack) { boothViewModel.update { back() } }
+    /* Asked for by voice. Declared after the effect above, so it wins on arrival. */
+    LaunchedEffect(isTourOffered) {
+        if (isTourOffered) {
+            boothViewModel.update { openRecommended() }
+            voiceCommandViewModel.onTourOfferShown()
+        }
+    }
+
+    /* Route changes asked for by voice, also declared after the return check */
+    val routeCommands by voiceCommandViewModel.routeCommands.collectAsStateWithLifecycle()
+    LaunchedEffect(routeCommands) {
+        if (routeCommands.isNotEmpty()) {
+            routeCommands.forEach { command ->
+                val ids = command.destinations.mapNotNull { BoothCatalog.findByName(it)?.id }
+                boothViewModel.update { applyVoice(command.action, ids) }
+            }
+            voiceCommandViewModel.onRouteCommandsApplied(routeCommands)
+        }
+    }
+
+    /* Called after the change, so the report carries the resulting route */
+    val onTouch: (String, String?) -> Unit = { action, id ->
+        voiceCommandViewModel.sendBoothTouch(
+            action = action,
+            destination = id?.let { BoothCatalog.find(it)?.robotName },
+            route = boothViewModel.uiState.value.route.mapNotNull { BoothCatalog.find(it)?.robotName }
+        )
+    }
+
+    BackHandler(enabled = state.canGoBack) {
+        boothViewModel.update { back() }
+        onTouch("back", null)
+    }
     // declared last, so Back closes the chat first
     BackHandler(enabled = showChat) { showChat = false }
 
@@ -165,8 +208,14 @@ fun BoothNavigationScreen(
                 if (!SpeechMode.useRobotSdk) voiceCommandViewModel.startSpeechRecognition()
             },
             onVideoQrClick = {},
-            onBack = onBack,
-            onHomeClick = onHomeClick
+            onBack = {
+                onTouch("back", null)
+                onBack()
+            },
+            onHomeClick = {
+                onTouch("home", null)
+                onHomeClick()
+            }
         ) {
             BoothNavigationBody(
                 state = state,
@@ -176,7 +225,29 @@ fun BoothNavigationScreen(
                 blockedId = guidance.destination
                     ?.takeIf { guidance.status == DriveStatus.Blocked }
                     ?.let { BoothCatalog.findByName(it)?.id },
-                hereId = robotAt?.let { BoothCatalog.findByName(it)?.id }
+                hereId = robotAt?.let { BoothCatalog.findByName(it)?.id },
+                recommended = recommended,
+                recommendationReasons = recommendationReasons.mapNotNull { (name, reason) ->
+                    BoothCatalog.findByName(name)?.let { it.id to reason }
+                }.toMap(),
+                onRecommendedClick = {
+                    // asked again, the answer may have come before anything was talked about
+                    if (recommended.isEmpty()) voiceCommandViewModel.requestBoothRecommendations()
+                    boothViewModel.update { openRecommended() }
+                    onTouch("recommended_opened", null)
+                },
+                onTouch = onTouch,
+                onStartGuidance = {
+                    onTouch("guidance_start", null)
+                    val route = boothViewModel.uiState.value.route
+                    val started = voiceCommandViewModel.startGuidance(
+                        stops = route.mapNotNull { BoothCatalog.find(it)?.robotName },
+                        isFullTour = route.size == BoothCatalog.destinations.size,
+                        speed = NormalSpeed * boothViewModel.uiState.value.speed
+                    )
+                    // the map shows where the robot is going
+                    if (started) boothViewModel.update { copy(step = BoothStep.Explore, isRoutePanelVisible = true) }
+                }
             )
         }
 
@@ -197,21 +268,43 @@ fun BoothNavigationScreen(
     BoothCatalog.find(state.detailsId)?.let { destination ->
         DestinationDetailsSheet(
             destination = destination,
-            onDismiss = { boothViewModel.update { copy(detailsId = null) } }
+            onDismiss = {
+                boothViewModel.update { copy(detailsId = null) }
+                onTouch("details_closed", destination.id)
+            }
         )
+    }
+
+    if (state.showRecommended && recommended.isEmpty()) {
+        NoRecommendationDialog(onDismiss = {
+            boothViewModel.update { closeRecommended() }
+            onTouch("recommended_closed", null)
+        })
     }
 
     if (state.confirmFullTour) {
         ReplaceRouteDialog(
-            onReplace = { boothViewModel.update { startFullTour(allBoothIds) } },
-            onKeep = { boothViewModel.update { copy(confirmFullTour = false) } }
+            onReplace = {
+                boothViewModel.update { startFullTour(allBoothIds) }
+                onTouch("full_tour_replace", null)
+            },
+            onKeep = {
+                boothViewModel.update { copy(confirmFullTour = false) }
+                onTouch("full_tour_keep", null)
+            }
         )
     }
 
     if (state.showResumePrompt) {
         ResumeGuidanceDialog(
-            onContinue = { boothViewModel.update { continueTour() } },
-            onStartNewTour = { boothViewModel.update { startNewTour() } }
+            onContinue = {
+                boothViewModel.update { continueTour() }
+                onTouch("resume_continued", null)
+            },
+            onStartNewTour = {
+                boothViewModel.update { startNewTour() }
+                onTouch("resume_new_tour", null)
+            }
         )
     }
 }
@@ -283,6 +376,9 @@ private fun rememberMapLocation(): MapLocation {
     )
 }
 
+/* 1x of the speed selector: the SDK's default, in metres per second */
+private const val NormalSpeed = 0.5f
+
 private val allBoothIds get() = BoothCatalog.destinations.map { it.id }
 
 @Composable
@@ -302,28 +398,46 @@ private fun BoothNavigationBody(
     location: MapLocation = MapLocation(),
     visitedIds: List<String> = emptyList(),
     blockedId: String? = null,
-    hereId: String? = null
+    hereId: String? = null,
+    recommended: List<BoothDestination> = BoothCatalog.recommended,
+    recommendationReasons: Map<String, String> = emptyMap(),
+    onRecommendedClick: () -> Unit = { onChange { openRecommended() } },
+    onTouch: (action: String, id: String?) -> Unit = { _, _ -> },
+    onStartGuidance: () -> Unit = {}
 ) {
+    /* A touch changes the screen and is then reported */
+    fun touched(action: String, id: String? = null, change: BoothRouteState.() -> BoothRouteState) {
+        onChange(change)
+        onTouch(action, id)
+    }
+
     when (state.step) {
         BoothStep.Explore -> BoothExploreContent(
             state = state,
             destinations = BoothCatalog.destinations,
-            onDestinationClick = { id -> onChange { preview(id) } },
-            onListToggle = { show -> onChange { copy(showList = show, previewId = null) } },
-            onAddClick = { id -> onChange { addToRoute(id) } },
-            onRemoveClick = { id -> onChange { removeFromRoute(id) } },
-            onDetailsClick = { id -> onChange { copy(detailsId = id) } },
-            onClosePreview = { onChange { closePreview() } },
-            onCloseRoutePanel = { onChange { closeRoutePanel() } },
-            onStartNavigation = { onChange { reviewRoute() } },
-            onFullTourClick = { onChange { requestFullTour(allBoothIds) } },
-            onRecommendedClick = { onChange { openRecommended() } },
-            onCloseRecommended = { onChange { closeRecommended() } },
-            onStartRecommended = { onChange { startRecommended(BoothCatalog.recommendedIds) } },
+            onDestinationClick = { id -> touched("preview", id) { preview(id) } },
+            onListToggle = { show ->
+                touched(if (show) "list_view" else "map_view") { copy(showList = show, previewId = null) }
+            },
+            onAddClick = { id -> touched("add", id) { addToRoute(id) } },
+            onRemoveClick = { id -> touched("remove", id) { removeFromRoute(id) } },
+            onDetailsClick = { id -> touched("view_details", id) { copy(detailsId = id) } },
+            onClosePreview = { touched("preview_closed", state.previewId) { closePreview() } },
+            onCloseRoutePanel = { touched("route_panel_closed") { closeRoutePanel() } },
+            onStartNavigation = { touched("start_navigation") { reviewRoute() } },
+            onFullTourClick = { touched("full_tour") { requestFullTour(allBoothIds) } },
+            onRecommendedClick = onRecommendedClick,
+            onCloseRecommended = { touched("recommended_closed") { closeRecommended() } },
+            onStartRecommended = {
+                touched("recommended_accepted") { startRecommended(recommended.map { it.id }) }
+            },
             location = location,
             visitedIds = visitedIds,
             blockedId = blockedId,
-            hereId = hereId
+            hereId = hereId,
+            recommended = recommended,
+            recommendationReasons = recommendationReasons,
+            onZoomClick = { zoomIn -> onTouch(if (zoomIn) "zoom_in" else "zoom_out", null) }
         )
 
         BoothStep.Ready -> Column(verticalArrangement = Arrangement.spacedBy(OoredooTheme.spacing.lg)) {
@@ -332,9 +446,11 @@ private fun BoothNavigationBody(
                 stops = state.route.mapNotNull(BoothCatalog::find),
                 speed = state.speed,
                 videoUrl = null, // FIXME: the approved safety video is not supplied yet
-                onMove = { from, to -> onChange { moveStop(from, to) } },
-                onSpeedChange = { speed -> onChange { copy(speed = speed) } },
-                onStartClick = {}, // FIXME: robot guidance is the next step
+                onMove = { from, to ->
+                    touched("reorder", state.route.getOrNull(from)) { moveStop(from, to) }
+                },
+                onSpeedChange = { speed -> touched("speed_changed") { copy(speed = speed) } },
+                onStartClick = onStartGuidance,
                 modifier = Modifier.weight(1f)
             )
         }

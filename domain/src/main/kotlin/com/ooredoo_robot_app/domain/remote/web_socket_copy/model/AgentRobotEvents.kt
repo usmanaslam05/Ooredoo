@@ -19,5 +19,7 @@ data class TourUpdate(
 /** ui.recommendations: [booths] is empty when there is nothing to recommend yet. */
 data class BoothRecommendations(
     val requestId: String?,
-    val booths: List<String>
+    val booths: List<String>,
+    /** Why a booth is suggested, by booth name; only those the agent gave a reason for. */
+    val reasons: Map<String, String> = emptyMap()
 )

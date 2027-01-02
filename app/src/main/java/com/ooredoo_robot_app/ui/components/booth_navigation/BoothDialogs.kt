@@ -33,7 +33,7 @@ fun ReplaceRouteDialog(onReplace: () -> Unit, onKeep: () -> Unit) {
     }
 }
 
-/** FIXME: shown until recommendations come from the server (user story 1.6). */
+/** The agent has no booth to recommend (yet). */
 @Composable
 fun NoRecommendationDialog(onDismiss: () -> Unit) {
     BoothDialog(

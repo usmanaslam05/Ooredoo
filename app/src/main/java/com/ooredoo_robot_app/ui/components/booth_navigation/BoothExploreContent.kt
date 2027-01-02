@@ -28,12 +28,17 @@ fun BoothExploreContent(
     location: MapLocation = MapLocation(),
     visitedIds: List<String> = emptyList(),
     blockedId: String? = null,
-    hereId: String? = null
+    hereId: String? = null,
+    recommended: List<BoothDestination> = BoothCatalog.recommended,
+    recommendationReasons: Map<String, String> = emptyMap(),
+    onZoomClick: (zoomIn: Boolean) -> Unit = {}
 ) {
     val preview = destinations.firstOrNull { it.id == state.previewId }
     val stops = state.route.mapNotNull { id -> destinations.firstOrNull { it.id == id } }
-    val showPanel = preview == null && !state.showRecommended && state.isRoutePanelVisible && stops.isNotEmpty()
-    val showTourCards = preview == null && !showPanel && !state.showRecommended
+    // without a recommendation the screen stays as it is, a dialog says so
+    val showRecommended = state.showRecommended && recommended.isNotEmpty()
+    val showPanel = preview == null && !showRecommended && state.isRoutePanelVisible && stops.isNotEmpty()
+    val showTourCards = preview == null && !showPanel && !showRecommended
 
     val mapImages = rememberBoothMapImages()
     val showList = state.showList || mapImages == null
@@ -71,6 +76,7 @@ fun BoothExploreContent(
                 route = state.route,
                 onDestinationClick = onDestinationClick,
                 onListClick = { onListToggle(true) },
+                onZoomClick = onZoomClick,
                 modifier = mainModifier,
                 location = location,
                 highlightedIds = state.highlightedIds,
@@ -100,11 +106,13 @@ fun BoothExploreContent(
             val routePanel: @Composable (Modifier) -> Unit = { panelModifier ->
                 RouteSummaryPanel(
                     stops = stops,
-                    compact = preview != null || state.showRecommended,
+                    compact = preview != null || showRecommended,
                     onStartClick = onStartNavigation,
                     onRemoveStop = onRemoveClick,
                     onCloseClick = onCloseRoutePanel,
-                    modifier = panelModifier
+                    modifier = panelModifier,
+                    // the list is the quickest way to pick another one
+                    onAddStopClick = { onListToggle(true) }
                 )
             }
             if (preview != null) {
@@ -119,9 +127,10 @@ fun BoothExploreContent(
                     footer = if (stops.isEmpty()) null else ({ routePanel(Modifier) }),
                     isHere = preview.id == hereId
                 )
-            } else if (state.showRecommended) {
+            } else if (showRecommended) {
                 RecommendedTourPanel(
-                    destinations = BoothCatalog.recommended,
+                    destinations = recommended,
+                    reasons = recommendationReasons,
                     route = state.route,
                     onAddClick = onAddClick,
                     onRemoveClick = onRemoveClick,
